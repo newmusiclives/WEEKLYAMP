@@ -111,7 +111,7 @@ def test_privacy_and_terms_are_public_and_linked(anon):
         r = anon.get(path, follow_redirects=False)
         assert r.status_code == 200, path
         assert ADDRESS in r.text
-        assert "Draft." in r.text                     # until legal review
+        assert "Draft." not in r.text                 # reviewed 2026-12-07
         assert "privacy@truefansdispatch.com" not in r.text   # domain not live yet
     home = anon.get("/").text
     assert 'href="/privacy"' in home and 'href="/terms"' in home

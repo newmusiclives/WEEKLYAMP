@@ -8,9 +8,10 @@ from weeklyamp.web.deps import get_config, render
 
 router = APIRouter()
 
-# Both pages carry a visible "Draft" notice until the copy has had legal
-# review. Set to False once it has.
-LEGAL_DRAFT = True
+# True shows a visible "Draft" notice on both pages. The copy was reviewed
+# and approved by Paul on 2026-12-07; set True again while a revision is
+# awaiting review.
+LEGAL_DRAFT = False
 LEGAL_UPDATED = "December 7, 2026"
 
 
