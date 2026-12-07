@@ -50,6 +50,11 @@
                 <p>Changed your mind? You can always come back.</p>
                 <div class="actions"><a href="/subscribe" class="btn primary btn-link">Re-subscribe</a></div>
             </div>
+            {% elif how_to %}
+            <div class="panel stack" style="gap:12px">
+                <p>Every TrueFans DISPATCH email has an <strong>Unsubscribe</strong> link at the bottom. Click it in any issue and you're off the list straight away, with no login needed.</p>
+                <p class="muted">Each link is personal to your inbox, which is why we can't unsubscribe you from this page.</p>
+            </div>
             {% elif error %}
             <div class="note err alert-error" role="alert">{{ error }}</div>
             <div class="actions"><a href="/subscribe" class="btn primary btn-link">Subscribe</a></div>

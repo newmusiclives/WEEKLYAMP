@@ -152,8 +152,8 @@ _PUBLIC_PREFIXES = (
     "/verify", "/newsletters", "/api/", "/feed.xml", "/feed.json", "/feed/", "/t/", "/preferences/",
     "/webhooks/inbound", "/artists", "/trivia/leaderboard", "/advertise",
     "/resources", "/refer", "/contests", "/contribute", "/embed",
-    "/artist-newsletters", "/mobile-app", "/articles", "/docs", "/redoc",
-    "/n/", "/for-artists", "/for-fans", "/for-industry", "/license",
+    "/artist-newsletters", "/mobile-app", "/articles",
+    "/n/", "/for-artists", "/for-fans", "/for-venues", "/for-industry", "/license",
     "/licensee", "/onboarding", "/preview", "/my-dashboard",
     # Advertiser self-serve portal: routes do their own session gating
     # via security.create_advertiser_session. The global auth middleware
@@ -184,6 +184,8 @@ _PUBLIC_EXACT = frozenset({
     # does not satisfy the segment-bounded match and would otherwise
     # 302 to /login.
     "/samples",
+    "/privacy",
+    "/terms",
 })
 
 _TEMPLATES_DIR = Path(__file__).parent.parent.parent.parent / "templates" / "web"
@@ -592,6 +594,16 @@ def clear_advertiser_session(response: Response) -> Response:
     return response
 
 
+def _has_route(request: Request) -> bool:
+    """True if some route or mount would handle this request's path."""
+    from starlette.routing import Match
+    for route in request.app.router.routes:
+        match, _ = route.matches(request.scope)
+        if match != Match.NONE:
+            return True
+    return False
+
+
 def _is_public(path: str) -> bool:
     """Check if a path is publicly accessible without auth.
 
@@ -908,6 +920,11 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         if not is_authenticated(request):
+            # A path no route serves gets the normal 404 page, not the
+            # login screen: sending strangers who mistype an address to
+            # /login only advertises where the admin lives.
+            if not _has_route(request):
+                return await call_next(request)
             # For htmx requests, return 401 so JS can redirect
             if request.headers.get("HX-Request"):
                 return Response(

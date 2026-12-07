@@ -6,6 +6,7 @@ Rate limited per-IP via the shared rate_limits table.
 
 from __future__ import annotations
 
+from weeklyamp.delivery.templates import for_web
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse
 
@@ -65,7 +66,7 @@ async def api_issue_detail(issue_id: int):
     return JSONResponse({
         "id": issue["id"], "issue_number": issue["issue_number"],
         "edition_slug": issue.get("edition_slug", ""), "title": issue.get("title", ""),
-        "html_content": assembled.get("html_content", "") if assembled else "",
+        "html_content": for_web(assembled.get("html_content", "")) if assembled else "",
         "plain_text": assembled.get("plain_text", "") if assembled else "",
         "audio_url": audio.get("audio_url", "") if audio and audio.get("status") == "complete" else "",
     })

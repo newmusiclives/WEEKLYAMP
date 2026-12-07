@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from weeklyamp.delivery.templates import for_web
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 
@@ -74,7 +75,7 @@ async def preview():
     assembled = repo.get_assembled(issue["id"])
     if not assembled:
         return HTMLResponse("<p>Not yet assembled.</p>")
-    return HTMLResponse(assembled["html_content"])
+    return HTMLResponse(for_web(assembled["html_content"]))
 
 
 @router.post("/push", response_class=HTMLResponse)

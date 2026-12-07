@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from weeklyamp.delivery.templates import for_web
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -32,7 +33,7 @@ async def newsletter_preview(issue_id: int, request: Request):
     subscriber_count = repo.get_subscriber_count()
     tpl = _env.get_template("newsletter_preview.html")
     return HTMLResponse(tpl.render(
-        issue=issue, html_content=assembled.get("html_content", ""),
+        issue=issue, html_content=for_web(assembled.get("html_content", "")),
         subscriber_count=subscriber_count, config=config))
 
 
@@ -104,7 +105,7 @@ async def newsletter_issue(issue_number: int):
     # Related issues
     related = repo.get_related_issues(issue.get("edition_slug", ""), issue["id"], limit=3)
     tpl = _env.get_template("archive_issue.html")
-    return tpl.render(issue=issue, content=assembled["html_content"],
+    return tpl.render(issue=issue, content=for_web(assembled["html_content"]),
         description=description, site_domain=cfg.site_domain, related_issues=related,
         audio_url=audio_url)
 
@@ -284,7 +285,10 @@ async def newsletters_page():
         editions_with_sections.append({**ed, "sections": resolved})
 
     tpl = _env.get_template("newsletters.html")
-    return tpl.render(editions=editions_with_sections)
+    # Share buttons need the absolute page URL; without site_domain they
+    # sent Facebook and LinkedIn a bare "/newsletters".
+    site_domain = _get_config().site_domain.rstrip("/")
+    return tpl.render(editions=editions_with_sections, site_domain=site_domain)
 
 
 @router.get("/audio/{issue_id}")

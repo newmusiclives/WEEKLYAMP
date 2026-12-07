@@ -23,12 +23,37 @@ def _get_template_dir() -> Path:
     raise FileNotFoundError("Cannot find templates/ directory")
 
 
+def _postal_address() -> str:
+    """The mailing address every newsletter footer must carry (CAN-SPAM)."""
+    try:
+        from weeklyamp.core.config import load_config
+        return load_config().newsletter.postal_address
+    except Exception:
+        from weeklyamp.core.models import NewsletterConfig
+        return NewsletterConfig().postal_address
+
+
+def for_web(html: str) -> str:
+    """Stored email HTML, made safe to show on a web page.
+
+    Emails keep ``{{ unsubscribe_url }}`` / ``{{ preferences_url }}`` as
+    literal tokens for the sender to fill per recipient. On the web there
+    is no recipient, so both point at the page explaining how to leave.
+    """
+    if not html:
+        return html
+    return (html.replace("{{ unsubscribe_url }}", "/unsubscribe")
+                .replace("{{ preferences_url }}", "/unsubscribe"))
+
+
 def get_env() -> Environment:
     """Return a Jinja2 environment configured for newsletter templates."""
-    return Environment(
+    env = Environment(
         loader=FileSystemLoader(str(_get_template_dir())),
         autoescape=False,  # We handle HTML ourselves
     )
+    env.globals["postal_address"] = _postal_address()
+    return env
 
 
 def render_section(

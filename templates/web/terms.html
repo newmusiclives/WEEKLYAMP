@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terms of Use — TrueFans DISPATCH</title>
+    <meta name="description" content="The terms for subscribing to TrueFans DISPATCH newsletters, submitting music and using this website.">
+{% include "partials/site_head.html" %}
+    <style>
+        .legal h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); margin-top: 1.6rem; }
+        .legal ul { padding-left: 1.2rem; }
+        .legal li { margin-bottom: .4rem; }
+    </style>
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+
+<main id="main">
+    <section class="hero">
+        <div class="wrap narrow stack-lg legal">
+            <h1>Terms of <em>Use</em></h1>
+            {% if legal_draft %}
+            <div class="note alert-warning" role="note"><strong>Draft.</strong> These terms are awaiting legal review and may change before launch.</div>
+            {% endif %}
+            <p class="muted">Last updated {{ updated }}</p>
+
+            <p>These terms apply when you subscribe to a TrueFans DISPATCH newsletter, submit material to us, or use this website. By doing any of those, you agree to them. If you don't agree, please don't use the service.</p>
+
+            <h2>The newsletters</h2>
+            <p>Our newsletters are free. You can unsubscribe at any time with the link in every email. We may change, pause or end an edition, its sections or its schedule.</p>
+
+            <h2>How the newsletters are written</h2>
+            <p>DISPATCH is written and edited by AI writers and editors, each with its own beat and a named persona, and a person approves every issue before it is sent. We check facts against named sources and correct mistakes when we find them. Even so, the newsletters are for general information and entertainment. They are not legal, financial, tax or career advice, and you should check anything important before relying on it.</p>
+
+            <h2>Links, sponsors and partners</h2>
+            <p>Issues link to other websites and may include clearly labelled sponsored content. We are not responsible for other websites, products or services, and a link or sponsorship is not an endorsement unless we say so.</p>
+
+            <h2>Things you send us</h2>
+            <p>If you submit music, writing, images or other material, you confirm that you have the right to share it. You keep ownership of it. You give us a non-exclusive, royalty-free permission to review it and, if we choose to feature it, to describe, quote, link to and display it in our newsletters, website and promotion of them. Submitting does not guarantee coverage.</p>
+
+            <h2>Our content</h2>
+            <p>The newsletters, this website and their design belong to TrueFans DISPATCH or its licensors. You are welcome to forward an issue to a friend or share a link to it. Please don't republish whole issues or use our content commercially without permission.</p>
+
+            <h2>Using the site fairly</h2>
+            <p>Please don't misuse the service: no spam or fake sign-ups, no attempts to break into accounts or systems, no scraping that burdens the site, and nothing unlawful. We may block anyone who does.</p>
+
+            <h2>Paid products</h2>
+            <p>City licenses, advertising and other paid products are covered by their own agreements, which take priority over these terms where they differ.</p>
+
+            <h2>No warranty and limits on liability</h2>
+            <p>The service is provided "as is", without warranties of any kind. To the fullest extent the law allows, TrueFans DISPATCH is not liable for indirect or consequential losses arising from your use of the newsletters or this website.</p>
+
+            <h2>Changes and governing law</h2>
+            <p>We may update these terms, and will note significant changes in the newsletter. These terms are governed by the laws of the State of New Mexico, USA.</p>
+
+            <h2>Contact</h2>
+            <p>TrueFans DISPATCH<br>{{ postal_address }}{% if contact_email %}<br><a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}</p>
+        </div>
+    </section>
+</main>
+
+{% include "partials/site_footer.html" %}
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy — TrueFans DISPATCH</title>
+    <meta name="description" content="What TrueFans DISPATCH collects about subscribers and visitors, why, who processes it, and how to get it changed or deleted.">
+{% include "partials/site_head.html" %}
+    <style>
+        .legal h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); margin-top: 1.6rem; }
+        .legal ul { padding-left: 1.2rem; }
+        .legal li { margin-bottom: .4rem; }
+    </style>
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+
+<main id="main">
+    <section class="hero">
+        <div class="wrap narrow stack-lg legal">
+            <h1>Privacy <em>Policy</em></h1>
+            {% if legal_draft %}
+            <div class="note alert-warning" role="note"><strong>Draft.</strong> This policy is awaiting legal review and may change before launch.</div>
+            {% endif %}
+            <p class="muted">Last updated {{ updated }}</p>
+
+            <p>TrueFans DISPATCH ("DISPATCH", "we", "us") publishes free email newsletters about music for fans, artists, venues and the music industry. This policy explains what we collect when you subscribe to a newsletter or use this website, why we collect it, who helps us process it, and the choices you have.</p>
+
+            <h2>What we collect</h2>
+            <ul>
+                <li><strong>What you give us when you subscribe:</strong> your email address, your first name if you provide it, and the editions and days you choose.</li>
+                <li><strong>What you send us:</strong> anything you submit through our forms, such as music submissions, advertising or licensing enquiries, survey answers and feedback, including any contact details you include.</li>
+                <li><strong>How you use our emails:</strong> whether an email was opened and which links were clicked. We use this to measure which stories are useful and to keep our mailing list healthy.</li>
+                <li><strong>Technical information:</strong> your IP address and browser details when you submit a form or click a link, used to prevent spam and abuse and to keep the service secure.</li>
+            </ul>
+
+            <h2>How we use it</h2>
+            <ul>
+                <li>To send you the newsletters you chose, and service messages about your subscription.</li>
+                <li>To respond to submissions and enquiries.</li>
+                <li>To understand, in aggregate, what readers find useful, so we can improve the newsletters.</li>
+                <li>To protect the service against spam, fraud and abuse.</li>
+            </ul>
+            <p>We do not sell your personal information, and we do not share it with advertisers. Sponsors see only aggregate figures, such as total readers and average open rates.</p>
+
+            <h2>Who processes it for us</h2>
+            <p>We use a small number of service providers who process data on our behalf and only for the purposes above:</p>
+            <ul>
+                <li><strong>GoHighLevel</strong>, our email and contact management platform, which stores subscriber details and sends our emails.</li>
+                <li><strong>Our hosting provider</strong>, which runs the servers and database for this website.</li>
+                <li><strong>Plausible Analytics</strong>, if enabled, for privacy-friendly website statistics without cookies or personal profiles.</li>
+                <li><strong>A payment processor</strong>, only if you buy a paid product, such as a city license or an advertising booking. We do not store card numbers.</li>
+            </ul>
+            <p>Our newsletters are written with the help of AI writing tools. Your personal information is not sent to those tools.</p>
+
+            <h2>Cookies</h2>
+            <p>This website uses only the cookies it needs to work: a security cookie that protects forms against forgery, and a login cookie for staff and partner accounts. We do not use advertising or tracking cookies.</p>
+
+            <h2>How long we keep it</h2>
+            <p>We keep your subscriber details while you are subscribed. If you unsubscribe, we keep your record marked as unsubscribed so we never email you again by mistake. If you would rather we delete it entirely, email us and we will.</p>
+
+            <h2>Your choices and rights</h2>
+            <ul>
+                <li><strong>Unsubscribe</strong> at any time with the link at the bottom of every email.</li>
+                <li><strong>Change your editions</strong> with the "Manage Preferences" link in any email.</li>
+                <li><strong>Ask for a copy, a correction or deletion</strong> of your information by {% if contact_email %}emailing <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% else %}writing to us at the address below{% endif %}. Depending on where you live (for example California, the UK or the EU), you may have additional rights, and we will honor them.</li>
+            </ul>
+
+            <h2>Children</h2>
+            <p>DISPATCH is not directed at children under 16, and we do not knowingly collect their information. If you believe a child has subscribed, contact us and we will remove them.</p>
+
+            <h2>Changes</h2>
+            <p>If we change this policy in a way that matters, we will say so in the newsletter before the change takes effect.</p>
+
+            <h2>Contact</h2>
+            <p>TrueFans DISPATCH<br>{{ postal_address }}{% if contact_email %}<br><a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}</p>
+        </div>
+    </section>
+</main>
+
+{% include "partials/site_footer.html" %}
+</body>
+</html>

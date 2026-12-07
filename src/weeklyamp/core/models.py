@@ -711,6 +711,9 @@ class NewsletterConfig(BaseModel):
     # domain, so anything sent there was silently lost. Pages that offer
     # a contact address hide it until this is set to a real inbox.
     support_email: str = ""
+    # Physical mailing address. US CAN-SPAM requires one in every
+    # commercial email, so the newsletter footers always print it.
+    postal_address: str = "4101 Corrales Road, Unit 1776, Corrales, NM 87048 USA"
 
 
 class ScheduleConfig(BaseModel):

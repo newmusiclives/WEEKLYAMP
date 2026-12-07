@@ -14,6 +14,8 @@ newsletter:
   # bounces. Set this to support@truefansdispatch.com once the domain is
   # registered and the mailbox exists — not before.
   support_email: ""
+  # Printed in every newsletter footer (CAN-SPAM) and on /privacy and /terms.
+  postal_address: "4101 Corrales Road, Unit 1776, Corrales, NM 87048 USA"
 
 ai:
   provider: "anthropic"

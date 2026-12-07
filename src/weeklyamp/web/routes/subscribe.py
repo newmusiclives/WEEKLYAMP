@@ -183,7 +183,9 @@ async def unsubscribe(request: Request):
     token = request.query_params.get("token", "")
     tpl = _env.get_template("unsubscribe.html")
     if not token:
-        return HTMLResponse(tpl.render(error="Invalid unsubscribe link."), status_code=400)
+        # Reached from the site footer rather than an email: explain how
+        # to leave instead of showing an error.
+        return HTMLResponse(tpl.render(how_to=True))
     repo = _get_repo()
     success = repo.unsubscribe_by_token(token)
     if success:
@@ -329,7 +331,8 @@ async def subscribe_confirm(request: Request):
 
     # Build referral URL if code was generated
     cfg = load_config()
-    referral_url = ""
+    # Share buttons need an absolute URL even when referrals are off.
+    referral_url = f"{cfg.site_domain.rstrip('/')}/subscribe"
     subscriber_count = 0
     if rcode:
         referral_url = f"{cfg.site_domain.rstrip('/')}/refer?code={rcode}"

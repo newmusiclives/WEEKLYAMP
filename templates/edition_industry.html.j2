@@ -135,7 +135,8 @@
             {% else %}
             <p>&copy; {{ newsletter_name }} — Industry Edition | You received this because you subscribed.</p>
             {% endif %}
-            <p><a href="{{ unsubscribe_url | default('#') }}" style="color: #d97706;">Unsubscribe</a> | <a href="{{ preferences_url | default('#') }}" style="color: #d97706;">Manage Preferences</a></p>
+            <p><a href="{% raw %}{{ unsubscribe_url }}{% endraw %}" style="color: #d97706;">Unsubscribe</a> | <a href="{% raw %}{{ preferences_url }}{% endraw %}" style="color: #d97706;">Manage Preferences</a></p>
+            <p class="postal-address">TrueFans DISPATCH, {{ postal_address }}</p>
         </div>
     </div>
 </body>

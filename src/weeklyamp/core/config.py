@@ -20,6 +20,7 @@ from weeklyamp.core.models import (
     ArtistNewslettersConfig,
     AudioConfig,
     CommunityConfig,
+    DailyActionConfig,
     DataProductConfig,
     DeliverabilityConfig,
     EditionMarketsConfig,
@@ -27,6 +28,7 @@ from weeklyamp.core.models import (
     GHLConfig,
     EmailConfig,
     I18nConfig,
+    LicenseRevenueConfig,
     LicensingConfig,
     NewsletterConfig,
     PaidTiersConfig,
@@ -365,6 +367,10 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
     if os.getenv("WEEKLYAMP_AMP_MODEL"):
         amp_data["model"] = os.getenv("WEEKLYAMP_AMP_MODEL")
     amp = AmpMagazineConfig(**amp_data)
+    # These two blocks were in default.yaml but never read, so edits to
+    # them silently did nothing.
+    daily_action = DailyActionConfig(**(yaml_data.get("daily_action", {}) or {}))
+    license_revenue = LicenseRevenueConfig(**(yaml_data.get("license_revenue", {}) or {}))
 
     features: dict[str, bool] = {
         str(k): bool(v) for k, v in features_raw.items() if isinstance(v, (bool, int))
@@ -412,6 +418,8 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
         data_product=data_product,
         rate_limits=rate_limits,
         amp=amp,
+        daily_action=daily_action,
+        license_revenue=license_revenue,
         features=features,
         db_path=db_path,
         db_backend=db_backend,

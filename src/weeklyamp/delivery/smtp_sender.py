@@ -38,6 +38,20 @@ def _retry_with_backoff(fn, max_attempts=3, backoff_delays=(1, 2, 4)):
     raise last_exc
 
 
+
+def fill_recipient_links(html: str, unsub_url: str, prefs_url: str) -> str:
+    """Swap the per-recipient link tokens for real URLs.
+
+    The CSS inliner URL-encodes spaces inside href values, so by the time
+    HTML reaches the sender ``{{ unsubscribe_url }}`` usually reads
+    ``{{%20unsubscribe_url%20}}``. Matching only the plain spelling left
+    the in-body unsubscribe link dead in every email, so both are filled.
+    """
+    for name, url in (("unsubscribe_url", unsub_url), ("preferences_url", prefs_url)):
+        for token in ("{{ %s }}" % name, "{{%%20%s%%20}}" % name):
+            html = html.replace(token, url or "#")
+    return html
+
 class SMTPSender:
     """Send newsletters via SMTP (GoHighLevel / Mailgun)."""
 
@@ -176,8 +190,10 @@ class SMTPSender:
                         # Build per-recipient unsubscribe URL
                         unsub_token = recipient.get("unsubscribe_token", "")
                         unsub_url = ""
+                        prefs_url = ""
                         if unsub_token and site_domain:
                             unsub_url = f"{site_domain.rstrip('/')}/unsubscribe?token={unsub_token}"
+                            prefs_url = f"{site_domain.rstrip('/')}/preferences/{unsub_token}"
 
                         # Resolve the per-recipient HTML. If a personalizer
                         # is supplied (per-subscriber section ranking),
@@ -190,9 +206,7 @@ class SMTPSender:
                             try:
                                 p_html, p_plain = personalize(recipient)
                                 if p_html:
-                                    p_html = p_html.replace(
-                                        "{{ unsubscribe_url }}", unsub_url or "#"
-                                    )
+                                    p_html = fill_recipient_links(p_html, unsub_url, prefs_url)
                                     recipient_html = inline_css(p_html)
                                 if p_plain:
                                     recipient_plain = p_plain
@@ -202,9 +216,7 @@ class SMTPSender:
                                 )
 
                         # Personalize HTML with unsubscribe link
-                        personalized_html = recipient_html.replace(
-                            "{{ unsubscribe_url }}", unsub_url or "#"
-                        )
+                        personalized_html = fill_recipient_links(recipient_html, unsub_url, prefs_url)
 
                         msg = self._build_message(
                             to_email=email,

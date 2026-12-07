@@ -8,6 +8,7 @@ snapshot into a continuously-updated web page.
 from __future__ import annotations
 
 import logging
+from weeklyamp.delivery.templates import for_web
 from pathlib import Path
 
 from fastapi import APIRouter, Form, Request
@@ -65,7 +66,7 @@ async def view_edition(issue_id: int):
     edition_slug = issue.get("edition_slug", "") if issue else ""
 
     # Use web_html if available, fall back to html_content
-    web_html = assembled.get("web_html", "") or assembled.get("html_content", "")
+    web_html = for_web(assembled.get("web_html", "") or assembled.get("html_content", ""))
     web_updates_count = assembled.get("web_updates_count", 0) or 0
     last_web_update = assembled.get("last_web_update", "") or ""
     published_at = assembled.get("published_at", "") or ""
@@ -117,8 +118,8 @@ async def edit_live_edition(issue_id: int):
     issue_number = issue.get("issue_number", "?") if issue else "?"
     issue_title = issue.get("title", "") if issue else ""
 
-    web_html = assembled.get("web_html", "") or assembled.get("html_content", "")
-    html_content = assembled.get("html_content", "")
+    web_html = for_web(assembled.get("web_html", "") or assembled.get("html_content", ""))
+    html_content = for_web(assembled.get("html_content", ""))
     web_updates_count = assembled.get("web_updates_count", 0) or 0
     has_diverged = web_html != html_content
 

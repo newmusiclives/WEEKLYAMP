@@ -661,19 +661,23 @@ def create_app() -> FastAPI:
     # SEO: sitemap.xml
     @app.get("/sitemap.xml")
     def sitemap_xml():
-        urls = [
-            f"{site_domain}/",
-            f"{site_domain}/newsletters",
-            f"{site_domain}/subscribe",
-            f"{site_domain}/submit",
-            f"{site_domain}/artists",
-            f"{site_domain}/trivia/leaderboard",
-            f"{site_domain}/advertise",
-            f"{site_domain}/resources",
-            f"{site_domain}/contests",
-            f"{site_domain}/contribute",
-            f"{site_domain}/refer/stats",
+        # Only pages an anonymous visitor can actually open. Pages behind
+        # a feature flag or the admin login, and empty ones, stay out.
+        paths = [
+            "/", "/newsletters", "/newsletters/archive", "/samples",
+            "/for-fans", "/for-artists", "/for-venues", "/for-industry",
+            "/subscribe", "/submit", "/license",
+            "/resources", "/artist-newsletters", "/privacy", "/terms",
         ]
+        # /advertise sits behind a feature flag; list it only while on.
+        try:
+            from weeklyamp.core.feature_flags import FeatureFlag, enabled as _flag_on
+            if _flag_on(FeatureFlag.ADVERTISERS):
+                paths.append("/advertise")
+        except Exception:
+            pass
+        paths += [f"/sample/{slug}" for slug in _SAMPLE_FILES]
+        urls = [f"{site_domain}{p}" for p in paths]
         # Include published living editions in sitemap
         try:
             from weeklyamp.web.deps import get_repo as _sitemap_repo
@@ -762,6 +766,7 @@ def create_app() -> FastAPI:
     from weeklyamp.web.routes import pricing_calc as pricing_calc_routes
     from weeklyamp.web.routes import marketing as marketing_routes
     from weeklyamp.web.routes import edition_pages as edition_pages_routes
+    from weeklyamp.web.routes import legal as legal_routes
     from weeklyamp.web.routes import live_editions as live_editions_routes
     from weeklyamp.web.routes import notifications as notifications_routes
     from weeklyamp.web.routes import licensee_portal as licensee_portal_routes
@@ -913,6 +918,7 @@ def create_app() -> FastAPI:
     app.include_router(marketing_routes.router, prefix="/admin/marketing")
     # Edition-specific landing pages
     app.include_router(edition_pages_routes.router)
+    app.include_router(legal_routes.router)
     # Living Editions — web-hosted versions of published issues
     app.include_router(live_editions_routes.router)
     # Notification center

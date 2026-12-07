@@ -11,6 +11,13 @@ import os
 
 logger = logging.getLogger(__name__)
 
+
+def _load_config():
+    """The app config, for jobs that need it. Five jobs called this name
+    while it was never defined, so they raised NameError on every run."""
+    from weeklyamp.core.config import load_config
+    return load_config()
+
 _scheduler = None
 
 

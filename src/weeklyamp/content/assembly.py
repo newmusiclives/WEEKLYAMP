@@ -307,7 +307,8 @@ def assemble_newsletter(
             # Look up the writer or editor who produced this section
             writer = repo.get_writer_for_section(slug)
             if writer:
-                byline = f"Written by {writer['name']}, {writer['agent_type'].replace('_', ' ').title()}"
+                # Our writers are AI personas; the byline says so plainly.
+                byline = f"Written by {writer['name']}, AI {writer['agent_type'].replace('_', ' ').title()}"
             else:
                 byline = ""
 
