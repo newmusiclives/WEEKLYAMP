@@ -125,6 +125,11 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
             "venue": "newsletter-venue",
             "industry": "newsletter-industry",
         }),
+        send_email=os.getenv("GHL_SEND_EMAIL", str(ghl_data.get("send_email", False))).lower() in ("1", "true", "yes"),
+        from_email=os.getenv("GHL_FROM_EMAIL", ghl_data.get("from_email", "")),
+        from_name=os.getenv("GHL_FROM_NAME", ghl_data.get("from_name", "TrueFans DISPATCH")),
+        user_id=os.getenv("GHL_USER_ID", ghl_data.get("user_id", "")),
+        token_field=ghl_data.get("token_field", "dispatch_token"),
     )
 
     # Schedule config

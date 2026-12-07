@@ -89,8 +89,13 @@ features:
   section_heatmap: false
 
 ghl:
-  api_key: ""            # GoHighLevel API key (Bearer token)
-  location_id: ""        # GHL sub-account / location ID
+  api_key: ""            # Private Integration token: set GHL_API_KEY in the server env, never here
+  location_id: "MJ8bh3jFKw3r0HeK91yA"   # TrueFans DISPATCH sub-account (created 2026-12-07)
+  send_email: false      # true = send via GHL Email Campaigns instead of SMTP (env GHL_SEND_EMAIL)
+  from_email: ""         # must be on a GHL sending domain, e.g. dispatch@truefansdispatch.com (env GHL_FROM_EMAIL)
+  from_name: "TrueFans DISPATCH"
+  user_id: ""            # GHL user the campaigns are created as (env GHL_USER_ID)
+  token_field: "dispatch_token"   # contact custom field (key contact.dispatch_token) holding the unsubscribe token
   edition_tags:
     fan: "newsletter-fan"
     artist: "newsletter-artist"

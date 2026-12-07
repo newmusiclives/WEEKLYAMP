@@ -147,6 +147,11 @@ async def subscribe_process(request: Request):
 
         # Generate referral code + record referral source (if enabled)
         cfg = load_config()
+
+        # Mirror the subscriber into the GHL sub-account (edition tags +
+        # DISPATCH token). Best-effort: never blocks the signup.
+        from weeklyamp.delivery.ghl_email import push_subscriber
+        push_subscriber(repo, cfg.ghl, sub_id)
         referral_code = None
         if cfg.referrals.enabled:
             mgr = ReferralManager(repo, cfg.referrals)
@@ -189,6 +194,8 @@ async def unsubscribe(request: Request):
     repo = _get_repo()
     success = repo.unsubscribe_by_token(token)
     if success:
+        from weeklyamp.delivery.ghl_email import drop_subscriber_tags
+        drop_subscriber_tags(repo, load_config().ghl, token)
         return tpl.render(success=True)
     return HTMLResponse(tpl.render(error="This link has already been used or is invalid."), status_code=400)
 
@@ -288,6 +295,9 @@ async def issue_feedback(request: Request):
         )
         conn.commit()
     conn.close()
+    if rating == "unsub":
+        from weeklyamp.delivery.ghl_email import drop_subscriber_tags
+        drop_subscriber_tags(repo, load_config().ghl, token)
     return JSONResponse({"recorded": True, "rating": rating})
 
 

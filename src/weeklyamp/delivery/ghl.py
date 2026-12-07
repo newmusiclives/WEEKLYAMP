@@ -83,7 +83,9 @@ class GHLClient:
 
     def remove_tags(self, contact_id: str, tags: list[str]) -> dict:
         """Remove tags from a contact."""
-        resp = self._client.delete(
+        # httpx's .delete() takes no body; GHL wants the tags in one.
+        resp = self._client.request(
+            "DELETE",
             f"/contacts/{contact_id}/tags",
             json={"tags": tags},
         )
@@ -185,6 +187,85 @@ class GHLClient:
             return len(self.get_contacts_by_tag(tag, limit=100))
         data = self.search_contacts(limit=1)
         return data.get("meta", {}).get("total", 0)
+
+    def upsert_contact(
+        self,
+        email: str,
+        first_name: str = "",
+        tags: list[str] | None = None,
+        custom_fields: dict[str, str] | None = None,
+    ) -> dict:
+        """Create the contact, or update it if the email already exists.
+
+        Tags passed here are added to the contact's existing tags.
+        custom_fields maps a field key (without the "contact." prefix) to a value.
+        """
+        payload: dict = {"email": email, "locationId": self.config.location_id}
+        if first_name:
+            payload["firstName"] = first_name
+        if tags:
+            payload["tags"] = tags
+        if custom_fields:
+            payload["customFields"] = [
+                {"key": k, "field_value": v} for k, v in custom_fields.items()
+            ]
+        resp = self._client.post("/contacts/upsert", json=payload)
+        resp.raise_for_status()
+        return resp.json().get("contact", {})
+
+    # ---- Email Campaigns (GHL's own sending service) ----
+
+    def get_location_tags(self) -> list[dict]:
+        """All tags in the sub-account, as [{"id", "name"}]."""
+        resp = self._client.get(f"/locations/{self.config.location_id}/tags")
+        resp.raise_for_status()
+        return resp.json().get("tags", [])
+
+    def create_email_campaign(self, name: str, html: str, timezone: str = "America/Denver") -> dict:
+        """Create a draft HTML email campaign; returns the campaign (with "id")."""
+        resp = self._client.post(
+            f"/emails/locations/{self.config.location_id}/campaigns/emails",
+            json={
+                "name": name,
+                "editorType": "html",
+                "editorContent": html,
+                "timeZone": timezone,
+                "userId": self.config.user_id,
+            },
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return data.get("campaign", data)
+
+    def schedule_email_campaign(
+        self,
+        campaign_id: str,
+        subject: str,
+        tag_ids: list[str],
+        preview_text: str = "",
+        timezone: str = "America/Denver",
+    ) -> dict:
+        """Send a draft campaign now to every contact carrying any of tag_ids."""
+        email_meta = {
+            "subject": subject,
+            "fromName": self.config.from_name,
+            "fromEmail": self.config.from_email,
+        }
+        if preview_text:
+            email_meta["previewText"] = preview_text
+        resp = self._client.post(
+            f"/emails/locations/{self.config.location_id}/campaigns/emails/{campaign_id}/schedule",
+            json={
+                "scheduleType": "immediate",
+                "timeZone": timezone,
+                "userId": self.config.user_id,
+                "emailMeta": email_meta,
+                "recipients": {"type": "tag", "tagIds": tag_ids, "freezeList": True},
+                "scheduleConfig": {},
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()
 
     # ---- Email Sending ----
 

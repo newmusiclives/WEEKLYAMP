@@ -696,6 +696,16 @@ class GHLConfig(BaseModel):
         "venue": "newsletter-venue",
         "industry": "newsletter-industry",
     })
+    # Send newsletters through GHL's own email service (Email Campaigns API)
+    # instead of SMTP. from_email must be on a sending domain set up in the
+    # sub-account; user_id is the GHL user the campaign is created as.
+    send_email: bool = False
+    from_email: str = ""
+    from_name: str = "TrueFans DISPATCH"
+    user_id: str = ""
+    # Contact custom field holding the subscriber's DISPATCH token, used to
+    # build per-recipient unsubscribe / preference links in GHL sends.
+    token_field: str = "dispatch_token"
 
 
 class NewsletterConfig(BaseModel):

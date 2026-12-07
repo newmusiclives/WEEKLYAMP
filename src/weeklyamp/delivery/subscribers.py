@@ -54,38 +54,21 @@ def sync_subscribers(repo: Repository, config: GHLConfig) -> dict[str, int]:
 
 
 def push_subscribers_to_ghl(repo: Repository, config: GHLConfig) -> dict[str, int]:
-    """Push local subscribers to GoHighLevel as contacts with edition tags.
+    """Push every active local subscriber to GoHighLevel, tagged with the
+    editions they actually chose and carrying their DISPATCH token.
 
+    Safe to re-run: contacts are upserted by email.
     Returns {"pushed": N, "skipped": N, "errors": N}.
     """
-    client = GHLClient(config)
-    pushed = 0
-    skipped = 0
-    errors = 0
+    from weeklyamp.delivery.ghl_email import push_subscriber
 
-    try:
-        subscribers = repo.get_subscribers("active")
-        for sub in subscribers:
-            if sub.get("ghl_contact_id"):
-                skipped += 1
-                continue
-
-            # Determine edition tags from subscriber_editions
-            tags = list(config.edition_tags.values())  # Default: all editions
-
-            try:
-                result = client.create_contact(
-                    email=sub["email"],
-                    first_name=sub.get("first_name", ""),
-                    tags=tags,
-                )
-                ghl_id = result.get("id", "")
-                if ghl_id:
-                    repo.update_subscriber_ghl_id(sub["id"], ghl_id)
-                pushed += 1
-            except Exception:
-                errors += 1
-    finally:
-        client.close()
-
+    pushed = skipped = errors = 0
+    for sub in repo.get_subscribers("active"):
+        if not sub.get("email"):
+            skipped += 1
+            continue
+        if push_subscriber(repo, config, sub["id"]):
+            pushed += 1
+        else:
+            errors += 1
     return {"pushed": pushed, "skipped": skipped, "errors": errors}

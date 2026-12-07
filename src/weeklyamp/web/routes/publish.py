@@ -21,7 +21,8 @@ async def publish_page():
     issue = repo.get_current_issue()
     assembled = repo.get_assembled(issue["id"]) if issue else None
     has_ghl = bool(cfg.ghl.api_key and cfg.ghl.location_id)
-    has_email = bool(cfg.email.enabled and cfg.email.smtp_host)
+    has_email = bool(cfg.email.enabled and cfg.email.smtp_host) or bool(
+        cfg.ghl.send_email and has_ghl and cfg.ghl.from_email and cfg.ghl.user_id)
 
     drafts = repo.get_drafts_for_issue(issue["id"]) if issue else []
     approved = sum(1 for d in drafts if d["status"] in ("approved", "revised"))
@@ -78,6 +79,39 @@ async def preview():
     return HTMLResponse(for_web(assembled["html_content"]))
 
 
+def _push_via_ghl(cfg, repo, issue, assembled):
+    """Send through GHL's email service to the edition's tag in the sub-account."""
+    from weeklyamp.delivery.ghl_email import ghl_send_ready, send_issue_via_ghl
+
+    missing = ghl_send_ready(cfg.ghl)
+    if missing:
+        return render("partials/alert.html",
+            message="GHL sending is on but not configured. Set " + ", ".join(missing)
+                    + " in the server environment.", level="error")
+    edition_slug = issue.get("edition_slug", "") or ""
+    ed = repo.get_edition_by_slug(edition_slug) if edition_slug else None
+    ed_name = (ed or {}).get("name", "")
+    subject = (f"{cfg.newsletter.name} — {ed_name} #{issue['issue_number']}" if ed_name
+               else f"{cfg.newsletter.name} #{issue['issue_number']}")
+    try:
+        result = send_issue_via_ghl(
+            cfg,
+            name=f"DISPATCH {ed_name or 'Issue'} #{issue['issue_number']}",
+            subject=subject,
+            html=assembled["html_content"],
+            edition_slug=edition_slug,
+            preview_text=assembled.get("preheader_text", "") or "",
+        )
+    except Exception as exc:
+        return render("partials/alert.html", message=f"GHL send failed: {exc}", level="error")
+    repo.update_assembled_ghl(assembled["id"], f"ghl-{result['campaign_id']}")
+    repo.update_issue_status(issue["id"], "published")
+    return render("partials/alert.html",
+        message=f"Sent through GoHighLevel to contacts tagged {', '.join(result['tags'])} "
+                f"(campaign {result['campaign_id']}). Delivery stats are in GHL under Marketing → Emails.",
+        level="success")
+
+
 @router.post("/push", response_class=HTMLResponse)
 async def push():
     """Send assembled newsletter via SMTP to edition subscribers."""
@@ -88,6 +122,9 @@ async def push():
 
     if not assembled:
         return render("partials/alert.html", message="Not assembled yet.", level="error")
+
+    if cfg.ghl.send_email:
+        return _push_via_ghl(cfg, repo, issue, assembled)
 
     if not cfg.email.enabled or not cfg.email.smtp_host:
         return render("partials/alert.html",

@@ -36,10 +36,17 @@
             <span class="spinner htmx-indicator" id="sync-spinner"></span>
             Sync from GoHighLevel
         </button>
+        <button class="btn btn-sm"
+                hx-post="/subscribers/push-to-ghl"
+                hx-target="#sync-results"
+                hx-confirm="Copy every active subscriber into the GoHighLevel sub-account, tagged with their editions?"
+                {% if not has_ghl %}disabled{% endif %}>
+            Push to GoHighLevel
+        </button>
     </div>
     <div id="sync-results">
         {% if not has_ghl %}
-        <p style="color:var(--text-dim);font-size:13px">Set GHL_API_KEY and GHL_LOCATION_ID in .env to enable sync.</p>
+        <p style="color:var(--text-dim);font-size:13px">Set GHL_API_KEY (and GHL_LOCATION_ID) in the server environment to enable sync. New signups are copied to GoHighLevel automatically once it is set.</p>
         {% endif %}
     </div>
 </div>

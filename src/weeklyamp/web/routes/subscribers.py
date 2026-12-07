@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from weeklyamp.delivery.subscribers import sync_subscribers
+from weeklyamp.delivery.subscribers import push_subscribers_to_ghl, sync_subscribers
 from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
@@ -45,6 +45,20 @@ async def sync():
             level="success")
     except Exception as exc:
         return render("partials/alert.html", message=f"Sync failed: {exc}", level="error")
+
+
+@router.post("/push-to-ghl", response_class=HTMLResponse)
+async def push_to_ghl():
+    cfg = get_config()
+    repo = get_repo()
+    if not (cfg.ghl.api_key and cfg.ghl.location_id):
+        return render("partials/alert.html", message="GoHighLevel not configured.", level="error")
+    result = push_subscribers_to_ghl(repo, cfg.ghl)
+    level = "success" if not result["errors"] else "warning"
+    return render("partials/alert.html",
+        message=f"Pushed {result['pushed']} subscribers to GoHighLevel"
+                f" ({result['errors']} failed, {result['skipped']} skipped).",
+        level=level)
 
 
 @router.get("/export", response_class=HTMLResponse)
