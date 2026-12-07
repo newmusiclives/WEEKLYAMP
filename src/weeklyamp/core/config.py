@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from weeklyamp.core.models import (
     ABTestConfig,
     AgentsConfig,
+    AmpMagazineConfig,
     AIConfig,
     AIProvider,
     AnalyticsConfig,
@@ -357,6 +358,14 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
     # are the baseline defaults; the DB feature_flags table overrides at
     # runtime via the admin UI.
     features_raw = yaml_data.get("features", {}) or {}
+    # AMP Magazine. Secrets come from env only in practice; the yaml may
+    # leave them blank.
+    amp_data = dict(yaml_data.get("amp", {}) or {})
+    amp_data["beehiiv_api_key"] = os.getenv("BEEHIIV_API_KEY", amp_data.get("beehiiv_api_key", ""))
+    if os.getenv("WEEKLYAMP_AMP_MODEL"):
+        amp_data["model"] = os.getenv("WEEKLYAMP_AMP_MODEL")
+    amp = AmpMagazineConfig(**amp_data)
+
     features: dict[str, bool] = {
         str(k): bool(v) for k, v in features_raw.items() if isinstance(v, (bool, int))
     }
@@ -402,6 +411,7 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
         franchise=franchise,
         data_product=data_product,
         rate_limits=rate_limits,
+        amp=amp,
         features=features,
         db_path=db_path,
         db_backend=db_backend,

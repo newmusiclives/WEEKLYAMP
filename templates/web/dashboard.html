@@ -105,6 +105,40 @@
     {% endif %}
 </div>
 
+<!-- TrueFans AMP Magazine builder (2027 automation) -->
+{% if amp_panel and ff("amp_magazine") %}
+<div class="card" style="border-left:4px solid #FFCC00;">
+    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="card-title">TrueFans AMP Magazine &mdash; automated production</span>
+        <a href="/admin/amp" class="btn btn-sm">Open the AMP desk</a>
+    </div>
+    <div style="padding:4px 16px 16px;font-size:14px;line-height:1.6;">
+        <p style="margin:0 0 10px;">DISPATCH researches and writes the weekly AMP in Paul's voice and format, fact-checks it, and holds it for approval. Nothing goes out without a click.</p>
+        <p style="margin:0 0 10px;">
+            <strong>Latest issue:</strong>
+            {% if amp_panel.latest %}
+            <a href="/admin/amp/{{ amp_panel.latest.id }}">#{{ amp_panel.latest.issue_number }} &middot; {{ amp_panel.latest.issue_date }}{% if amp_panel.latest.theme %} &middot; {{ amp_panel.latest.theme }}{% endif %}</a>
+            <span class="badge badge-{{ amp_panel.latest.status }}">{{ amp_panel.latest.status }}</span>
+            {% else %}<span style="color:var(--text-dim)">none yet</span>{% endif %}
+            &nbsp;&middot;&nbsp; <strong>Auto-draft:</strong>
+            {% if amp_panel.auto_draft %}on ({{ amp_panel.draft_weekday | title }}s){% else %}off{% endif %}
+        </p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="border:1px solid var(--border, #e5e7eb);border-radius:6px;padding:10px 12px;">
+                <strong>Option A &middot; Beehiiv draft</strong>
+                {% if amp_panel.beehiiv_ready %}<span class="badge badge-approved">ready</span>{% else %}<span class="badge badge-pending">needs setup</span>{% endif %}
+                <div style="font-size:13px;color:var(--text-dim);margin-top:4px;">Pushes the approved issue into the AMP publication as a draft; send from Beehiiv as now. Needs <code>BEEHIIV_API_KEY</code> and a Beehiiv plan with API posting.</div>
+            </div>
+            <div style="border:1px solid var(--border, #e5e7eb);border-radius:6px;padding:10px 12px;">
+                <strong>Option B &middot; Send via DISPATCH</strong>
+                {% if amp_panel.email_ready %}<span class="badge badge-approved">ready</span>{% else %}<span class="badge badge-pending">needs setup</span>{% endif %}
+                <div style="font-size:13px;color:var(--text-dim);margin-top:4px;">Sends DISPATCH's own render to the <code>amp</code> subscriber list. Needs <code>amp.enabled</code>, email switched on, and an <code>amp</code> edition.</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Section status cards -->
 <div class="card">
     <div class="card-header">

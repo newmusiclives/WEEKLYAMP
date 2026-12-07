@@ -1152,6 +1152,48 @@ class LicensingConfig(BaseModel):
         return blocks * self.overage_per_1k_cents
 
 
+class AmpMagazineConfig(BaseModel):
+    """The TrueFans AMP, Magazine edition, written by DISPATCH.
+
+    See :mod:`weeklyamp.content.amp_magazine`. Every issue waits at
+    /admin/amp for a human to approve it; there is no autonomous send.
+    Two delivery paths are built so they can be compared: a Beehiiv draft
+    (``beehiiv_api_key``) and a DISPATCH send to ``edition_slug``.
+    """
+    enabled: bool = False                 # gates the DISPATCH bulk send only
+    model: str = "claude-opus-5-5"
+    effort: str = "high"
+    verify_model: str = ""                # blank = same as model
+    verify_effort: str = "medium"
+    max_tokens: int = 16000
+    refusal_fallbacks: bool = True        # server-side fallback on a refusal
+    plan_web_searches: int = 8
+    write_web_searches: int = 4
+    write_web_fetches: int = 8
+    check_links: bool = True
+    spelling: str = "us"                  # "us" or "uk"
+    send_weekday: str = "wednesday"
+    auto_draft: bool = False              # scheduler drafts next issue on draft_weekday
+    draft_weekday: str = "monday"
+    draft_hour: int = 6
+    title_template: str = "for MUSIC ARTISTS the TrueFans AMP — Magazine Issue {number}"
+    tagline: str = "Helping Music Artists earn a great living"
+    tagline_2: str = "—without selling their soul."
+    partner_rotation: list[str] = Field(default_factory=list)  # names from the style pack
+    logo_url: str = ""
+    signature_url: str = ""
+    facebook_group_url: str = "https://facebook.com/groups/newmusiclives"
+    playlist_url: str = ""
+    edition_slug: str = "amp"
+    test_recipients: list[str] = Field(default_factory=list)
+    beehiiv_api_key: str = ""
+    beehiiv_publication_id: str = "pub_87f599e1-b412-44c8-8852-1d17a712f868"
+    # Cost estimate per issue shown on the review desk (USD).
+    price_input_per_m: float = 4.0
+    price_output_per_m: float = 20.0
+    price_per_search: float = 0.01
+
+
 class RateLimitConfig(BaseModel):
     login_max: int = 5
     login_window: int = 900
@@ -1205,6 +1247,7 @@ class AppConfig(BaseModel):
     rate_limits: RateLimitConfig = Field(default_factory=RateLimitConfig)
     features: dict[str, bool] = Field(default_factory=dict)
     license_revenue: LicenseRevenueConfig = Field(default_factory=LicenseRevenueConfig)
+    amp: AmpMagazineConfig = Field(default_factory=AmpMagazineConfig)
     db_path: str = "data/weeklyamp.db"
     db_backend: str = "sqlite"  # "sqlite" or "postgres"
     database_url: str = ""  # PostgreSQL connection string

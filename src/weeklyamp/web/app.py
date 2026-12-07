@@ -771,6 +771,7 @@ def create_app() -> FastAPI:
     from weeklyamp.web.routes import admin_feature_flags as admin_feature_flags_routes
     from weeklyamp.web.routes import admin_password_reset as admin_password_reset_routes
     from weeklyamp.web.routes import daily_action as daily_action_routes
+    from weeklyamp.web.routes import amp as amp_routes
     from weeklyamp.web.routes import analytics as analytics_hub_routes
     from weeklyamp.web.routes import send_time as send_time_routes
     # v36+ future vision features
@@ -928,6 +929,8 @@ def create_app() -> FastAPI:
     # Daily Action: public "mark it done" links plus the admin review desk.
     app.include_router(daily_action_routes.router)
     app.include_router(daily_action_routes.admin_router, prefix="/admin")
+    # AMP Magazine review desk (admin only; nothing public).
+    app.include_router(amp_routes.admin_router, prefix="/admin")
     app.include_router(admin_2fa_routes.router, prefix="/admin")
     app.include_router(admin_cost_dashboard_routes.router, prefix="/admin")
     # Password reset lives under /login/* so it's reachable unauthenticated.

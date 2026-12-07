@@ -78,6 +78,11 @@
                     <span class="icon">&#9889;</span> Daily Action
                 </a>
                 {% endif %}
+                {% if ff("amp_magazine") %}
+                <a href="/admin/amp" class="{% block nav_amp %}{% endblock %}">
+                    <span class="icon">&#9733;</span> AMP Magazine
+                </a>
+                {% endif %}
 
                 <div class="nav-section-label">Planning</div>
                 <a href="/sections/" class="{% block nav_sections %}{% endblock %}">

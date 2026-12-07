@@ -10,6 +10,26 @@ from weeklyamp.web.deps import get_config, get_repo, render
 router = APIRouter()
 
 
+def _amp_panel(repo, cfg) -> dict | None:
+    """The AMP Magazine builder card: latest issue and delivery readiness.
+
+    Never lets a problem here break the dashboard."""
+    try:
+        from weeklyamp.content import amp_magazine as amp
+        issues = amp.list_issues(repo, limit=1)
+        a = cfg.amp
+        return {
+            "latest": issues[0] if issues else None,
+            "enabled": a.enabled,
+            "auto_draft": a.auto_draft,
+            "draft_weekday": a.draft_weekday,
+            "beehiiv_ready": bool(a.beehiiv_api_key and a.beehiiv_publication_id),
+            "email_ready": bool(cfg.email.enabled and a.enabled),
+        }
+    except Exception:
+        return None
+
+
 def _generate_insights(repo, config) -> list[dict]:
     """Generate contextual dashboard insights."""
     insights: list[dict] = []
@@ -169,4 +189,5 @@ async def dashboard():
         upcoming_sends=upcoming_sends if len(upcoming_sends) > 1 else [],
         editions=editions,
         insights=insights,
+        amp_panel=_amp_panel(repo, cfg),
     )

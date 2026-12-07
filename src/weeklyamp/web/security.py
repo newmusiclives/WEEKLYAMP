@@ -872,6 +872,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
     # Routes that need to be loaded in a same-origin iframe
     _FRAMEABLE_PATHS = {"/publish/preview"}
+    # AMP review desk shows the DISPATCH and Beehiiv renders side by side.
+    _FRAMEABLE_PREFIXES = ("/admin/amp/preview/",)
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
@@ -883,7 +885,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         if not request.url.path.startswith("/static"):
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
 
-        if request.url.path in self._FRAMEABLE_PATHS:
+        if (request.url.path in self._FRAMEABLE_PATHS
+                or request.url.path.startswith(self._FRAMEABLE_PREFIXES)):
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
             response.headers["Content-Security-Policy"] = _CSP.replace(
                 "frame-ancestors 'none'", "frame-ancestors 'self'"

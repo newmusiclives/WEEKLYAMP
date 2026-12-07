@@ -111,6 +111,35 @@ def _daily_action_draft():
         logger.exception("daily_action_draft failed")
 
 
+def _amp_auto_draft():
+    """Hourly tick: on ``amp.draft_weekday`` at ``draft_hour``, start
+    writing the next AMP issue so it's waiting at /admin/amp.
+
+    Only drafts. Sending stays a human click (DISPATCH or Beehiiv).
+    """
+    try:
+        from datetime import datetime
+        from weeklyamp.web.deps import get_config, get_repo
+        cfg = get_config()
+        a = cfg.amp
+        if not a.auto_draft:
+            return
+        now = datetime.now()
+        days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        if days[now.weekday()] != a.draft_weekday.lower() or now.hour != a.draft_hour:
+            return
+        from weeklyamp.content import amp_magazine as amp
+        repo = get_repo()
+        target = amp.next_send_date(cfg, now.date())
+        if amp.get_issue_for_date(repo, target):
+            return
+        issue = amp.create_issue(repo, target)
+        amp.start_generation(repo, cfg, issue["id"])
+        logger.info("amp_auto_draft: started issue #%s for %s", issue["issue_number"], target)
+    except Exception:
+        logger.exception("amp_auto_draft failed")
+
+
 def _daily_action_send():
     """Hourly tick: send today's approved daily action at ``send_hour``."""
     try:
@@ -268,6 +297,7 @@ def start_scheduler():
     # their configured hour, so draft_hour/send_hour are runtime-editable.
     _scheduler.add_job(_daily_action_draft, "cron", minute=5, id="daily_action_draft", name="Draft daily action")
     _scheduler.add_job(_daily_action_send, "cron", minute=0, id="daily_action_send", name="Send daily action")
+    _scheduler.add_job(_amp_auto_draft, "cron", minute=10, id="amp_auto_draft", name="Draft next AMP issue")
 
     # Marketing automation (only runs when agents.default_autonomy == "autonomous")
     _scheduler.add_job(_marketing_prospect_scan, "cron", day_of_week="mon", hour=9, id="marketing_prospect_scan", name="AI prospect identification")

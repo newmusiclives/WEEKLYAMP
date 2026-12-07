@@ -53,6 +53,7 @@ class FeatureFlag:
     TRIVIA = "trivia"
     USER_SUBMISSIONS = "user_submissions"
     DAILY_ACTION = "daily_action"
+    AMP_MAGAZINE = "amp_magazine"
 
     # Engagement
     WELCOME_SEQUENCE = "welcome_sequence"
@@ -98,6 +99,7 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.TRIVIA: ("Trivia / leaderboard", "Content", "Trivia questions + public leaderboard"),
     FeatureFlag.USER_SUBMISSIONS: ("User submissions", "Content", "Reader-submitted content pipeline"),
     FeatureFlag.DAILY_ACTION: ("Single Daily Action", "Content", "Daily one-action artist edition + streaks"),
+    FeatureFlag.AMP_MAGAZINE: ("AMP Magazine builder", "Content", "Write the weekly TrueFans AMP in Paul's voice; review desk at /admin/amp"),
     FeatureFlag.WELCOME_SEQUENCE: ("Welcome sequence", "Engagement", "Drip emails for new subscribers"),
     FeatureFlag.REENGAGEMENT: ("Re-engagement", "Engagement", "Win-back emails for inactive readers"),
     FeatureFlag.REFERRALS: ("Referrals", "Engagement", "Subscriber referral rewards"),

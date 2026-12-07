@@ -67,6 +67,7 @@ features:
   trivia: false
   user_submissions: false
   daily_action: false
+  amp_magazine: true    # admin-only review desk; sends nothing on its own
   # Engagement
   welcome_sequence: false
   reengagement: false
@@ -106,6 +107,34 @@ schedule:
 # One tactical action per day for artists, on its own tiny pipeline
 # (src/weeklyamp/content/daily_action.py). Off until the edition has
 # subscribers and email is actually wired up.
+
+# --- The TrueFans AMP, Magazine edition (content/amp_magazine.py) ---
+# Writes the weekly AMP in Paul's voice from the archive's style pack
+# (src/weeklyamp/content/amp_style_pack.json, rebuilt by
+# scripts/build_amp_style_pack.py). Every issue waits at /admin/amp for
+# approval. Two delivery paths, to compare: a Beehiiv draft (needs the
+# BEEHIIV_API_KEY env var and a Beehiiv Pro plan) or a DISPATCH send to
+# the edition below (needs amp.enabled and working email).
+amp:
+  enabled: false          # gates the DISPATCH bulk send only
+  model: "claude-opus-5-5"
+  effort: "high"
+  verify_effort: "medium"
+  spelling: "us"          # the AMP has always used American spelling
+  send_weekday: "wednesday"
+  auto_draft: false       # true = start the next issue every draft_weekday
+  draft_weekday: "monday"
+  draft_hour: 6
+  check_links: true
+  logo_url: "https://media.beehiiv.com/cdn-cgi/image/format=auto,onerror=redirect/uploads/publication/logo/87f599e1-b412-44c8-8852-1d17a712f868/NML_Logo_Large_TM.png"
+  signature_url: "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,quality=80,format=auto,onerror=redirect/uploads/asset/file/897a2eff-e3ad-4f97-9788-15c1e02f46c5/PKS_Sig.jpeg"
+  facebook_group_url: "https://facebook.com/groups/newmusiclives"
+  playlist_url: ""
+  edition_slug: "amp"
+  test_recipients: []
+  partner_rotation: []    # blank = rotate the 8 most recent partners in the archive
+  beehiiv_publication_id: "pub_87f599e1-b412-44c8-8852-1d17a712f868"
+
 daily_action:
   enabled: false
   send_days:

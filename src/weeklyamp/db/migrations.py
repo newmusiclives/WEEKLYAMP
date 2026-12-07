@@ -2003,6 +2003,55 @@ CREATE INDEX IF NOT EXISTS idx_venue_listings_lic ON venue_listings(licensee_id)
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (56);
 """,
+    57: """
+-- v57: The TrueFans AMP, Magazine edition, written by DISPATCH
+-- (content/amp_magazine.py). One row per weekly issue.
+--
+-- Like the daily action, it lives outside issues/assembled_issues: an AMP
+-- issue is six themed pieces with its own research, fact-check flags and
+-- two renders (DISPATCH email + Beehiiv draft body), not a rotation of
+-- DISPATCH sections. JSON columns hold the plan, sections, flags and the
+-- fetched source pages the fact-check ran against.
+--
+-- status: queued -> generating -> draft -> approved -> sent  (or failed)
+-- issue_date is ISO 'YYYY-MM-DD' TEXT computed in Python.
+CREATE TABLE IF NOT EXISTS amp_issues (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_date TEXT NOT NULL UNIQUE,
+    issue_number INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'queued',
+    progress TEXT NOT NULL DEFAULT '',
+    theme TEXT NOT NULL DEFAULT '',
+    request_json TEXT NOT NULL DEFAULT '{}',
+    plan_json TEXT NOT NULL DEFAULT '{}',
+    partner_json TEXT NOT NULL DEFAULT 'null',
+    sections_json TEXT NOT NULL DEFAULT '{}',
+    flags_json TEXT NOT NULL DEFAULT '{}',
+    flag_count INTEGER DEFAULT 0,
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    html_content TEXT NOT NULL DEFAULT '',
+    beehiiv_html TEXT NOT NULL DEFAULT '',
+    text_content TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    input_tokens INTEGER DEFAULT 0,
+    output_tokens INTEGER DEFAULT 0,
+    web_searches INTEGER DEFAULT 0,
+    cost_cents INTEGER DEFAULT 0,
+    error TEXT NOT NULL DEFAULT '',
+    beehiiv_post_id TEXT NOT NULL DEFAULT '',
+    beehiiv_url TEXT NOT NULL DEFAULT '',
+    beehiiv_pushed_at TEXT NOT NULL DEFAULT '',
+    recipients INTEGER DEFAULT 0,
+    approved_at TEXT NOT NULL DEFAULT '',
+    sent_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_amp_issues_date ON amp_issues(issue_date DESC);
+CREATE INDEX IF NOT EXISTS idx_amp_issues_status ON amp_issues(status);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (57);
+""",
 }
 
 
