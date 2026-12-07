@@ -184,3 +184,12 @@ def test_landing_pages_label_writers_as_ai(anon):
     for path in ("/for-fans", "/for-artists", "/for-venues", "/for-industry"):
         html = anon.get(path).text
         assert "our AI writers" in html and "our AI editor" in html, path
+
+
+def test_api_docs_pages_are_allowed_to_load_their_scripts(client):
+    """Swagger UI and ReDoc come from jsDelivr; the site CSP blanked them."""
+    for path in ("/docs", "/redoc"):
+        csp = client.get(path).headers["content-security-policy"]
+        assert "https://cdn.jsdelivr.net" in csp and "'unsafe-inline'" in csp.split("script-src")[1].split(";")[0]
+    home = client.get("/").headers["content-security-policy"]
+    assert "cdn.jsdelivr.net" not in home and "script-src 'self' 'unsafe-inline'" not in home

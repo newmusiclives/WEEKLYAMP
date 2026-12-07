@@ -791,6 +791,16 @@ _CSP = (
     "form-action 'self'"
 )
 
+# FastAPI's API docs pages (admin-only) pull Swagger UI / ReDoc from
+# jsDelivr and boot them with an inline script, which _CSP blocks, so
+# they rendered blank. Only these two paths get the looser policy.
+_DOCS_PATHS = ("/docs", "/redoc")
+_DOCS_CSP = (
+    _CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net")
+        .replace("style-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net")
+    + "; worker-src 'self' blob:"
+)
+
 
 class AdminIPAllowlistMiddleware(BaseHTTPMiddleware):
     """Optionally restrict /admin/* access to a list of IPs or CIDR ranges.
@@ -905,7 +915,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             )
         else:
             response.headers["X-Frame-Options"] = "DENY"
-            response.headers["Content-Security-Policy"] = _CSP
+            response.headers["Content-Security-Policy"] = (
+                _DOCS_CSP if request.url.path in _DOCS_PATHS else _CSP
+            )
         # HSTS only over HTTPS
         if request.headers.get("X-Forwarded-Proto") == "https":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
