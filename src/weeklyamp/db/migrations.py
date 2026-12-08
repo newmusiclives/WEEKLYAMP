@@ -2052,6 +2052,16 @@ CREATE INDEX IF NOT EXISTS idx_amp_issues_status ON amp_issues(status);
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (57);
 """,
+    58: """
+-- v58: AMP issue kinds. 'magazine' is the Wednesday issue; 'saturday' is
+-- the practical weekend issue planned to replace POSTED. Special editions
+-- (Christmas, New Year, Thanksgiving, the anniversary) are magazine issues
+-- whose plan_json carries a "special" key, so they need no column.
+ALTER TABLE amp_issues ADD COLUMN kind TEXT NOT NULL DEFAULT 'magazine';
+CREATE INDEX IF NOT EXISTS idx_amp_issues_kind ON amp_issues(kind, issue_date DESC);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (58);
+""",
 }
 
 
@@ -2235,6 +2245,14 @@ CREATE INDEX IF NOT EXISTS idx_send_times_subscriber ON subscriber_send_times(su
 CREATE INDEX IF NOT EXISTS idx_send_times_hour ON subscriber_send_times(preferred_hour);
 
 INSERT INTO schema_version (version) VALUES (49) ON CONFLICT DO NOTHING;
+"""
+
+PG_MIGRATIONS[58] = """
+-- v58: AMP issue kinds (see the SQLite migration)
+ALTER TABLE amp_issues ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'magazine';
+CREATE INDEX IF NOT EXISTS idx_amp_issues_kind ON amp_issues(kind, issue_date DESC);
+
+INSERT INTO schema_version (version) VALUES (58) ON CONFLICT DO NOTHING;
 """
 
 PG_MIGRATIONS[50] = """

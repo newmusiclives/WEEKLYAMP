@@ -4,9 +4,11 @@ Generate an issue, watch it research and write, read both renders side by
 side (DISPATCH email and Beehiiv draft body), work through the fact-check
 flags, edit any section, approve, then deliver by either path.
 
-Pages are plain server-rendered HTML with inline styles: the CSP blocks
-inline script, and nothing here needs JS. While an issue is generating
-the page refreshes itself with a meta tag.
+The page bodies are built here, with every value escaped, and wrapped in
+templates/web/amp_desk.html so the desk shares the admin's sidebar and
+stylesheet (cards, data-table, btn, badge, alert). Nothing here needs JS,
+which the CSP blocks inline anyway: while an issue is generating the page
+refreshes itself with a meta tag.
 """
 
 from __future__ import annotations
@@ -20,21 +22,25 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from weeklyamp.content import amp_magazine as amp
-from weeklyamp.web.deps import get_config, get_repo
+from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import is_authenticated
 
 logger = logging.getLogger(__name__)
 
 admin_router = APIRouter()
 
-_STATUS_COLORS = {
-    "queued": "#9ca3af", "generating": "#d97706", "draft": "#2563eb",
-    "approved": "#16a34a", "sent": "#0B0A0A", "failed": "#dc2626",
+# Status -> admin badge class (style.css: .badge-*).
+_STATUS_BADGES = {
+    "queued": "badge-pending", "generating": "badge-drafting", "draft": "badge-revised",
+    "approved": "badge-approved", "sent": "badge-approved", "failed": "badge-rejected",
 }
-_SEV_COLORS = {"high": "#dc2626", "medium": "#d97706", "low": "#6b7280"}
+_SEV_COLORS = {"high": "var(--red)", "medium": "var(--orange)", "low": "var(--text-muted)"}
 
-_BTN = ("border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:13px;"
-        "font-family:inherit;")
+# Button kinds -> admin button classes.
+_BTN = {
+    "primary": "btn btn-primary", "secondary": "btn btn-secondary",
+    "ghost": "btn btn-ghost", "danger": "btn btn-danger",
+}
 
 
 def _e(v) -> str:
@@ -51,41 +57,32 @@ def _csrf(request: Request) -> str:
     return f'<input type="hidden" name="csrf_token" value="{_e(request.cookies.get("_csrf", ""))}">'
 
 
-def _form(request: Request, action: str, label: str, color: str = "#0B0A0A",
+def _form(request: Request, action: str, label: str, kind: str = "secondary",
           fields: str = "", confirm_note: str = "") -> str:
-    note = f'<span style="font-size:12px;color:#6b7280;margin-left:8px;">{_e(confirm_note)}</span>' if confirm_note else ""
-    return (f'<form method="post" action="{action}" style="display:inline-block;margin:0 8px 8px 0;">'
-            f'{_csrf(request)}{fields}<button type="submit" style="{_BTN}background:{color};color:#fff;">'
-            f'{_e(label)}</button>{note}</form>')
+    note = f'<span class="text-muted" style="font-size:12px;">{_e(confirm_note)}</span>' if confirm_note else ""
+    return (f'<form method="post" action="{action}">{_csrf(request)}{fields}'
+            f'<button type="submit" class="{_BTN.get(kind, _BTN["secondary"])}">{_e(label)}</button>{note}</form>')
 
 
 def _page(title: str, body: str, refresh: bool = False) -> HTMLResponse:
-    meta = '<meta http-equiv="refresh" content="10">' if refresh else ""
-    return HTMLResponse(f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">{meta}
-<title>{_e(title)} &mdash; AMP Magazine</title></head>
-<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f9fafb;
-             margin:0;padding:28px 20px;color:#1a1a1a;">
-<div style="max-width:1400px;margin:0 auto;">{body}</div></body></html>""")
+    return HTMLResponse(render("amp_desk.html", page_title=title, body=body, refresh=refresh))
 
 
 def _banner(message: str = "", error: str = "") -> str:
     if message:
-        return (f'<div style="background:#dcfce7;color:#166534;padding:12px 16px;border-radius:6px;'
-                f'margin-bottom:18px;">{_e(message)}</div>')
+        return f'<div class="alert alert-success">{_e(message)}</div>'
     if error:
-        return (f'<div style="background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:6px;'
-                f'margin-bottom:18px;">{_e(error)}</div>')
+        return f'<div class="alert alert-error">{_e(error)}</div>'
     return ""
 
 
 def _status_pill(status: str) -> str:
-    return (f'<span style="background:{_STATUS_COLORS.get(status, "#9ca3af")};color:#fff;padding:2px 10px;'
-            f'border-radius:12px;font-size:11px;text-transform:uppercase;">{_e(status)}</span>')
+    return f'<span class="badge {_STATUS_BADGES.get(status, "badge-pending")}">{_e(status)}</span>'
 
 
-def _card(inner: str) -> str:
-    return f'<div style="background:#fff;border-radius:8px;padding:20px;margin-bottom:20px;">{inner}</div>'
+def _card(inner: str, title: str = "") -> str:
+    head = f'<h3 style="margin:0 0 14px;">{title}</h3>' if title else ""
+    return f'<div class="card" style="margin-bottom:1.5rem">{head}{inner}</div>'
 
 
 # ---------------------------------------------------------------------
@@ -102,60 +99,95 @@ def _render_index(request: Request, message: str = "", error: str = "") -> HTMLR
     partner_opts = '<option value="">Rotation' + (f" (this week: {_e(partner['name'])})" if partner else "") + "</option>"
     partner_opts += "".join(f'<option value="{_e(n)}">{_e(n)}</option>' for n in partners)
     generating = any(i["status"] in ("generating", "queued") for i in issues)
+    sat = config.amp.saturday
+    next_sat = amp.next_send_date(config, kind="saturday")
+    specials = amp.upcoming_specials(config, weeks=56)
+    special_opts = ('<option value="auto">Automatic by date</option><option value="none">None (regular issue)</option>'
+                    + "".join(f'<option value="{_e(sp.key)}">{_e(sp.name)}</option>'
+                              for sp in config.amp.specials))
+    upcoming = "".join(
+        f'<li><strong>{_e(x["date"].strftime("%a %b %d, %Y"))}</strong> &mdash; {_e(x["name"])}'
+        f' <span class="text-muted">({_e(x["title_suffix"])})</span></li>' for x in specials[:6])
 
     rows = []
     for i in issues:
         cost = f"${(i.get('cost_cents') or 0) / 100:.2f}"
         rows.append(
-            f"<tr><td style='padding:10px;border-bottom:1px solid #eee;white-space:nowrap;'>{_e(i['issue_date'])}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;'>#{i['issue_number']}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;'>{_e(i['theme'])}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;'>{_status_pill(i['status'])}"
-            f"<div style='font-size:12px;color:#6b7280;margin-top:4px;'>{_e(i['progress'])}</div></td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;text-align:right;'>{i.get('flag_count') or 0}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;text-align:right;'>{cost}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;'>"
-            f"<a href='/admin/amp/{i['id']}' style='color:#2563eb;text-decoration:none;'>Review &rarr;</a></td></tr>"
+            f"<tr><td style='white-space:nowrap;'>{_e(i['issue_date'])}</td>"
+            f"<td>{'Sat ' if amp.issue_kind(i) == 'saturday' else ''}#{i['issue_number']}"
+            f"{_special_badge(i)}</td>"
+            f"<td>{_e(i['theme'])}</td>"
+            f"<td>{_status_pill(i['status'])}"
+            f"<div class='text-muted' style='font-size:12px;margin-top:4px;'>{_e(i['progress'])}</div></td>"
+            f"<td style='text-align:right;'>{i.get('flag_count') or 0}</td>"
+            f"<td style='text-align:right;'>{cost}</td>"
+            f"<td style='text-align:right;'><a href='/admin/amp/{i['id']}' class='btn btn-sm btn-ghost'>Review &rarr;</a></td></tr>"
         )
     notes = "".join(
-        f'<label style="display:block;font-size:13px;margin:8px 0 2px;color:#374151;">{_e(amp.SECTION_NAMES[k])} '
-        f'<span style="color:#9ca3af;">(optional note)</span></label>'
-        f'<input name="hint_{k}" style="width:100%;padding:7px;border:1px solid #d1d5db;border-radius:4px;" '
-        f'placeholder="e.g. a subject, a link, an angle">'
+        f'<div class="form-group"><label>{_e(amp.SECTION_NAMES[k])} <span class="amp-hint">(optional note)</span></label>'
+        f'<input name="hint_{k}" placeholder="e.g. a subject, a link, an angle"></div>'
         for k in amp.AI_SECTIONS
     )
     beehiiv_state = "set" if config.amp.beehiiv_api_key else "not set"
     email_state = "on" if config.email.enabled else "off"
     body = f"""
-<a href="/dashboard" style="color:#6b7280;text-decoration:none;font-size:14px;">&larr; Dashboard</a>
-<h1 style="font-size:26px;margin:12px 0 4px;">The TrueFans AMP &mdash; Magazine builder</h1>
-<p style="color:#6b7280;font-size:14px;margin:0 0 20px;">
-  Written in Paul's voice from the {pack.get("issue_count", 0)}-issue archive. Every issue waits here for approval.
-  Style pack last issue: #{pack.get("last_issue_number", 0)} &middot; Model: {_e(config.amp.model)} &middot;
-  Beehiiv key: {beehiiv_state} &middot; DISPATCH email: {email_state}</p>
-{_banner(message, error)}
-{_card(f'''<h2 style="font-size:16px;margin:0 0 12px;">Generate an issue</h2>
-<form method="post" action="/admin/amp/generate">{_csrf(request)}
-  <div style="display:flex;gap:16px;flex-wrap:wrap;">
-    <div><label style="display:block;font-size:13px;margin-bottom:2px;">Send date</label>
-      <input type="date" name="issue_date" value="{next_date.isoformat()}" style="padding:7px;border:1px solid #d1d5db;border-radius:4px;"></div>
-    <div style="flex:1;min-width:220px;"><label style="display:block;font-size:13px;margin-bottom:2px;">Theme <span style="color:#9ca3af;">(blank = let it choose)</span></label>
-      <input name="theme" style="width:100%;padding:7px;border:1px solid #d1d5db;border-radius:4px;" placeholder="e.g. Generosity"></div>
-    <div><label style="display:block;font-size:13px;margin-bottom:2px;">Partner block</label>
-      <select name="partner" style="padding:7px;border:1px solid #d1d5db;border-radius:4px;max-width:320px;">{partner_opts}</select></div>
+<div class="page-header">
+  <h2>The TrueFans AMP &mdash; Magazine builder</h2>
+  <p class="subtitle">Written in Paul's voice from the {pack.get("issue_count", 0)}-issue archive. Every issue waits here for approval.</p>
+  <div class="amp-meta" style="margin-top:10px;">
+    <span>Style pack last issue: <strong>#{pack.get("last_issue_number", 0)}</strong></span>
+    <span>Model: <strong>{_e(config.amp.model)}</strong></span>
+    <span>Beehiiv key: <strong>{beehiiv_state}</strong></span>
+    <span>DISPATCH email: <strong>{email_state}</strong></span>
   </div>
-  {notes}
-  <button type="submit" style="{_BTN}background:#0B0A0A;color:#FFCC00;margin-top:14px;">Research &amp; write the issue</button>
-  <span style="font-size:12px;color:#6b7280;margin-left:8px;">Takes several minutes. About $5&ndash;8 of API usage per issue (first live run: ~$7).</span>
-</form>''')}
-{_card(f'''<h2 style="font-size:16px;margin:0 0 12px;">Issues</h2>
-<table style="width:100%;border-collapse:collapse;font-size:14px;">
-<tr style="text-align:left;color:#6b7280;font-size:12px;text-transform:uppercase;">
-<th style="padding:10px;">Date</th><th style="padding:10px;">Issue</th><th style="padding:10px;">Theme</th>
-<th style="padding:10px;">Status</th><th style="padding:10px;text-align:right;">Flags</th>
-<th style="padding:10px;text-align:right;">Cost</th><th></th></tr>
-{"".join(rows) or "<tr><td colspan='7' style='padding:16px;color:#9ca3af;'>Nothing yet.</td></tr>"}
-</table>''')}"""
+</div>
+{_banner(message, error)}
+{_card(f'''<form method="post" action="/admin/amp/generate">{_csrf(request)}
+  <div class="amp-form-grid">
+    <div class="form-group"><label>Send date</label>
+      <input type="date" name="issue_date" value="{next_date.isoformat()}"></div>
+    <div class="form-group"><label>Theme <span class="amp-hint">(blank = let it choose)</span></label>
+      <input name="theme" placeholder="e.g. Generosity"></div>
+    <div class="form-group"><label>Partner block</label>
+      <select name="partner">{partner_opts}</select></div>
+    <div class="form-group"><label>Special edition</label>
+      <select name="special">{special_opts}</select></div>
+    <div class="form-group"><label>Revisit a Greatest artist <span class="amp-hint">(optional: a deliberate deeper look; blank = someone new)</span></label>
+      <input name="greatest_revisit" placeholder="e.g. Johnny Cash"></div>
+  </div>
+  <div class="amp-notes">{notes}</div>
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:20px;">
+    <button type="submit" class="btn btn-primary">Research &amp; write the issue</button>
+    <span class="text-muted" style="font-size:13px;">Takes several minutes. About $5&ndash;8 of API usage per issue (first live run: ~$7).</span>
+  </div>
+</form>''', "Generate a Wednesday magazine issue")}
+{_card(f'''<p class="text-muted" style="font-size:13.5px;margin:0 0 10px;">These send dates become special editions automatically
+(unless you choose otherwise above). Each still waits here for approval.</p>
+<ul style="padding-left:18px;margin:0;font-size:14px;">{upcoming or "<li>None in the next year.</li>"}</ul>''', "Coming special editions")}
+{_card(f'''<p class="text-muted" style="font-size:13.5px;margin:0 0 12px;">The planned second weekly issue, replacing POSTED:
+short and practical (This Week's Move, The Script, Tool Check, By the Numbers, Saturday Checklist), built on that week's
+Wednesday theme. Drafting works now; DISPATCH sending is <strong>{"on" if sat.enabled else "off"}</strong>
+and automatic drafting is <strong>{"on" if sat.auto_draft else "off"}</strong> (amp.saturday in config).</p>
+<form method="post" action="/admin/amp/generate">{_csrf(request)}
+  <input type="hidden" name="kind" value="saturday">
+  <div class="amp-form-grid">
+    <div class="form-group"><label>Send date</label>
+      <input type="date" name="issue_date" value="{next_sat.isoformat()}"></div>
+    <div class="form-group"><label>Focus <span class="amp-hint">(blank = Wednesday's theme)</span></label>
+      <input name="theme" placeholder="e.g. Your mailing list"></div>
+  </div>
+  <div class="form-group"><label>From the Group <span class="amp-hint">(optional: one per line, Title | link | note)</span></label>
+    <textarea name="group_links" rows="4" placeholder="Jane's release-week checklist | https://facebook.com/groups/... | worth stealing"></textarea></div>
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;">
+    <button type="submit" class="btn btn-secondary">Research &amp; write the Saturday issue</button>
+    <span class="text-muted" style="font-size:13px;">Shorter than the magazine, so it should cost less; not measured yet.</span>
+  </div>
+</form>''', "Saturday issue (trial)")}
+{_card(f'''<div class="table-wrap"><table class="data-table">
+<thead><tr><th>Date</th><th>Issue</th><th>Theme</th><th>Status</th>
+<th style="text-align:right;">Flags</th><th style="text-align:right;">Cost</th><th></th></tr></thead>
+<tbody>{"".join(rows) or "<tr><td colspan='7' class='text-muted'>Nothing yet.</td></tr>"}</tbody>
+</table></div>''', "Issues")}"""
     return _page("AMP Magazine", body, refresh=generating)
 
 
@@ -175,18 +207,24 @@ async def amp_generate(request: Request) -> Response:
     except ValueError:
         return _render_index(request, error="Pick a valid send date.")
     hints = {k: str(form.get(f"hint_{k}", "")).strip() for k in amp.AI_SECTIONS}
+    kind = "saturday" if str(form.get("kind", "")) == "saturday" else "magazine"
+    special = str(form.get("special", "auto")) if kind == "magazine" else "none"
+    group_links = str(form.get("group_links", "")).strip()
+    revisit = str(form.get("greatest_revisit", "")).strip() if kind == "magazine" else ""
     existing = amp.get_issue_for_date(repo, on_date)
     if existing and existing["status"] == "sent":
         return _render_index(request, error=f"The {on_date} issue has already been sent.")
     if existing and existing["status"] == "generating":
         return _render_index(request, error=f"The {on_date} issue is already being written.")
+    if existing and amp.issue_kind(existing) != kind:
+        return _render_index(request, error=f"{on_date} already holds a {amp.issue_kind(existing)} issue.")
     if existing:
         # Regenerating a date reuses its number but takes the new request.
         conn = repo._conn()
         try:
             conn.execute("UPDATE amp_issues SET request_json = ? WHERE id = ?",
-                         (json.dumps({"theme_hint": str(form.get("theme", "")).strip(),
-                                      "partner": str(form.get("partner", "")), "hints": hints}),
+                         (amp.issue_request(str(form.get("theme", "")).strip(), str(form.get("partner", "")),
+                                            hints, special, group_links, revisit),
                           existing["id"]))
             conn.commit()
         finally:
@@ -194,7 +232,9 @@ async def amp_generate(request: Request) -> Response:
         issue = existing
     else:
         issue = amp.create_issue(repo, on_date, theme_hint=str(form.get("theme", "")).strip(),
-                                 partner_name=str(form.get("partner", "")), hints=hints)
+                                 partner_name=str(form.get("partner", "")), hints=hints,
+                                 kind=kind, special=special, group_links=group_links, config=config,
+                                 greatest_revisit=revisit)
     amp.start_generation(repo, config, issue["id"])
     return RedirectResponse(f"/admin/amp/{issue['id']}", status_code=303)
 
@@ -203,22 +243,36 @@ async def amp_generate(request: Request) -> Response:
 # Review page
 # ---------------------------------------------------------------------
 
+def _special_badge(issue: dict) -> str:
+    if amp.issue_kind(issue) == "saturday":
+        return ' <span class="badge badge-draft">Saturday</span>'
+    try:
+        plan = json.loads(issue.get("plan_json") or "{}") or {}
+        req = json.loads(issue.get("request_json") or "{}") or {}
+    except ValueError:
+        plan, req = {}, {}
+    name = plan.get("special_name")
+    if not name and req.get("special") not in (None, "", "auto", "none"):
+        name = str(req["special"]).replace("_", " ").title()
+    return f' <span class="badge badge-approved">{_e(name)} special</span>' if name else ""
+
+
 def _flags_html(flags: list[dict]) -> str:
     if not flags:
-        return '<p style="color:#16a34a;font-size:13px;margin:6px 0;">No flags.</p>'
+        return '<p style="color:var(--green);font-size:13.5px;margin:10px 0 0;font-weight:600;">No flags.</p>'
     order = {"high": 0, "medium": 1, "low": 2}
     items = []
     for f in sorted(flags, key=lambda f: order.get(f.get("severity"), 3)):
         sev = f.get("severity", "low")
-        excerpt = f'<div style="font-style:italic;color:#374151;margin-top:2px;">&ldquo;{_e(f.get("excerpt"))}&rdquo;</div>' \
-            if f.get("excerpt") else ""
-        note = f' <span style="color:#9ca3af;">({_e(f["note"])})</span>' if f.get("note") else ""
+        excerpt = f'<div class="excerpt">&ldquo;{_e(f.get("excerpt"))}&rdquo;</div>' if f.get("excerpt") else ""
+        note = f' <span class="text-muted">({_e(f["note"])})</span>' if f.get("note") else ""
         items.append(
-            f'<li style="margin:0 0 10px;font-size:13px;line-height:1.45;">'
-            f'<strong style="color:{_SEV_COLORS.get(sev, "#6b7280")};text-transform:uppercase;font-size:11px;">'
-            f'{_e(sev)}</strong> <span style="color:#9ca3af;font-size:11px;">{_e(f.get("check", ""))}</span>'
+            f'<li style="border-left:3px solid {_SEV_COLORS.get(sev, "var(--text-muted)")};">'
+            f'<strong style="color:{_SEV_COLORS.get(sev, "var(--text-muted)")};text-transform:uppercase;font-size:11px;'
+            f'letter-spacing:.06em;">{_e(sev)}</strong> '
+            f'<span class="text-muted" style="font-size:11px;">{_e(f.get("check", ""))}</span>'
             f'{note}<div>{_e(f.get("problem"))}</div>{excerpt}</li>')
-    return f'<ul style="padding-left:18px;margin:6px 0;">{"".join(items)}</ul>'
+    return f'<ul class="amp-flags">{"".join(items)}</ul>'
 
 
 def _render_issue(request: Request, issue_id: int, message: str = "", error: str = "") -> HTMLResponse:
@@ -237,29 +291,30 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
     actions = []
     if not busy and status != "sent":
         if status == "draft":
-            actions.append(_form(request, f"/admin/amp/{iid}/approve", "Approve", "#16a34a"))
-        actions.append(_form(request, f"/admin/amp/{iid}/regenerate", "Rewrite whole issue", "#6b7280",
+            actions.append(_form(request, f"/admin/amp/{iid}/approve", "Approve", "primary"))
+        actions.append(_form(request, f"/admin/amp/{iid}/regenerate", "Rewrite whole issue", "ghost",
                              confirm_note="replaces every section"))
     if status in ("draft", "approved"):
-        actions.append(_form(request, f"/admin/amp/{iid}/beehiiv", "Push to Beehiiv as draft", "#d97706"))
+        actions.append(_form(request, f"/admin/amp/{iid}/beehiiv", "Push to Beehiiv as draft", "secondary"))
         tests = ", ".join(config.amp.test_recipients)
         actions.append(
-            f'<form method="post" action="/admin/amp/{iid}/test" style="display:inline-block;margin:0 8px 8px 0;">'
-            f'{_csrf(request)}<input name="emails" value="{_e(tests)}" placeholder="you@example.com" '
-            f'style="padding:7px;border:1px solid #d1d5db;border-radius:4px;width:220px;"> '
-            f'<button type="submit" style="{_BTN}background:#2563eb;color:#fff;">Send DISPATCH test</button></form>')
+            f'<form method="post" action="/admin/amp/{iid}/test">'
+            f'{_csrf(request)}<input name="emails" value="{_e(tests)}" placeholder="you@example.com"> '
+            f'<button type="submit" class="btn btn-ghost">Send DISPATCH test</button></form>')
     if status == "approved":
-        actions.append(_form(request, f"/admin/amp/{iid}/send", "Send via DISPATCH to AMP edition", "#0B0A0A",
-                             confirm_note=f"edition '{config.amp.edition_slug}'"))
+        edition = config.amp.saturday.edition_slug if amp.issue_kind(issue) == "saturday" else config.amp.edition_slug
+        actions.append(_form(request, f"/admin/amp/{iid}/send", "Send via DISPATCH to AMP edition", "primary",
+                             confirm_note=f"edition '{edition}'"))
 
     beehiiv_line = ""
     if issue.get("beehiiv_post_id"):
         link = f' &middot; <a href="{_e(issue["beehiiv_url"])}" target="_blank">open</a>' if issue.get("beehiiv_url") else ""
-        beehiiv_line = (f'<p style="font-size:13px;margin:6px 0 0;">Beehiiv draft created {_e(issue["beehiiv_pushed_at"][:16])} '
-                        f'(post {_e(issue["beehiiv_post_id"])}){link}</p>')
+        beehiiv_line = (f'<p class="text-muted" style="font-size:13px;margin:6px 0 0;">Beehiiv draft created '
+                        f'{_e(issue["beehiiv_pushed_at"][:16])} (post {_e(issue["beehiiv_post_id"])}){link}</p>')
 
+    kind = amp.issue_kind(issue)
     sec_cards = []
-    for key in amp.AI_SECTIONS:
+    for key in amp.ai_sections(kind):
         sec = sections.get(key)
         if not sec:
             continue
@@ -267,65 +322,88 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
         n_serious = sum(1 for f in sec_flags if f.get("severity") in ("high", "medium"))
         teaser_text = "\n\n".join(sec.get("teaser") or [])
         edit = ""
+        img = sec.get("image") or {}
+        image_fields = ""
+        if key == "greatest":
+            image_fields = f"""<div class="form-group"><label>Artist photo URL <span class="amp-hint">(a freely licensed image; blank removes it)</span></label>
+<input name="image_url" value="{_e(img.get('url'))}"></div>
+<div class="form-group"><label>Photo credit <span class="amp-hint">(as the licence asks, e.g. Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons)</span></label>
+<input name="image_credit" value="{_e(img.get('credit'))}"></div>"""
         if status in ("draft", "approved", "failed"):
-            edit = f"""<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:13px;color:#2563eb;">Edit this section</summary>
-<form method="post" action="/admin/amp/{iid}/section/{key}" style="margin-top:10px;">{_csrf(request)}
-<label style="font-size:12px;color:#6b7280;">Title</label>
-<input name="title" value="{_e(sec.get('title'))}" style="width:100%;padding:7px;border:1px solid #d1d5db;border-radius:4px;margin-bottom:8px;">
-<label style="font-size:12px;color:#6b7280;">Subtitle (italic line, optional)</label>
-<input name="subtitle" value="{_e(sec.get('subtitle'))}" style="width:100%;padding:7px;border:1px solid #d1d5db;border-radius:4px;margin-bottom:8px;">
-<label style="font-size:12px;color:#6b7280;">Teaser (bold-italic lead-in; blank line between paragraphs)</label>
-<textarea name="teaser" rows="4" style="width:100%;padding:7px;border:1px solid #d1d5db;border-radius:4px;margin-bottom:8px;font-family:inherit;">{_e(teaser_text)}</textarea>
-<label style="font-size:12px;color:#6b7280;">Body (AMP markup: **bold**, ***bold italic***, *italic*, [label](url), lines starting "• ", pull quotes as &gt; lines)</label>
-<textarea name="body" rows="22" style="width:100%;padding:7px;border:1px solid #d1d5db;border-radius:4px;font-family:ui-monospace,Menlo,monospace;font-size:13px;">{_e(sec.get('body'))}</textarea>
-<button type="submit" style="{_BTN}background:#0B0A0A;color:#fff;margin-top:8px;">Save edit</button>
-<span style="font-size:12px;color:#6b7280;">Re-runs the link/quote/banned-word checks. Saving un-approves the issue.</span>
+            edit = f"""<details class="amp-edit" style="margin-top:14px;"><summary>Edit this section</summary>
+<form method="post" action="/admin/amp/{iid}/section/{key}" style="margin-top:12px;">{_csrf(request)}
+<div class="form-group"><label>Title</label><input name="title" value="{_e(sec.get('title'))}"></div>
+<div class="form-group"><label>Subtitle <span class="amp-hint">(italic line, optional)</span></label>
+<input name="subtitle" value="{_e(sec.get('subtitle'))}"></div>
+<div class="form-group"><label>Teaser <span class="amp-hint">(centered bold-italic lead-in; blank line between paragraphs)</span></label>
+<textarea name="teaser" rows="4">{_e(teaser_text)}</textarea></div>
+<div class="form-group"><label>Body <span class="amp-hint">(AMP markup: **bold**, ***bold italic*** (alone on a line = centered), *italic*, [label](url), ![alt](image url), lines starting "• ", pull quotes as &gt; lines)</span></label>
+<textarea name="body" rows="22" class="mono">{_e(sec.get('body'))}</textarea></div>
+{image_fields}
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+<button type="submit" class="btn btn-secondary">Save edit</button>
+<span class="text-muted" style="font-size:12px;">Re-runs the link/quote/banned-word checks. Saving un-approves the issue.</span></div>
 </form></details>
-<div style="margin-top:8px;">{_form(request, f"/admin/amp/{iid}/rewrite/{key}", "Rewrite this section", "#6b7280")}</div>"""
+<div class="amp-actions" style="margin-top:12px;">{_form(request, f"/admin/amp/{iid}/rewrite/{key}",
+    "Rewrite with a new artist" if key == "greatest" else "Rewrite this section", "ghost")}
+{(f'<form method="post" action="/admin/amp/{iid}/revisit">{_csrf(request)}'
+  f'<input name="artist" value="{_e((sec.get("revisit") or {}).get("name") or sec.get("artist_name") or "")}" placeholder="Artist" style="width:200px;"> '
+  f'<button type="submit" class="btn btn-ghost">Rewrite as a revisit (deeper look)</button></form>') if key == "greatest" else ""}</div>"""
         sources = "".join(
-            f'<li style="font-size:12px;"><a href="{_e(s.get("url"))}" target="_blank" style="color:#2563eb;">'
+            f'<li style="font-size:12.5px;margin-bottom:4px;"><a href="{_e(s.get("url"))}" target="_blank">'
             f'{_e(s.get("url"))}</a> &mdash; {_e(s.get("used_for"))}</li>'
             for s in (sec.get("sources") or []) if isinstance(s, dict)
         )
+        flag_badge = (f'<span class="badge badge-pending">{n_serious} flag(s) to review</span>' if n_serious
+                      else '<span class="badge badge-approved">clear</span>')
         sec_cards.append(_card(
-            f'<h3 style="font-size:15px;margin:0 0 2px;">{_e(amp.SECTION_NAMES[key])}: {_e(sec.get("title"))}</h3>'
-            f'<div style="font-size:12px;color:#6b7280;margin-bottom:6px;">{amp.word_count(sec.get("body", ""))} words &middot; '
-            f'{n_serious} flag(s) to review</div>'
-            f'{_flags_html(sec_flags)}'
-            + (f'<details><summary style="cursor:pointer;font-size:13px;color:#6b7280;">Sources the writer cited</summary>'
-               f'<ul style="padding-left:18px;">{sources}</ul></details>' if sources else "")
+            f'<div class="amp-section-head"><h3>{_e(amp.SECTION_NAMES[key])}: {_e(sec.get("title"))}</h3>'
+            f'<div class="amp-meta"><span>{amp.word_count(sec.get("body", ""))} words</span>{flag_badge}</div></div>'
+            + (f'<div style="display:flex;gap:14px;align-items:center;margin-top:12px;">'
+               f'<img src="{_e(img["url"])}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:12px;">'
+               f'<div class="text-muted" style="font-size:12.5px;">{_e(img.get("credit"))}'
+               + (f'<br><a href="{_e(img["page_url"])}" target="_blank">licence and source &nearr;</a>' if img.get("page_url") else "")
+               + '</div></div>' if key == "greatest" and img.get("url") else "")
+            + f'{_flags_html(sec_flags)}'
+            + (f'<details style="margin-top:12px;"><summary>Sources the writer cited</summary>'
+               f'<ul style="padding-left:18px;margin-top:8px;">{sources}</ul></details>' if sources else "")
             + edit
         ))
 
     plan_rows = "".join(
-        f'<li style="font-size:13px;margin-bottom:4px;"><strong>{_e(amp.SECTION_NAMES.get(k, k))}:</strong> '
-        f'{_e(v.get("subject"))} <span style="color:#6b7280;">&mdash; {_e(v.get("angle"))}</span></li>'
+        f'<li style="font-size:13.5px;margin-bottom:6px;"><strong>{_e(amp.SECTION_NAMES.get(k, k))}:</strong> '
+        f'{_e(v.get("subject"))} <span class="text-muted">&mdash; {_e(v.get("angle"))}</span></li>'
         for k, v in (plan.get("sections") or {}).items() if isinstance(v, dict)
     )
     tokens = f"{(issue.get('input_tokens') or 0):,} in / {(issue.get('output_tokens') or 0):,} out"
     previews = ""
     if issue.get("html_content"):
-        previews = _card(f"""<h2 style="font-size:16px;margin:0 0 12px;">Side by side</h2>
-<div style="display:flex;gap:16px;flex-wrap:wrap;">
-  <div style="flex:1;min-width:380px;"><div style="font-size:13px;margin-bottom:6px;"><strong>DISPATCH email</strong>
-    &middot; <a href="/admin/amp/preview/{iid}/email" target="_blank">open</a></div>
-    <iframe src="/admin/amp/preview/{iid}/email" style="width:100%;height:900px;border:1px solid #e5e7eb;border-radius:6px;"></iframe></div>
-  <div style="flex:1;min-width:380px;"><div style="font-size:13px;margin-bottom:6px;"><strong>Beehiiv draft body</strong>
-    (Beehiiv adds its own header and footer) &middot; <a href="/admin/amp/preview/{iid}/beehiiv" target="_blank">open</a></div>
-    <iframe src="/admin/amp/preview/{iid}/beehiiv" style="width:100%;height:900px;border:1px solid #e5e7eb;border-radius:6px;"></iframe></div>
-</div>""")
+        previews = _card(f"""<div class="amp-previews">
+  <div><div class="amp-meta" style="margin-bottom:8px;"><strong>DISPATCH email</strong>
+    <a href="/admin/amp/preview/{iid}/email" target="_blank">open &nearr;</a></div>
+    <iframe src="/admin/amp/preview/{iid}/email" title="DISPATCH email preview"></iframe></div>
+  <div><div class="amp-meta" style="margin-bottom:8px;"><strong>Beehiiv draft body</strong>
+    <span>(Beehiiv adds its own header and footer)</span>
+    <a href="/admin/amp/preview/{iid}/beehiiv" target="_blank">open &nearr;</a></div>
+    <iframe src="/admin/amp/preview/{iid}/beehiiv" title="Beehiiv body preview"></iframe></div>
+</div>""", "Side by side")
 
-    err = f'<p style="color:#dc2626;font-size:13px;">{_e(issue["error"])}</p>' if issue.get("error") else ""
+    err = f'<div class="alert alert-error">{_e(issue["error"])}</div>' if issue.get("error") else ""
     body = f"""
-<a href="/admin/amp" style="color:#6b7280;text-decoration:none;font-size:14px;">&larr; All issues</a>
-<h1 style="font-size:24px;margin:12px 0 4px;">{_e(amp.issue_title(config, issue["issue_number"]))}</h1>
-<p style="margin:0 0 16px;font-size:14px;color:#6b7280;">{_e(issue["issue_date"])} &middot; {_status_pill(status)}
- &middot; {_e(issue["progress"])} &middot; Theme: <strong style="color:#1a1a1a;">{_e(issue["theme"] or "—")}</strong>
- &middot; Partner: {_e((partner or {}).get("name", "none"))} &middot; {issue.get("flag_count") or 0} flag(s)
- &middot; ${(issue.get("cost_cents") or 0) / 100:.2f} ({tokens}, {issue.get("web_searches") or 0} searches)</p>
+<a href="/admin/amp" class="text-muted" style="text-decoration:none;font-size:14px;">&larr; All issues</a>
+<div class="page-header" style="margin-top:10px;">
+  <h2>{_e(amp.issue_title(config, issue["issue_number"], issue))}</h2>
+  <div class="amp-meta" style="margin-top:8px;">
+    <span>{_e(issue["issue_date"])}</span>{_status_pill(status)}{_special_badge(issue)}<span>{_e(issue["progress"])}</span>
+    <span>Theme: <strong>{_e(issue["theme"] or "—")}</strong></span>
+    <span>Partner: <strong>{_e((partner or {}).get("name", "none"))}</strong></span>
+    <span>{issue.get("flag_count") or 0} flag(s)</span>
+    <span>${(issue.get("cost_cents") or 0) / 100:.2f} ({tokens}, {issue.get("web_searches") or 0} searches)</span>
+  </div>
+</div>
 {_banner(message, error)}{err}
-{_card('<div>' + "".join(actions) + '</div>' + beehiiv_line) if actions or beehiiv_line else ""}
-{_card(f'<h2 style="font-size:16px;margin:0 0 8px;">Plan</h2><p style="font-size:13px;margin:0 0 8px;">{_e(plan.get("theme_line"))}</p><ul style="padding-left:18px;margin:0;">{plan_rows}</ul>') if plan_rows else ""}
+{_card('<div class="amp-actions">' + "".join(actions) + '</div>' + beehiiv_line) if actions or beehiiv_line else ""}
+{_card(f'<p style="font-size:14px;margin:0 0 10px;">{_e(plan.get("theme_line"))}</p><ul style="padding-left:18px;margin:0;">{plan_rows}</ul>', "Plan") if plan_rows else ""}
 {previews}
 {"".join(sec_cards)}"""
     return _page(f"Issue {issue['issue_number']}", body, refresh=busy)
@@ -344,17 +422,23 @@ async def amp_preview(issue_id: int, kind: str, request: Request) -> Response:
     if not issue:
         return HTMLResponse("<p>Not found.</p>", status_code=404)
     if kind == "email":
-        return HTMLResponse(issue["html_content"].replace("{{ unsubscribe_url }}", "#"))
+        return HTMLResponse(issue["html_content"].replace("{{ unsubscribe_url }}", "#")
+                            .replace("{{ preferences_url }}", "#"))
     if kind == "beehiiv":
-        # Approximates Beehiiv's post page so the body can be judged in place.
+        # Approximates Beehiiv's post page (its theme: Verdana 15px/1.5,
+        # #222 text, bold blue links, 2px grey rules) so the body can be
+        # judged in place.
         return HTMLResponse(
             '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>'
-            "body{margin:0;background:#fff;font-family:Verdana,Geneva,sans-serif;color:#222;}"
-            ".wrap{max-width:670px;margin:0 auto;padding:24px 20px;font-size:16px;line-height:1.6;}"
-            ".bar{background:#0B0A0A;color:#fff;padding:14px 20px;font-size:14px;}"
-            ".bar b{color:#FFCC00;} a{color:#0B0A0A;} hr{border:none;border-top:1px solid #E5E7EB;margin:24px 0;}"
-            "</style></head><body><div class='bar'>the TrueFans <b>AMP</b> &middot; Beehiiv preview</div>"
-            f"<div class='wrap'><h1 style='font-size:26px;'>{_e(amp.issue_title(get_config(), issue['issue_number']))}</h1>"
+            "body{margin:0;background:#d9d9d9;font-family:Verdana,Geneva,sans-serif;color:#222;}"
+            ".wrap{max-width:630px;margin:10px auto;padding:20px;background:#fff;border-radius:10px;}"
+            "p{font-size:15px;line-height:1.5;margin:0;padding:10px 0;}"
+            "a{color:#0075ff;font-weight:bold;}"
+            "hr{border:none;border-top:2px solid #4c4c4c;width:50%;margin:10px auto;}"
+            "h1{font-size:20px;line-height:24px;margin:0 0 10px;}"
+            ".bar{font-size:12px;color:#555;text-align:center;padding:8px;}"
+            "</style></head><body><div class='bar'>Beehiiv body preview &middot; Beehiiv adds the masthead and footer</div>"
+            f"<div class='wrap'><h1>{_e(amp.issue_title(get_config(), issue['issue_number'], issue))}</h1>"
             f"{issue['beehiiv_html']}</div></body></html>")
     return HTMLResponse("<p>Unknown preview.</p>", status_code=404)
 
@@ -386,10 +470,27 @@ async def amp_regenerate(issue_id: int, request: Request) -> Response:
 async def amp_rewrite_section(issue_id: int, key: str, request: Request) -> Response:
     if (r := _guard(request)) is not None:
         return r
-    if key not in amp.AI_SECTIONS:
+    if key not in amp.ai_sections(amp.issue_kind(amp.get_issue(get_repo(), issue_id))):
         return _render_issue(request, issue_id, error="Unknown section.")
+    if key == "greatest":
+        amp.set_request(get_repo(), issue_id, greatest_revisit="")
     started = amp.start_generation(get_repo(), get_config(), issue_id, sections_only=[key])
     if not started:
+        return _render_issue(request, issue_id, error="Can't rewrite right now.")
+    return RedirectResponse(f"/admin/amp/{issue_id}", status_code=303)
+
+
+@admin_router.post("/amp/{issue_id}/revisit")
+async def amp_revisit(issue_id: int, request: Request, artist: str = Form("")) -> Response:
+    """Rewrite the Greatest piece as a deliberate, labelled revisit."""
+    if (r := _guard(request)) is not None:
+        return r
+    artist = artist.strip()
+    if not artist:
+        return _render_issue(request, issue_id, error="Name the artist to revisit.")
+    repo = get_repo()
+    amp.set_request(repo, issue_id, greatest_revisit=artist)
+    if not amp.start_generation(repo, get_config(), issue_id, sections_only=["greatest"]):
         return _render_issue(request, issue_id, error="Can't rewrite right now.")
     return RedirectResponse(f"/admin/amp/{issue_id}", status_code=303)
 
@@ -397,12 +498,14 @@ async def amp_rewrite_section(issue_id: int, key: str, request: Request) -> Resp
 @admin_router.post("/amp/{issue_id}/section/{key}")
 async def amp_edit_section(issue_id: int, key: str, request: Request,
                            title: str = Form(""), subtitle: str = Form(""),
-                           teaser: str = Form(""), body: str = Form("")) -> Response:
+                           teaser: str = Form(""), body: str = Form(""),
+                           image_url: str | None = Form(None), image_credit: str = Form("")) -> Response:
     if (r := _guard(request)) is not None:
         return r
-    if key not in amp.AI_SECTIONS:
+    if key not in amp.ai_sections(amp.issue_kind(amp.get_issue(get_repo(), issue_id))):
         return _render_issue(request, issue_id, error="Unknown section.")
-    amp.save_section_edit(get_repo(), get_config(), issue_id, key, title, subtitle, teaser, body)
+    amp.save_section_edit(get_repo(), get_config(), issue_id, key, title, subtitle, teaser, body,
+                          image_url=image_url, image_credit=image_credit)
     return _render_issue(request, issue_id, message=f"Saved {amp.SECTION_NAMES[key]}.")
 
 

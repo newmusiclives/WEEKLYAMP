@@ -43,7 +43,8 @@ SECTION_PATTERNS: list[tuple[str, str]] = [
     ("recommends", r"TrueFans Recommends|^\W*RECOMMENDS\b"),
     ("your_biz", r"Your BIZ|the BIZ\b"),
     ("partner", r"in partnership with"),
-    ("greatest", r"Greatest (?:Music Artists?|Singer Songwriters|Songwriters) of All Time"),
+    # Early issues drop "of All Time" ("the Greatest Singer Songwriters— Laura Nyro").
+    ("greatest", r"Greatest (?:Music Artists?|Singer[- ]Songwriters?|Songwriters?|Singers?|Bands?)\b(?: of All Time)?"),
     ("feature", r"TrueFans Feature|Feature Article"),
     ("ps", r"P\.?S\.? from PK?S"),
 ]
@@ -75,13 +76,16 @@ def _strip_front_matter(text: str) -> tuple[dict, str]:
 
 
 def _is_header_line(line: str) -> bool:
-    s = line.strip()
+    # Body headers are sometimes markdown headings: "#### **• The Greatest...".
+    # Missing those dropped Leonard Cohen, Tom Waits, Ozzy Osbourne and others
+    # from the covered list, so the generator could have profiled them again.
+    s = line.strip().lstrip("#").strip()
     return s.startswith(("**•", "*•", "***•", "**•", "• ")) or s.lower().startswith("*•*")
 
 
 def _header_title(line: str) -> str:
     """'**• Your BIZ —** ***Your Most...***' -> 'Your Most...'"""
-    clean = re.sub(r"[*_]", "", line).strip().lstrip("•").strip()
+    clean = re.sub(r"[*_]", "", line).strip().lstrip("#").strip().lstrip("•").strip()
     # Em dash only: en dashes sit inside year ranges ("1943–2026") and
     # hyphens inside names, and headers vary between "Time— X" and "Time — X".
     parts = re.split(r"\s*—\s*", clean, maxsplit=1)
@@ -189,6 +193,7 @@ def main() -> None:
         raise SystemExit(f"No magazine issues under {archive}")
 
     covered = {k: [] for k in ("greatest", "recommends", "feature", "your_biz", "ps", "quote_speakers")}
+    greatest_dated: list[dict] = []  # {date, title}: lets DISPATCH add issues newer than its reviewed list
     examples: dict[str, list[dict]] = {k: [] for k in SECTION_NAMES}
     partners: dict[str, dict] = {}
     parsed: dict[str, dict] = {}
@@ -201,9 +206,25 @@ def main() -> None:
             last_number = max(last_number, int(num.group(1)))
         sections = split_sections(body)
         parsed[path.stem] = sections
+        # The covered lists take every header sighting, table of contents
+        # included: an issue whose body header didn't parse still covered
+        # its subject.
+        for key, pattern in SECTION_PATTERNS:
+            if key in covered and key not in sections:
+                rx = re.compile(pattern, re.I)
+                for ln in body.splitlines():
+                    if _is_header_line(ln) and rx.search(ln):
+                        t = _header_title(ln)
+                        if t and not rx.search(t):
+                            covered[key].append(t)
+                            if key == "greatest":
+                                greatest_dated.append({"date": meta.get("date", ""), "title": t})
+                        break
         for key, sec in sections.items():
             if key in covered and sec["title"]:
                 covered[key].append(sec["title"])
+                if key == "greatest":
+                    greatest_dated.append({"date": meta.get("date", ""), "title": sec["title"]})
             if key == "partner":
                 name = re.sub(r"(?i).*in partnership with\s*", "", sec["title"]).strip(" *.—-")
                 trimmed = _trim_partner(sec["text"])
@@ -269,6 +290,7 @@ def main() -> None:
         "ps_voice": ps_voice,
         "partners": sorted(partners.values(), key=lambda p: p["last_used"], reverse=True),
         "covered": {k: dedupe(v) for k, v in covered.items()},
+        "greatest_dated": greatest_dated,
         "voice": voice,
         "stories": stories,
     }

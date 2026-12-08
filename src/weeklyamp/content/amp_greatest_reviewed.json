@@ -1,0 +1,988 @@
+{
+ "reviewed": "2026-12-08",
+ "through_date": "2026-12-02",
+ "through_issue": 171,
+ "source": "PKS-GROW-OS brain/archive/amp, 355 of 355 posts (synced 2026-12-03); every Greatest heading in all 175 magazine issues and the specials read by hand",
+ "note": "Issues 01-15 predate the series. Issue 74 was the 12 Greatest Holiday Songs (not an artist). Issue 89 (CONNECT special) and Issue 170 (Thanksgiving special) had no Greatest. Pairs and groups are split so either name counts.",
+ "profiled": [
+  {
+   "name": "Hank Williams",
+   "dates": [
+    "2023-12-06",
+    "2024-09-11",
+    "2025-11-12"
+   ]
+  },
+  {
+   "name": "Kurt Cobain",
+   "dates": [
+    "2023-12-13",
+    "2024-05-15"
+   ]
+  },
+  {
+   "name": "John Denver",
+   "dates": [
+    "2023-12-20"
+   ]
+  },
+  {
+   "name": "Robbie Robertson",
+   "dates": [
+    "2023-12-28"
+   ]
+  },
+  {
+   "name": "Madonna",
+   "dates": [
+    "2024-01-03"
+   ]
+  },
+  {
+   "name": "Willie Nelson",
+   "dates": [
+    "2024-01-10"
+   ]
+  },
+  {
+   "name": "Bert Berns",
+   "dates": [
+    "2024-01-17"
+   ]
+  },
+  {
+   "name": "Lucinda Williams",
+   "dates": [
+    "2024-01-24"
+   ]
+  },
+  {
+   "name": "Prince",
+   "dates": [
+    "2024-01-31"
+   ]
+  },
+  {
+   "name": "John Fogerty",
+   "dates": [
+    "2024-02-07",
+    "2025-07-16"
+   ]
+  },
+  {
+   "name": "Tracy Chapman",
+   "dates": [
+    "2024-02-14"
+   ]
+  },
+  {
+   "name": "Ray Davies",
+   "dates": [
+    "2024-02-21"
+   ]
+  },
+  {
+   "name": "Stevie Nicks",
+   "dates": [
+    "2024-02-28"
+   ]
+  },
+  {
+   "name": "John Prine",
+   "dates": [
+    "2024-03-06",
+    "2024-08-14"
+   ]
+  },
+  {
+   "name": "George Harrison",
+   "dates": [
+    "2024-03-13"
+   ]
+  },
+  {
+   "name": "Patti Smith",
+   "dates": [
+    "2024-03-20",
+    "2025-03-05"
+   ]
+  },
+  {
+   "name": "ABBA",
+   "dates": [
+    "2024-03-27"
+   ]
+  },
+  {
+   "name": "Robert Johnson",
+   "dates": [
+    "2024-04-03"
+   ]
+  },
+  {
+   "name": "The Notorious B.I.G.",
+   "dates": [
+    "2024-04-10"
+   ]
+  },
+  {
+   "name": "Elton John",
+   "dates": [
+    "2024-04-17"
+   ]
+  },
+  {
+   "name": "Bernie Taupin",
+   "dates": [
+    "2024-04-17"
+   ]
+  },
+  {
+   "name": "Neil Diamond",
+   "dates": [
+    "2024-04-24"
+   ]
+  },
+  {
+   "name": "Van Morrison",
+   "dates": [
+    "2024-05-01",
+    "2026-08-26"
+   ]
+  },
+  {
+   "name": "David Bowie",
+   "dates": [
+    "2024-05-08"
+   ]
+  },
+  {
+   "name": "Loretta Lynn",
+   "dates": [
+    "2024-05-22"
+   ]
+  },
+  {
+   "name": "Lady Gaga",
+   "dates": [
+    "2024-05-29"
+   ]
+  },
+  {
+   "name": "Peggy Lee",
+   "dates": [
+    "2024-06-05"
+   ]
+  },
+  {
+   "name": "James Taylor",
+   "dates": [
+    "2024-06-12"
+   ]
+  },
+  {
+   "name": "Judy Collins",
+   "dates": [
+    "2024-06-19"
+   ]
+  },
+  {
+   "name": "George Strait",
+   "dates": [
+    "2024-06-26"
+   ]
+  },
+  {
+   "name": "Tom Petty",
+   "dates": [
+    "2024-07-03"
+   ]
+  },
+  {
+   "name": "Carole King",
+   "dates": [
+    "2024-07-10"
+   ]
+  },
+  {
+   "name": "Brian Wilson",
+   "dates": [
+    "2024-07-17"
+   ]
+  },
+  {
+   "name": "The Beach Boys",
+   "dates": [
+    "2024-07-17"
+   ]
+  },
+  {
+   "name": "Billie Eilish",
+   "dates": [
+    "2024-07-24"
+   ]
+  },
+  {
+   "name": "Finneas O'Connell",
+   "dates": [
+    "2024-07-24"
+   ]
+  },
+  {
+   "name": "Kris Kristofferson",
+   "dates": [
+    "2024-07-31",
+    "2024-10-09"
+   ]
+  },
+  {
+   "name": "Alison Krauss",
+   "dates": [
+    "2024-08-07"
+   ]
+  },
+  {
+   "name": "Gordon Lightfoot",
+   "dates": [
+    "2024-08-21"
+   ]
+  },
+  {
+   "name": "Kesha",
+   "dates": [
+    "2024-08-28"
+   ]
+  },
+  {
+   "name": "Radiohead",
+   "dates": [
+    "2024-09-04"
+   ]
+  },
+  {
+   "name": "Michael Jackson",
+   "dates": [
+    "2024-09-18",
+    "2024-11-13"
+   ]
+  },
+  {
+   "name": "J. D. Souther",
+   "dates": [
+    "2024-09-25"
+   ]
+  },
+  {
+   "name": "Harry Chapin",
+   "dates": [
+    "2024-10-02"
+   ]
+  },
+  {
+   "name": "Glen Campbell",
+   "dates": [
+    "2024-10-16"
+   ]
+  },
+  {
+   "name": "Tori Amos",
+   "dates": [
+    "2024-10-23"
+   ]
+  },
+  {
+   "name": "Taylor Swift",
+   "dates": [
+    "2024-10-30"
+   ]
+  },
+  {
+   "name": "Shawn Mendes",
+   "dates": [
+    "2024-11-06"
+   ]
+  },
+  {
+   "name": "Quincy Jones",
+   "dates": [
+    "2024-11-13"
+   ]
+  },
+  {
+   "name": "Annie Lennox",
+   "dates": [
+    "2024-11-20"
+   ]
+  },
+  {
+   "name": "Sabrina Carpenter",
+   "dates": [
+    "2024-11-27"
+   ]
+  },
+  {
+   "name": "Warren Zevon",
+   "dates": [
+    "2024-12-04"
+   ]
+  },
+  {
+   "name": "Weird Al Yankovic",
+   "dates": [
+    "2024-12-11"
+   ]
+  },
+  {
+   "name": "Alanis Morissette",
+   "dates": [
+    "2024-12-18"
+   ]
+  },
+  {
+   "name": "Joan Armatrading",
+   "dates": [
+    "2025-01-01"
+   ]
+  },
+  {
+   "name": "Laura Nyro",
+   "dates": [
+    "2025-01-08"
+   ]
+  },
+  {
+   "name": "Peter, Paul and Mary",
+   "dates": [
+    "2025-01-15"
+   ]
+  },
+  {
+   "name": "Johnny Cash",
+   "dates": [
+    "2025-01-22"
+   ]
+  },
+  {
+   "name": "Joan Baez",
+   "dates": [
+    "2025-01-29"
+   ]
+  },
+  {
+   "name": "Barry Manilow",
+   "dates": [
+    "2025-02-05"
+   ]
+  },
+  {
+   "name": "Amy Allen",
+   "dates": [
+    "2025-02-12"
+   ]
+  },
+  {
+   "name": "Tom Waits",
+   "dates": [
+    "2025-02-19"
+   ]
+  },
+  {
+   "name": "Tim Rice",
+   "dates": [
+    "2025-02-26"
+   ]
+  },
+  {
+   "name": "Sheryl Crow",
+   "dates": [
+    "2025-03-12"
+   ]
+  },
+  {
+   "name": "Roy Orbison",
+   "dates": [
+    "2025-03-19"
+   ]
+  },
+  {
+   "name": "Janis Joplin",
+   "dates": [
+    "2025-03-26"
+   ]
+  },
+  {
+   "name": "Loreena McKennitt",
+   "dates": [
+    "2025-04-02"
+   ]
+  },
+  {
+   "name": "Tom Lehrer",
+   "dates": [
+    "2025-04-16"
+   ]
+  },
+  {
+   "name": "Brandi Carlile",
+   "dates": [
+    "2025-04-23"
+   ]
+  },
+  {
+   "name": "Vince Gill",
+   "dates": [
+    "2025-04-30",
+    "2025-06-11"
+   ]
+  },
+  {
+   "name": "Neil Sedaka",
+   "dates": [
+    "2025-05-07",
+    "2026-03-04"
+   ]
+  },
+  {
+   "name": "Nina Simone",
+   "dates": [
+    "2025-05-14"
+   ]
+  },
+  {
+   "name": "Kelly Clarkson",
+   "dates": [
+    "2025-05-21"
+   ]
+  },
+  {
+   "name": "Jimi Hendrix",
+   "dates": [
+    "2025-05-28"
+   ]
+  },
+  {
+   "name": "Harry Nilsson",
+   "dates": [
+    "2025-06-04"
+   ]
+  },
+  {
+   "name": "Sly Stone",
+   "dates": [
+    "2025-06-25"
+   ]
+  },
+  {
+   "name": "Led Zeppelin",
+   "dates": [
+    "2025-07-02"
+   ]
+  },
+  {
+   "name": "Harlan Howard",
+   "dates": [
+    "2025-07-09"
+   ]
+  },
+  {
+   "name": "Alan Bergman",
+   "dates": [
+    "2025-07-23"
+   ]
+  },
+  {
+   "name": "Marilyn Bergman",
+   "dates": [
+    "2025-07-23"
+   ]
+  },
+  {
+   "name": "Ozzy Osbourne",
+   "dates": [
+    "2025-07-30"
+   ]
+  },
+  {
+   "name": "Billy Joel",
+   "dates": [
+    "2025-08-06"
+   ]
+  },
+  {
+   "name": "The Carpenters",
+   "dates": [
+    "2025-08-13"
+   ]
+  },
+  {
+   "name": "Max Martin",
+   "dates": [
+    "2025-08-20"
+   ]
+  },
+  {
+   "name": "Leonard Cohen",
+   "dates": [
+    "2025-08-27"
+   ]
+  },
+  {
+   "name": "Curly Putman",
+   "dates": [
+    "2025-09-03"
+   ]
+  },
+  {
+   "name": "Richard Rodgers",
+   "dates": [
+    "2025-09-10"
+   ]
+  },
+  {
+   "name": "Oscar Hammerstein II",
+   "dates": [
+    "2025-09-10"
+   ]
+  },
+  {
+   "name": "Jason Blume",
+   "dates": [
+    "2025-09-17"
+   ]
+  },
+  {
+   "name": "Brett James",
+   "dates": [
+    "2025-09-24"
+   ]
+  },
+  {
+   "name": "Sarah McLachlan",
+   "dates": [
+    "2025-10-01"
+   ]
+  },
+  {
+   "name": "Cat Stevens",
+   "dates": [
+    "2025-10-08"
+   ]
+  },
+  {
+   "name": "Yusuf Islam",
+   "dates": [
+    "2025-10-08"
+   ]
+  },
+  {
+   "name": "Brian Holland",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Lamont Dozier",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Eddie Holland",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Smokey Robinson",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Norman Whitfield",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Barrett Strong",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Nickolas Ashford",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Valerie Simpson",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "Berry Gordy",
+   "dates": [
+    "2025-10-15"
+   ]
+  },
+  {
+   "name": "James Brown",
+   "dates": [
+    "2025-10-22"
+   ]
+  },
+  {
+   "name": "Bobby Hart",
+   "dates": [
+    "2025-10-29"
+   ]
+  },
+  {
+   "name": "Dave Van Ronk",
+   "dates": [
+    "2025-11-05"
+   ]
+  },
+  {
+   "name": "Freddie Mercury",
+   "dates": [
+    "2025-11-19"
+   ]
+  },
+  {
+   "name": "Pink Floyd",
+   "dates": [
+    "2025-11-26"
+   ]
+  },
+  {
+   "name": "Richard Thompson",
+   "dates": [
+    "2025-12-03"
+   ]
+  },
+  {
+   "name": "Nick Drake",
+   "dates": [
+    "2025-12-10"
+   ]
+  },
+  {
+   "name": "Judee Sill",
+   "dates": [
+    "2025-12-17"
+   ]
+  },
+  {
+   "name": "Mariah Carey",
+   "dates": [
+    "2025-12-24"
+   ]
+  },
+  {
+   "name": "Roberta Flack",
+   "dates": [
+    "2025-12-31"
+   ]
+  },
+  {
+   "name": "Frank Zappa",
+   "dates": [
+    "2026-01-07"
+   ]
+  },
+  {
+   "name": "Diane Warren",
+   "dates": [
+    "2026-01-14"
+   ]
+  },
+  {
+   "name": "Bob Weir",
+   "dates": [
+    "2026-01-21"
+   ]
+  },
+  {
+   "name": "Guy Clark",
+   "dates": [
+    "2026-02-04"
+   ]
+  },
+  {
+   "name": "Nick Cave",
+   "dates": [
+    "2026-02-11"
+   ]
+  },
+  {
+   "name": "Joan Jett",
+   "dates": [
+    "2026-02-18"
+   ]
+  },
+  {
+   "name": "Adele",
+   "dates": [
+    "2026-02-25"
+   ]
+  },
+  {
+   "name": "Dolores O'Riordan",
+   "dates": [
+    "2026-03-11"
+   ]
+  },
+  {
+   "name": "Kenny Loggins",
+   "dates": [
+    "2026-03-18"
+   ]
+  },
+  {
+   "name": "Fiona Apple",
+   "dates": [
+    "2026-03-25"
+   ]
+  },
+  {
+   "name": "Tommy Makem",
+   "dates": [
+    "2026-04-01"
+   ]
+  },
+  {
+   "name": "Dolores Keane",
+   "dates": [
+    "2026-04-08"
+   ]
+  },
+  {
+   "name": "Harry Styles",
+   "dates": [
+    "2026-04-15"
+   ]
+  },
+  {
+   "name": "Don Schlitz",
+   "dates": [
+    "2026-04-22"
+   ]
+  },
+  {
+   "name": "Dave Mason",
+   "dates": [
+    "2026-04-29"
+   ]
+  },
+  {
+   "name": "David Allan Coe",
+   "dates": [
+    "2026-05-06"
+   ]
+  },
+  {
+   "name": "Linda Creed",
+   "dates": [
+    "2026-05-13"
+   ]
+  },
+  {
+   "name": "Bobby Darin",
+   "dates": [
+    "2026-05-20"
+   ]
+  },
+  {
+   "name": "Pharrell Williams",
+   "dates": [
+    "2026-05-27"
+   ]
+  },
+  {
+   "name": "Billy Corgan",
+   "dates": [
+    "2026-06-03"
+   ]
+  },
+  {
+   "name": "Peabo Bryson",
+   "dates": [
+    "2026-06-10"
+   ]
+  },
+  {
+   "name": "The Runaways",
+   "dates": [
+    "2026-06-17"
+   ]
+  },
+  {
+   "name": "Eva Cassidy",
+   "dates": [
+    "2026-06-24"
+   ]
+  },
+  {
+   "name": "Clive Davis",
+   "dates": [
+    "2026-07-01"
+   ]
+  },
+  {
+   "name": "Julie Gold",
+   "dates": [
+    "2026-07-08"
+   ]
+  },
+  {
+   "name": "Snoop Dogg",
+   "dates": [
+    "2026-07-15"
+   ]
+  },
+  {
+   "name": "Bonnie Tyler",
+   "dates": [
+    "2026-07-22"
+   ]
+  },
+  {
+   "name": "Heart",
+   "dates": [
+    "2026-07-29"
+   ]
+  },
+  {
+   "name": "Glen Hansard",
+   "dates": [
+    "2026-08-05"
+   ]
+  },
+  {
+   "name": "John Mellencamp",
+   "dates": [
+    "2026-08-12"
+   ]
+  },
+  {
+   "name": "Jim Croce",
+   "dates": [
+    "2026-08-19"
+   ]
+  },
+  {
+   "name": "Dolly Parton",
+   "dates": [
+    "2026-09-02"
+   ]
+  },
+  {
+   "name": "Roger Miller",
+   "dates": [
+    "2026-09-09"
+   ]
+  },
+  {
+   "name": "Cassandra Wilson",
+   "dates": [
+    "2026-09-16"
+   ]
+  },
+  {
+   "name": "Stephen Sondheim",
+   "dates": [
+    "2026-09-23"
+   ]
+  },
+  {
+   "name": "Michael Nesmith",
+   "dates": [
+    "2026-09-30"
+   ]
+  },
+  {
+   "name": "Neal Hefti",
+   "dates": [
+    "2026-10-07"
+   ]
+  },
+  {
+   "name": "Roy Clark",
+   "dates": [
+    "2026-10-14"
+   ]
+  },
+  {
+   "name": "Angélique Kidjo",
+   "dates": [
+    "2026-10-21"
+   ]
+  },
+  {
+   "name": "Sister Rosetta Tharpe",
+   "dates": [
+    "2026-10-28"
+   ]
+  },
+  {
+   "name": "Gloria Jones",
+   "dates": [
+    "2026-11-04"
+   ]
+  },
+  {
+   "name": "Rosalind Ashford",
+   "dates": [
+    "2026-11-11"
+   ]
+  },
+  {
+   "name": "Miriam Makeba",
+   "dates": [
+    "2026-11-18"
+   ]
+  },
+  {
+   "name": "Bill Withers",
+   "dates": [
+    "2026-12-02"
+   ]
+  }
+ ],
+ "listed_not_profiled": [
+  {
+   "name": "Bob Dylan",
+   "date": "2023-11-15",
+   "where": "Issue 16, TALKABOUT: the 11 Greatest Singer Songwriters of All Time (one line each)"
+  },
+  {
+   "name": "Paul McCartney",
+   "date": "2023-11-15",
+   "where": "Issue 16, TALKABOUT: the 11 Greatest Singer Songwriters of All Time (one line each)"
+  },
+  {
+   "name": "Joni Mitchell",
+   "date": "2023-11-15",
+   "where": "Issue 16, TALKABOUT: the 11 Greatest Singer Songwriters of All Time (one line each)"
+  },
+  {
+   "name": "Bruce Springsteen",
+   "date": "2023-11-15",
+   "where": "Issue 16, TALKABOUT: the 11 Greatest Singer Songwriters of All Time (one line each)"
+  },
+  {
+   "name": "Neil Young",
+   "date": "2023-11-15",
+   "where": "Issue 16, TALKABOUT: the 11 Greatest Singer Songwriters of All Time (one line each)"
+  },
+  {
+   "name": "Stevie Wonder",
+   "date": "2023-11-15",
+   "where": "Issue 16, TALKABOUT: the 11 Greatest Singer Songwriters of All Time (one line each)"
+  }
+ ]
+}

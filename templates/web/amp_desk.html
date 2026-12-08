@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{# The AMP Magazine review desk (/admin/amp). The page body is built in
+   web/routes/amp.py, where every value is escaped; this wrapper gives it
+   the admin sidebar and stylesheet. While an issue is being written the
+   page refreshes itself, because the CSP blocks inline script. #}
+{% block title %}{{ page_title }} — AMP Magazine — TrueFans DISPATCH{% endblock %}
+{% block nav_amp %}active{% endblock %}
+{% block head %}
+{% if refresh %}<meta http-equiv="refresh" content="10">{% endif %}
+<style>
+.amp-form-grid { display:grid; grid-template-columns: 180px 1fr 300px; gap: 16px; }
+.amp-form-grid .form-group, .amp-notes .form-group { margin-bottom: 0; }
+.amp-notes { display:grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin-top: 16px; }
+.amp-hint { text-transform:none; letter-spacing:0; color: var(--text-muted); font-family: var(--font); font-size: 12px; }
+.amp-actions form { display:inline-flex; align-items:center; gap:8px; margin: 0 10px 10px 0; }
+.amp-actions input { width: 240px; }
+.amp-meta { display:flex; flex-wrap:wrap; gap: 6px 14px; align-items:center; color: var(--text-dim); font-size: 13.5px; }
+.amp-meta strong { color: var(--text); }
+.amp-flags { list-style:none; padding:0; margin: 10px 0 0; }
+.amp-flags li { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-card-hover); margin-bottom: 8px; font-size: 13.5px; line-height: 1.45; }
+.amp-flags .excerpt { font-style: italic; color: var(--text-dim); margin-top: 4px; }
+.amp-previews { display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.amp-previews iframe { width:100%; height:960px; border:1px solid var(--border); border-radius: var(--radius-sm); background:#d9d9d9; }
+.amp-section-head { display:flex; justify-content:space-between; align-items:baseline; gap: 12px; flex-wrap: wrap; }
+.amp-section-head h3 { margin: 0; }
+.amp-edit textarea.mono { font-family: var(--font-mono); font-size: 13px; }
+.amp-edit .form-group { margin-bottom: 12px; }
+details summary { cursor: pointer; color: var(--accent); font-size: 13.5px; font-weight: 600; }
+@media (max-width: 1100px) { .amp-form-grid, .amp-notes, .amp-previews { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}{{ body|safe }}{% endblock %}

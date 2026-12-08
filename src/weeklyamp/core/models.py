@@ -1165,6 +1165,93 @@ class LicensingConfig(BaseModel):
         return blocks * self.overage_per_1k_cents
 
 
+class AmpSpecial(BaseModel):
+    """A special edition the AMP runs on a fixed point in the year.
+
+    ``rule`` says which send date it claims (see amp_magazine.special_for):
+    christmas (Dec 19-25), new_year (Dec 26-Jan 1), thanksgiving (the six
+    days up to US Thanksgiving), anniversary (Jul 24-30; Issue 01 went out
+    on 2023-07-27). ``brief`` steers the planner and writers; {years} and
+    {ordinal} are filled in for the anniversary.
+    """
+    key: str
+    name: str
+    rule: str
+    title_suffix: str = ""
+    enabled: bool = True
+    brief: str = ""
+
+
+def _default_specials() -> list["AmpSpecial"]:
+    return [
+        AmpSpecial(
+            key="christmas", name="Christmas", rule="christmas", title_suffix="— Holiday Holyday Special",
+            brief=(
+                "This is the Christmas issue, which the AMP has called its Holiday Holyday issue. Choose a theme "
+                "of the season that every reader can share whatever they celebrate: giving, home, belonging, "
+                "care, gratitude, generosity. Warm, a little lighter, and somewhat shorter than usual. "
+                "Recommends: a seasonal song, performance, film or documentary worth sharing, with the story "
+                "behind it. Your BIZ: a practical holiday-week experiment that costs no money, such as a "
+                "personal thank-you to the Fans who carried you this year or a small gift of music. Greatest: "
+                "an artist whose music is bound up with the season or whose life speaks to giving (the "
+                "never-repeat rule still holds). Feature: as usual, on the theme. P.S.: Paul's seasonal "
+                "reflection, never assuming a reader's faith."
+            ),
+        ),
+        AmpSpecial(
+            key="new_year", name="New Year", rule="new_year", title_suffix="— New Year Special",
+            brief=(
+                "This is the New Year issue: the year in review and the year ahead. Your BIZ: what the year "
+                "ahead holds for independent Music Artists, built only from predictions or reports published "
+                "by named, fetched sources (no forecasts of your own presented as facts). Feature: 'Remember "
+                "to Remember', the Music Artists the world lost this year and what they left us, every name "
+                "and date taken from a fetched, reliable list. Greatest: an artist whose career shows "
+                "renewal or a second act (the never-repeat rule still holds). P.S.: Paul on beginning again, "
+                "ending with one commitment for the year for the reader to make."
+            ),
+        ),
+        AmpSpecial(
+            key="thanksgiving", name="Thanksgiving", rule="thanksgiving", title_suffix="— Thanksgiving Special",
+            brief=(
+                "This is the Thanksgiving issue (Issue 170 took 'Giving Thanks. And Giving Thought.'). The "
+                "theme is gratitude in action. Your BIZ: a Thanksgiving experiment for the week, such as "
+                "thanking five people who made your music possible, by name and in their own channel. "
+                "Greatest: an artist known for generosity to other musicians or to their Fans (the "
+                "never-repeat rule still holds). Recommends: something about gratitude, community or "
+                "Connection worth a Music Artist's holiday hour. P.S.: Paul's own thanks to the readers, "
+                "using only his confirmed stories."
+            ),
+        ),
+        AmpSpecial(
+            key="anniversary", name="AMP anniversary", rule="anniversary",
+            title_suffix="— {ordinal} Anniversary Special",
+            brief=(
+                "This is the AMP's {ordinal} anniversary issue: Issue 01 went out on July 27, 2023, {years} "
+                "years ago. Celebrate the readers and what the AMP is for: helping Music Artists earn a great "
+                "living without selling their soul. Recommends: revisit one of the best past TrueFans "
+                "Recommends (from the covered list) and say why it still matters. Your BIZ: the most useful "
+                "lessons from {years} years of the AMP, stated as practical steps. Greatest: a choice worthy of "
+                "the occasion (the never-repeat rule still holds). P.S.: Paul's thank-you and what comes next. "
+                "State no readership numbers or statistics about the AMP itself."
+            ),
+        ),
+    ]
+
+
+class AmpSaturdayConfig(BaseModel):
+    """The planned second weekly issue, to replace POSTED: shorter, practical
+    and tactical, for the working Music Artist's weekend. Off until chosen;
+    issues can still be drafted and reviewed at /admin/amp to try it out."""
+    enabled: bool = False                 # gates the DISPATCH bulk send only
+    title_template: str = "• the TrueFans AMP — SATURDAY Toolkit Issue {number}"
+    first_number: int = 1
+    send_weekday: str = "saturday"
+    auto_draft: bool = False
+    draft_weekday: str = "thursday"
+    draft_hour: int = 6
+    edition_slug: str = "amp"
+
+
 class AmpMagazineConfig(BaseModel):
     """The TrueFans AMP, Magazine edition, written by DISPATCH.
 
@@ -1184,19 +1271,31 @@ class AmpMagazineConfig(BaseModel):
     write_web_searches: int = 4
     write_web_fetches: int = 8
     check_links: bool = True
+    artist_images: bool = True            # free Wikimedia Commons photo in Greatest
     spelling: str = "us"                  # "us" or "uk"
     send_weekday: str = "wednesday"
     auto_draft: bool = False              # scheduler drafts next issue on draft_weekday
     draft_weekday: str = "monday"
     draft_hour: int = 6
-    title_template: str = "for MUSIC ARTISTS the TrueFans AMP — Magazine Issue {number}"
+    title_template: str = "• for MUSIC ARTISTS the TrueFans AMP — Magazine Issue {number}"
+    specials: list[AmpSpecial] = Field(default_factory=_default_specials)
+    saturday: AmpSaturdayConfig = Field(default_factory=AmpSaturdayConfig)
     tagline: str = "Helping Music Artists earn a great living"
     tagline_2: str = "—without selling their soul."
     partner_rotation: list[str] = Field(default_factory=list)  # names from the style pack
-    logo_url: str = ""
+    logo_url: str = ""                    # round New Music Lives logo (footer)
+    masthead_url: str = ""                # the 630px "the TrueFans AMP" banner
+    masthead_link: str = "https://newmusiclives.com"
     signature_url: str = ""
     facebook_group_url: str = "https://facebook.com/groups/newmusiclives"
+    twitter_url: str = "https://twitter.com/newmusiclives"
+    instagram_url: str = "https://instagram.com/newmusiclives"
     playlist_url: str = ""
+    read_online_url: str = ""             # blank = header shows the date only
+    footer_line: str = "It’s Time… for a Change. Big Time. Past Time."
+    copyright_name: str = "the AMP - New Music Lives™"
+    # The footer address as the AMP prints it; blank = newsletter.postal_address.
+    address_lines: list[str] = Field(default_factory=list)
     edition_slug: str = "amp"
     test_recipients: list[str] = Field(default_factory=list)
     beehiiv_api_key: str = ""

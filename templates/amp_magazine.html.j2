@@ -3,49 +3,117 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="x-apple-disable-message-reformatting">
+    <meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
     <title>{{ title }}</title>
+    <style>
+      @media only screen and (max-width:667px) {
+        .amp-outer { width:100% !important; }
+        .amp-wrap { padding:10px 4px !important; }
+        .amp-img { width:100% !important; height:auto !important; }
+      }
+    </style>
 </head>
-{# The TrueFans AMP, DISPATCH render. Matches the Beehiiv publication's
-   look: black masthead, #FFCC00 accent, Verdana body, ~670px column.
+{# The TrueFans AMP, DISPATCH render. A copy of the AMP as Paul's Beehiiv
+   theme sends it (read from Issue 171): #d9d9d9 backdrop, a 650px white
+   card with rounded top, the date line, the "the TrueFans AMP" masthead
+   image, the bold Verdana title; then a black social bar and the #ffcc00
+   footer with the round New Music Lives logo, rounded at the bottom.
    body_html is built and escaped in content/amp_magazine.py; everything
-   is inline-styled for email clients. The unsubscribe token is left
-   literal for SMTPSender to fill in per recipient. #}
-<body style="margin:0;padding:0;background:#f2f2f2;">
+   is inline-styled for email clients. The unsubscribe and preferences
+   tokens are left literal for SMTPSender to fill in per recipient. #}
+<body style="margin:0;padding:0;background-color:#d9d9d9;word-spacing:normal;">
     {% if preheader %}
-    <div style="display:none;font-size:1px;color:#f2f2f2;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
+    <div style="display:none;font-size:1px;color:#d9d9d9;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
         {{ preheader }}
     </div>
     {% endif %}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f2f2;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#d9d9d9;">
       <tr>
-        <td align="center" style="padding:20px 10px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-                 style="max-width:670px;background:#ffffff;">
+        <td align="center" valign="top">
+          <table role="presentation" class="amp-outer" width="670" cellpadding="0" cellspacing="0" border="0" style="width:670px;max-width:100%;">
             <tr>
-              <td style="background:#0B0A0A;padding:22px 28px;text-align:center;">
-                {% if logo_url %}
-                <img src="{{ logo_url }}" alt="the TrueFans AMP" width="220" style="width:220px;max-width:70%;height:auto;display:inline-block;">
-                {% else %}
-                <div style="font-family:Verdana,Geneva,sans-serif;font-size:26px;font-weight:bold;color:#ffffff;letter-spacing:1px;">the TrueFans <span style="color:#FFCC00;">AMP</span></div>
-                {% endif %}
-              </td>
-            </tr>
-            <tr>
-              <td style="background:#FFCC00;height:6px;line-height:6px;font-size:0;">&nbsp;</td>
-            </tr>
-            <tr>
-              <td style="padding:28px 32px 8px;">
-                <h1 style="margin:0 0 6px;font-family:Verdana,Geneva,sans-serif;font-size:24px;line-height:1.3;color:#0B0A0A;">{{ title }}</h1>
-                <p style="margin:0 0 22px;font-family:Verdana,Geneva,sans-serif;font-size:13px;color:#6b7280;">{{ date_str }}{% if theme %} &middot; This week: {{ theme }}{% endif %}</p>
-                {{ body_html }}
-              </td>
-            </tr>
-            <tr>
-              <td style="background:#0B0A0A;padding:20px 32px;text-align:center;font-family:Verdana,Geneva,sans-serif;font-size:12px;line-height:1.6;color:#E5E7EB;">
-                <span style="color:#FFCC00;font-weight:bold;">New Music Lives™</span><br>
-                You're getting this because you subscribed to the TrueFans AMP.<br>
-                <a href="{% raw %}{{ unsubscribe_url }}{% endraw %}" style="color:#E5E7EB;text-decoration:underline;">Unsubscribe</a><br>
-                <span style="color:#9CA3AF;">{{ postal_address }}</span>
+              <td class="amp-wrap" align="center" valign="top" style="padding:10px;">
+
+                {# ---- Card: header + body ---- #}
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                       style="background-color:#FFFFFF;border-radius:10px 10px 0 0;">
+                  <tr>
+                    <td style="padding:10px 10px 0;">
+                      <div style="padding:20px;">
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                          <tr>
+                            <td align="right" valign="top" style="font-family:Verdana,Geneva,sans-serif;font-size:12px;line-height:15px;color:#222222;">
+                              {{ date_str }}{% if read_online_url %} &nbsp; | &nbsp; <a href="{{ read_online_url }}" style="color:#222222;text-decoration:underline;font-weight:bold;">Read online</a>{% endif %}
+                            </td>
+                          </tr>
+                          {% if masthead_url %}
+                          <tr>
+                            <td align="center" valign="top" style="padding:16px 0;">
+                              <a href="{{ masthead_link }}" style="text-decoration:none;">
+                                <img class="amp-img" src="{{ masthead_url }}" alt="the TrueFans AMP — It's Time... for a Change. Big Time. Past Time. from New Music Lives" width="630"
+                                     style="display:block;width:100%;max-width:630px;height:auto;border:0;outline:none;margin:0 auto;">
+                              </a>
+                            </td>
+                          </tr>
+                          {% endif %}
+                          <tr>
+                            <td valign="top" style="padding:15px 0;">
+                              <h1 style="margin:0;padding:2px 0;text-align:left;font-family:Verdana,Geneva,sans-serif;font-weight:bold;font-size:20px;line-height:24px;color:#222222;">{{ title }}</h1>
+                            </td>
+                          </tr>
+                        </table>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td valign="top" style="padding:0 10px 20px;word-break:break-word;">
+{{ body_html }}
+                    </td>
+                  </tr>
+                </table>
+
+                {# ---- Footer: black social bar on the yellow block ---- #}
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                       style="background-color:#ffcc00;border-radius:0 0 10px 10px;">
+                  {% if social %}
+                  <tr>
+                    <td align="center" valign="top" bgcolor="#000000" style="background-color:#000000;padding:12px;">
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                        <tr>
+                          {% for url, icon, name in social %}
+                          <td align="center" valign="middle" width="75" style="width:75px;">
+                            <a href="{{ url }}" style="text-decoration:none;"><img src="{{ icon }}" alt="{{ name }}" width="22" height="22" style="display:block;width:22px;height:22px;border:0;"></a>
+                          </td>
+                          {% endfor %}
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  {% endif %}
+                  {% if logo_url %}
+                  <tr>
+                    <td align="center" valign="top" style="padding:30px 10px 10px;">
+                      <img src="{{ logo_url }}" alt="New Music Lives" width="126" style="display:block;width:126px;height:auto;border:0;margin:0 auto;">
+                    </td>
+                  </tr>
+                  {% endif %}
+                  <tr>
+                    <td align="center" style="padding:10px 10px 0;font-family:Verdana,Geneva,sans-serif;font-size:13px;line-height:1.5;color:#222222;">
+                      <strong>{{ footer_line }}</strong>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td align="center" valign="top" style="padding:15px;font-family:Verdana,Geneva,sans-serif;font-size:12px;line-height:15px;color:#222222;">
+                      <p style="margin:0;padding:10px 0;">Update your <a href="{% raw %}{{ preferences_url }}{% endraw %}" style="color:#222222;text-decoration:underline;">email preferences</a> or unsubscribe <a href="{% raw %}{{ unsubscribe_url }}{% endraw %}" style="color:#222222;text-decoration:underline;">here</a></p>
+                      <p style="margin:0;padding:10px 0;">&copy; {{ year }} {{ copyright_name }}</p>
+                      <p style="margin:0;padding:10px 0 20px;">{% if address_lines %}{% for line in address_lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}{{ postal_address }}{% endif %}</p>
+                    </td>
+                  </tr>
+                </table>
+
               </td>
             </tr>
           </table>

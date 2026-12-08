@@ -129,20 +129,26 @@ def _amp_auto_draft():
         from weeklyamp.web.deps import get_config, get_repo
         cfg = get_config()
         a = cfg.amp
-        if not a.auto_draft:
-            return
         now = datetime.now()
         days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-        if days[now.weekday()] != a.draft_weekday.lower() or now.hour != a.draft_hour:
-            return
+        today = days[now.weekday()]
         from weeklyamp.content import amp_magazine as amp
-        repo = get_repo()
-        target = amp.next_send_date(cfg, now.date())
-        if amp.get_issue_for_date(repo, target):
-            return
-        issue = amp.create_issue(repo, target)
-        amp.start_generation(repo, cfg, issue["id"])
-        logger.info("amp_auto_draft: started issue #%s for %s", issue["issue_number"], target)
+        # (kind, on, draft day, draft hour). Special editions need nothing
+        # here: a magazine issue whose send date falls in a special's week
+        # is planned as that special automatically ("special": "auto").
+        for kind, on, day, hour in (
+            ("magazine", a.auto_draft, a.draft_weekday, a.draft_hour),
+            ("saturday", a.saturday.auto_draft, a.saturday.draft_weekday, a.saturday.draft_hour),
+        ):
+            if not on or today != day.lower() or now.hour != hour:
+                continue
+            repo = get_repo()
+            target = amp.next_send_date(cfg, now.date(), kind)
+            if amp.get_issue_for_date(repo, target):
+                continue
+            issue = amp.create_issue(repo, target, kind=kind, config=cfg)
+            amp.start_generation(repo, cfg, issue["id"])
+            logger.info("amp_auto_draft: started %s issue #%s for %s", kind, issue["issue_number"], target)
     except Exception:
         logger.exception("amp_auto_draft failed")
 

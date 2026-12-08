@@ -134,10 +134,14 @@ amp:
   draft_hour: 6
   check_links: true
   logo_url: "https://media.beehiiv.com/cdn-cgi/image/format=auto,onerror=redirect/uploads/publication/logo/87f599e1-b412-44c8-8852-1d17a712f868/NML_Logo_Large_TM.png"
+  masthead_url: "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/uploads/asset/file/ac6fd988-99fa-449b-8bbe-26875d4f740a/TrueFans_AMP__NEW.png"
   signature_url: "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,quality=80,format=auto,onerror=redirect/uploads/asset/file/897a2eff-e3ad-4f97-9788-15c1e02f46c5/PKS_Sig.jpeg"
   facebook_group_url: "https://facebook.com/groups/newmusiclives"
   playlist_url: ""
   edition_slug: "amp"
+  address_lines:          # footer address as the AMP prints it (blank = newsletter.postal_address)
+    - "4101 Corrales Road, Unit 1776,"
+    - "Corrales, New Mexico 87048, United States"
   test_recipients: []
   partner_rotation: []    # blank = rotate the 8 most recent partners in the archive
   beehiiv_publication_id: "pub_87f599e1-b412-44c8-8852-1d17a712f868"

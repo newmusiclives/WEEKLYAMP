@@ -44,11 +44,13 @@ above exist because prompts alone don't guarantee it.
 
 from __future__ import annotations
 
+import difflib
 import html as _html
 import json
 import logging
 import re
 import threading
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -161,6 +163,119 @@ SECTION_SPECS: dict[str, dict] = {
 }
 
 
+SECTION_SPECS["ps"]["research"] = False
+
+# ---------------------------------------------------------------------
+# The Saturday issue (planned to replace POSTED)
+# ---------------------------------------------------------------------
+#
+# Shorter and practical: Wednesday's magazine gives the idea, Saturday
+# gives the working Music Artist something to do with it this weekend.
+# Same voice, same truth rules, same shell; its own sections, title and
+# numbering. "From the Group" is never written by the model: it's the
+# editor's own picks from the New Music Lives Facebook group, pasted in.
+
+SAT_ORDER = ["move", "script", "tool", "numbers", "checklist", "group"]
+SAT_AI = ["move", "script", "tool", "numbers", "checklist"]
+SECTION_NAMES.update({
+    "move": "This Week's Move",
+    "script": "The Script",
+    "tool": "Tool Check",
+    "numbers": "By the Numbers",
+    "checklist": "Saturday Checklist",
+    "group": "From the Group",
+})
+SECTION_SPECS.update({
+    "move": {
+        "words": (350, 650),
+        "brief": (
+            "ONE concrete task a working Music Artist can finish this weekend in under two hours, "
+            "putting Wednesday's theme into practice. Say why it matters in two or three short "
+            "paragraphs, then numbered steps, each one an action (a verb first), then a "
+            "'**What Done Looks Like.**' mini-head with the finished result in one or two lines. "
+            "No money required. No statistics unless a fetched source states them, linked."
+        ),
+    },
+    "script": {
+        "words": (180, 420),
+        "brief": (
+            "Words the reader can copy and use today, for the Move or the theme: a DM to a Fan, "
+            "a thank-you email, a venue or curator pitch, a stage announcement, a mailing-list ask. "
+            "One short line on when to use it, then the script itself with [square-bracket] blanks "
+            "to fill in, then 'Make it yours:' with two or three bullets on adapting it. Plain, "
+            "warm, human; nothing a Fan would recognise as a template."
+        ),
+        "research": False,
+    },
+    "tool": {
+        "words": (250, 480),
+        "brief": (
+            "One free or low-cost tool, platform feature or setting a Music Artist can set up this "
+            "weekend (for example a Spotify for Artists, Bandcamp, YouTube or mailing-list "
+            "feature). Fetch its official page or help article first. Say what it does, who it's "
+            "for, and how to set it up in numbered steps taken from that page; name the plan or "
+            "price only if the page states it. End with the link: '[Tap here for <name>.](url)'. "
+            "Never present an opinion as the maker's claim."
+        ),
+    },
+    "numbers": {
+        "words": (150, 350),
+        "brief": (
+            "One number that matters to a working Music Artist this week, from a named, fetched "
+            "source published in the last year or two (a report, a platform's own figures, a "
+            "survey). State the number exactly as the source does, with who published it and "
+            "when, linked. Then what it means for the reader in practice, and one thing to do "
+            "about it. If you cannot find a solid, sourced number, say so plainly instead."
+        ),
+    },
+    "checklist": {
+        "words": (70, 200),
+        "brief": (
+            "Five to seven bullets the reader can tick off this weekend, drawn from the Move, the "
+            "Script and the Tool Check in this issue: each a short action starting with '• [ ] '. "
+            "No new facts. Close with one bold-italic line to remember."
+        ),
+        "research": False,
+    },
+})
+KINDS = {"magazine": (SECTION_ORDER, AI_SECTIONS), "saturday": (SAT_ORDER, SAT_AI)}
+
+
+def issue_kind(issue: Optional[dict]) -> str:
+    kind = ((issue or {}).get("kind") or "magazine").lower()
+    return kind if kind in KINDS else "magazine"
+
+
+def section_order(kind: str) -> list[str]:
+    return KINDS.get(kind, KINDS["magazine"])[0]
+
+
+def ai_sections(kind: str) -> list[str]:
+    return KINDS.get(kind, KINDS["magazine"])[1]
+
+
+def group_section(links_text: str) -> Optional[dict]:
+    """'From the Group' from the editor's pasted lines: 'Title | url | note'
+    (note optional), one per line. Bare URLs are kept as their own label."""
+    items = []
+    for line in (links_text or "").splitlines():
+        parts = [p.strip() for p in line.split("|")]
+        if not parts or not parts[0]:
+            continue
+        url = next((p for p in parts if re.match(r"https?://\S+$", p)), "")
+        label = next((p for p in parts if p and p != url), "") or url
+        note = next((p for p in parts[parts.index(label) + 1:] if p and p != url), "") if label in parts else ""
+        if not url and not label:
+            continue
+        item = f"• [{label}]({url})" if url else f"• {label}"
+        items.append(item + (f" — {note}" if note else ""))
+    if not items:
+        return None
+    return {"title": "Worth Your Time from the New Music Lives Group", "teaser": [], "subtitle": "",
+            "body": "Picked from the conversation in the group this week:\n\n" + "\n".join(items),
+            "editor": True}
+
+
 # ---------------------------------------------------------------------
 # Style pack and small helpers
 # ---------------------------------------------------------------------
@@ -182,14 +297,100 @@ def _iso(d: date) -> str:
     return d.isoformat()
 
 
-def next_send_date(config: AppConfig, today: Optional[date] = None) -> date:
+def next_send_date(config: AppConfig, today: Optional[date] = None, kind: str = "magazine") -> date:
     """The next send weekday on or after tomorrow."""
     today = today or date.today()
-    target = _WEEKDAYS.index((config.amp.send_weekday or "wednesday").lower())
+    day = config.amp.saturday.send_weekday if kind == "saturday" else config.amp.send_weekday
+    target = _WEEKDAYS.index((day or ("saturday" if kind == "saturday" else "wednesday")).lower())
     d = today + timedelta(days=1)
     while d.weekday() != target:
         d += timedelta(days=1)
     return d
+
+
+# ---------------------------------------------------------------------
+# Special editions
+# ---------------------------------------------------------------------
+
+AMP_FIRST_ISSUE = date(2023, 7, 27)   # Issue 01 went out on Thursday 27 July 2023
+
+
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def thanksgiving(year: int) -> date:
+    """US Thanksgiving: the fourth Thursday of November."""
+    d = date(year, 11, 1)
+    d += timedelta(days=(3 - d.weekday()) % 7)
+    return d + timedelta(weeks=3)
+
+
+def special_window(rule: str, d: date) -> bool:
+    """Does send date ``d`` fall in the special's week? Each window is
+    seven days long, so exactly one weekly issue claims it."""
+    if rule == "christmas":
+        return d.month == 12 and 19 <= d.day <= 25
+    if rule == "new_year":
+        return (d.month == 12 and d.day >= 26) or (d.month == 1 and d.day == 1)
+    if rule == "thanksgiving":
+        tg = thanksgiving(d.year)
+        return tg - timedelta(days=6) <= d <= tg
+    if rule == "anniversary":
+        return d.month == 7 and 24 <= d.day <= 30 and d.year > AMP_FIRST_ISSUE.year
+    return False
+
+
+def _fill_special(sp, d: date) -> dict:
+    years = max(1, d.year - AMP_FIRST_ISSUE.year)
+    fill = {"years": years, "ordinal": _ordinal(years)}
+    return {"key": sp.key, "name": sp.name, "rule": sp.rule,
+            "title_suffix": sp.title_suffix.format(**fill).strip(),
+            "brief": sp.brief.format(**fill).strip()}
+
+
+def special_for(config: AppConfig, d: date) -> Optional[dict]:
+    """The enabled special edition whose week contains send date ``d``."""
+    for sp in config.amp.specials:
+        if sp.enabled and special_window(sp.rule, d):
+            return _fill_special(sp, d)
+    return None
+
+
+def special_for_request(config: AppConfig, d: date, choice: str = "auto") -> Optional[dict]:
+    """The editor's choice on the desk: 'auto' (by date), 'none', or a key."""
+    choice = (choice or "auto").strip().lower()
+    if choice == "none":
+        return None
+    if choice == "auto":
+        return special_for(config, d)
+    for sp in config.amp.specials:
+        if sp.key == choice:
+            return _fill_special(sp, d)
+    return None
+
+
+def upcoming_specials(config: AppConfig, today: Optional[date] = None, weeks: int = 60) -> list[dict]:
+    """Send dates in the coming ``weeks`` that claim a special, soonest first."""
+    d = next_send_date(config, (today or date.today()) - timedelta(days=1))
+    out = []
+    for _ in range(weeks):
+        sp = special_for(config, d)
+        if sp:
+            out.append({**sp, "date": d})
+        d += timedelta(days=7)
+    return out
+
+
+def special_brief(special: Optional[dict], issue_date: date) -> str:
+    if not special:
+        return ""
+    return (f"<special_edition name=\"{special['name']}\">\n"
+            f"This is a special edition for {special['name']}, going out {issue_date.strftime('%A %d %B %Y')}.\n"
+            f"{special['brief']}\n"
+            "Everything else holds: every fact sourced, every Greatest artist new, Paul's voice, the usual sections.\n"
+            "</special_edition>")
 
 
 def word_count(text: str) -> int:
@@ -206,6 +407,19 @@ def _norm_url(url: str) -> str:
     url = re.sub(r"[?&]utm_[^=&]+=[^&]*", "", url)
     url = url.replace("://www.", "://").rstrip("/?&")
     return url.lower()
+
+
+# Our own sites: the editor links to these on purpose, so the "never seen in
+# research" link check doesn't apply to them.
+HOUSE_DOMAINS = ("truefansconnect.com", "paulksaunders.com", "newmusiclives.com",
+                 "newmusiclives.beehiiv.com")
+# truefansdispatch.com is not live yet: add it here once it is.
+
+
+def _is_house_url(url: str) -> bool:
+    host = re.sub(r"^https?://", "", (url or "").strip().lower()).split("/")[0]
+    host = host.removeprefix("www.")
+    return any(host == d or host.endswith("." + d) for d in HOUSE_DOMAINS)
 
 
 def _norm_text(text: str) -> str:
@@ -452,18 +666,123 @@ Formatting (the AMP's own markup, used in the "body" you return):
 - A pull quote is two lines: > "Quote text, word for word."  then  > — Speaker
 - Bullets: lines starting with "• ".
 - Links: [label](url).
-- No # headings, images, tables or HTML.
+- A line that is only ***bold italic*** is shown centred: use it for the line to remember. Pull quotes with a speaker stay left; a > quote with no speaker line is centred.
+- No images: the Greatest piece's photo of the artist is added for you from Wikimedia Commons.
+- No # headings, tables or HTML.
 """
 
 
-def _covered_block(pack: dict, recent_themes: list[str]) -> str:
+# ---------------------------------------------------------------------
+# Never repeat a Greatest artist
+# ---------------------------------------------------------------------
+#
+# The archive list (style pack, rebuilt after each AMP sync) plus every
+# issue DISPATCH has written. Entries are titles ("Being Bill Withers",
+# "Carol King" as one issue spelled it), so matching is by name tokens
+# with a little give for spelling, not by exact string.
+
+_NAME_STOP = {"the", "and", "of", "a", "an", "&", "his", "her", "their"}
+
+
+def _name_tokens(s: str) -> list[str]:
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    return [t for t in re.findall(r"[a-z0-9']+", s.replace("'", "")) if t not in _NAME_STOP]
+
+
+REVIEWED_GREATEST_PATH = Path(__file__).with_name("amp_greatest_reviewed.json")
+
+
+@lru_cache(maxsize=1)
+def reviewed_greatest() -> dict:
+    """The hand-checked list of every Greatest artist in the archive (Issues
+    16-171 and the specials). Rebuild by reading new issues; the style pack's
+    automatic list is kept alongside it as a second net."""
+    try:
+        return json.loads(REVIEWED_GREATEST_PATH.read_text())
+    except (OSError, ValueError):
+        return {"profiled": [], "listed_not_profiled": []}
+
+
+def covered_greatest(repo: Optional[Repository] = None, exclude_issue_id: Optional[int] = None) -> list[str]:
+    """Every artist already profiled: reviewed names first, then the style
+    pack's titles, then every issue DISPATCH has written except
+    ``exclude_issue_id`` (so rewriting an issue doesn't count its own pick,
+    while an archive feature of the same artist still does)."""
+    reviewed = reviewed_greatest()
+    covered = [e["name"] for e in reviewed.get("profiled", [])]
+    # The style pack's automatic list adds only issues newer than the hand
+    # review: its parser also catches stray lines ("From Bob Dylan to Joni
+    # Mitchell...") that would block artists never profiled.
+    through = reviewed.get("through_date", "")
+    pack = load_style_pack()
+    if "greatest_dated" in pack or not covered:
+        covered += [g["title"] for g in pack.get("greatest_dated", [])
+                    if not covered or g.get("date", "") > through]
+    else:
+        covered += [t for t in pack.get("covered", {}).get("greatest", []) if t not in covered]
+    if repo is None:
+        return covered
+    conn = repo._conn()
+    try:
+        rows = conn.execute("SELECT sections_json, plan_json FROM amp_issues WHERE status != 'failed' AND id != ?",
+                            (exclude_issue_id or -1,)).fetchall()
+    finally:
+        conn.close()
+    for r in rows:
+        r = dict(r)
+        g = (json.loads(r.get("sections_json") or "{}") or {}).get("greatest") or {}
+        p = ((json.loads(r.get("plan_json") or "{}") or {}).get("sections") or {}).get("greatest") or {}
+        covered += [x for x in (g.get("artist_name"), g.get("title"), p.get("subject")) if x]
+    return covered
+
+
+def first_profiled(name: str, repo: Optional[Repository] = None) -> str:
+    """The date (YYYY-MM-DD) an artist was first profiled in the archive, or ''."""
+    dates = [d for e in reviewed_greatest().get("profiled", []) if repeat_of(name, [e["name"]])
+             for d in e.get("dates", [])]
+    return min(dates) if dates else ""
+
+
+def revisit_brief(name: str, first: str) -> str:
+    when = datetime.strptime(first, "%Y-%m-%d").strftime("%B %d, %Y") if first else "an earlier issue"
+    return (f"This Greatest piece is a deliberate REVISIT: {name} was first profiled in the AMP on {when}. "
+            "Say so plainly near the top, in a line like 'We first featured ... in ...; this week, a deeper look.' "
+            "Don't retell the first piece's career summary: go deeper into one part of the story or the music that "
+            "speaks to this issue's theme, with new sources, new songs where possible, and a new TrueFans Takeaway.")
+
+
+def listed_only(name: str) -> str:
+    """Where ``name`` was only named in a list (Issue 16's eleven), or ''."""
+    for e in reviewed_greatest().get("listed_not_profiled", []):
+        if repeat_of(name, [e["name"]]):
+            return f'{e["name"]}, {e["where"]} ({e["date"]})'
+    return ""
+
+
+def repeat_of(name: str, covered: list[str]) -> str:
+    """The covered entry that ``name`` repeats, or ''."""
+    want = _name_tokens(name)
+    if not want:
+        return ""
+    for entry in covered:
+        have = _name_tokens(entry)
+        if not have:
+            continue
+        cutoff = 1.0 if len(want) == 1 else 0.84  # "Prince" must be exact
+        if all(any(t == h or difflib.SequenceMatcher(None, t, h).ratio() >= cutoff for h in have) for t in want):
+            return entry
+    return ""
+
+
+def _covered_block(pack: dict, recent_themes: list[str], greatest: Optional[list[str]] = None) -> str:
     cov = pack.get("covered", {})
 
     def tail(key: str, n: int) -> str:
         return "; ".join(cov.get(key, [])[-n:])
 
     return f"""<already_covered>
-Greatest Music Artists already profiled (never repeat one): {tail("greatest", 200)}
+Greatest Music Artists already profiled (never repeat one): {"; ".join(greatest if greatest is not None else cov.get("greatest", []))}
+Named once in a list but never profiled (avoid unless the editor asks): {"; ".join(e["name"] for e in reviewed_greatest().get("listed_not_profiled", []))}
 TrueFans Recommends already featured: {tail("recommends", 150)}
 TrueFans Features already run: {tail("feature", 60)}
 Recent P.S. titles: {tail("ps", 40)}
@@ -473,7 +792,8 @@ Themes of recent DISPATCH-made issues: {"; ".join(recent_themes) or "none yet"}
 
 
 def plan_prompt(issue_date: date, issue_number: int, partner: Optional[dict],
-                theme_hint: str, section_hints: dict, recent_themes: list[str]) -> str:
+                theme_hint: str, section_hints: dict, recent_themes: list[str],
+                greatest_covered: Optional[list[str]] = None, special: Optional[dict] = None) -> str:
     pack = load_style_pack()
     hints = "\n".join(f"- {SECTION_NAMES[k]}: {v}" for k, v in section_hints.items() if v)
     partner_line = (f"This issue's partner is {partner['name']}. The TrueFans Feature should, "
@@ -481,8 +801,8 @@ def plan_prompt(issue_date: date, issue_number: int, partner: Optional[dict],
                     if partner else "There is no partner this week.")
     return f"""Plan Magazine Issue {issue_number} of the TrueFans AMP, going out on {issue_date.strftime("%A %d %B %Y")}.
 
-{_covered_block(pack, recent_themes)}
-
+{_covered_block(pack, recent_themes, greatest_covered)}
+{special_brief(special, issue_date) if special else ""}
 {"The editor asked for this theme: " + theme_hint if theme_hint else "Choose one theme for the whole issue: a single word or short phrase a Music Artist can live by for a week (past AMP themes include Appreciation, Your Voice, Deliberate Practice, Different). Don't reuse a recent theme."}
 {partner_line}
 {("Editor's notes per section:" + chr(10) + hints) if hints else ""}
@@ -509,6 +829,20 @@ Reply with a short note on your choices, then one fenced JSON block exactly in t
 ```"""
 
 
+def replan_greatest_prompt(plan: dict, rejected: list[str], greatest_covered: list[str]) -> str:
+    return f"""The Greatest Music Artists pick for this issue has already been profiled in the AMP: {"; ".join(rejected)}.
+
+The theme is {plan.get("theme", "")}: {plan.get("theme_line", "")}
+
+Choose a different Music Artist, not in this list, whose life or music speaks to the theme, with two to four solid sources:
+{"; ".join(greatest_covered)}
+
+Reply with one fenced JSON block:
+```json
+{{"subject": "Artist Name", "angle": "...", "source_urls": ["..."]}}
+```"""
+
+
 def write_prompt(key: str, plan: dict, issue_number: int, partner: Optional[dict]) -> str:
     pack = load_style_pack()
     spec = SECTION_SPECS[key]
@@ -529,7 +863,13 @@ def write_prompt(key: str, plan: dict, issue_number: int, partner: Optional[dict
     )
     quote_field = (',\n  "opening_quote": {"text": "word for word", "speaker": "...", "source_url": "..."}'
                    if spec.get("opening_quote") else "")
-    return f"""Write the **{SECTION_NAMES[key]}** piece for Magazine Issue {issue_number}.
+    if key == "greatest":
+        quote_field += (',\n  "artist_name": "the artist\'s name as Wikipedia titles it",'
+                        '\n  "wikipedia_url": "the artist\'s English Wikipedia page, if you fetched or saw it, else empty"')
+    special = plan.get("special_brief", "")
+    if key == "greatest" and plan.get("greatest_revisit_brief"):
+        special = (special + chr(10) + chr(10) if special else "") + plan["greatest_revisit_brief"]
+    return f"""{special + chr(10) + chr(10) if special else ""}Write the **{SECTION_NAMES[key]}** piece for Magazine Issue {issue_number}.
 
 Theme of the issue: {plan.get("theme", "")}. {plan.get("theme_line", "")}
 This piece: {sec_plan.get("subject", "")}. Angle: {sec_plan.get("angle", "")}
@@ -560,6 +900,98 @@ When you're done researching, reply with one fenced JSON block, and nothing afte
   "subtitle": "optional italic line under the headline, or empty",
   "body": "the piece, in the AMP markup",
   "sources": [{{"url": "...", "used_for": "what this source confirms"}}]{quote_field}
+}}
+```"""
+
+
+SATURDAY_NOTE = """This is the TrueFans AMP SATURDAY issue, the AMP's second weekly issue, which replaces POSTED. Wednesday's magazine gives the idea; Saturday gives a working Music Artist something to do with it this weekend. It is short, practical and tactical: steps, words to use, a tool to set up, a number that matters. Less reflection, more doing, in Paul's same voice and under the same truth rules."""
+
+
+def saturday_plan_prompt(issue_date: date, issue_number: int, wednesday: Optional[dict],
+                         theme_hint: str, recent_subjects: list[str]) -> str:
+    wed_plan = json.loads((wednesday or {}).get("plan_json") or "{}")
+    wed = ""
+    if wed_plan:
+        subjects = "; ".join(f'{SECTION_NAMES.get(k, k)}: {v.get("subject", "")}'
+                             for k, v in (wed_plan.get("sections") or {}).items() if isinstance(v, dict))
+        wed = (f"Wednesday's magazine (Issue {wednesday['issue_number']}, {wednesday['issue_date']}) had the theme "
+               f"\"{wed_plan.get('theme', '')}\": {wed_plan.get('theme_line', '')}\nIts pieces: {subjects}\n"
+               "Build this issue on that theme, so a reader who read Wednesday knows exactly what to do now. "
+               "Don't repeat Wednesday's pieces; put them to work.")
+    else:
+        wed = "There is no Wednesday issue to build on this week: choose one practical theme yourself."
+    return f"""{SATURDAY_NOTE}
+
+Plan Saturday Issue {issue_number}, going out on {issue_date.strftime("%A %d %B %Y")}.
+
+{wed}
+{"The editor asked for this focus: " + theme_hint if theme_hint else ""}
+Recent Saturday subjects (don't repeat them): {"; ".join(recent_subjects) or "none yet"}
+
+Use web search to find real, specific, current subjects:
+- move: one task to finish this weekend in under two hours. Sources optional.
+- script: the situation the copy-ready words are for. No sources.
+- tool: one free or low-cost tool, feature or setting, with its official page or help article.
+- numbers: one recent, named, sourced figure that matters to working Music Artists, with the page that states it.
+- checklist: no subject; it's built from the others.
+
+Reply with a short note on your choices, then one fenced JSON block exactly in this shape:
+```json
+{{"theme": "the theme, usually Wednesday's", "theme_line": "one sentence on what the reader will do this weekend",
+  "sections": {{
+    "move": {{"subject": "...", "angle": "...", "source_urls": []}},
+    "script": {{"subject": "...", "angle": "...", "source_urls": []}},
+    "tool": {{"subject": "...", "angle": "...", "source_urls": ["..."]}},
+    "numbers": {{"subject": "...", "angle": "...", "source_urls": ["..."]}},
+    "checklist": {{"subject": "This weekend's checklist", "angle": "", "source_urls": []}}
+  }}}}
+```"""
+
+
+def saturday_write_prompt(key: str, plan: dict, issue_number: int, done: Optional[dict] = None) -> str:
+    pack = load_style_pack()
+    spec = SECTION_SPECS[key]
+    sec_plan = (plan.get("sections") or {}).get(key, {})
+    lo, hi = spec["words"]
+    sources = sec_plan.get("source_urls") or []
+    other = "; ".join(f"{SECTION_NAMES[k]}: {v.get('subject', '')}"
+                      for k, v in (plan.get("sections") or {}).items() if k != key and isinstance(v, dict))
+    written = ""
+    if key == "checklist" and done:
+        written = "\n\n".join(f'<written section="{SECTION_NAMES.get(k, k)}">\n{v.get("body", "")}\n</written>'
+                               for k, v in done.items() if k in SAT_AI and v.get("body"))
+    voice_text = "\n\n".join(f'<paul_voice_example issue="{e["issue"]}">\n{e["text"]}\n</paul_voice_example>'
+                              for e in pack.get("ps_voice", [])[:2])
+    research = spec.get("research", True)
+    return f"""{SATURDAY_NOTE}
+
+Write the **{SECTION_NAMES[key]}** piece for Saturday Issue {issue_number}.
+
+Theme: {plan.get("theme", "")}. {plan.get("theme_line", "")}
+This piece: {sec_plan.get("subject", "")}. Angle: {sec_plan.get("angle", "")}
+Other pieces in this issue: {other}
+
+The brief: {spec["brief"]}
+Length: {lo}-{hi} words of body.
+
+{("Planned sources: " + ", ".join(sources) + ". Fetch each before writing; if one is wrong or unusable, find a better one.") if sources and research else ""}
+{"If you state any fact about the outside world, fetch a source for it first." if research else "Don't state facts about the outside world in this piece: it's advice and words to use."}
+{written}
+
+Paul's own writing, for the voice:
+{voice_text}
+
+The piece may open with a teaser: at most one short bold-italic line leading in from the previous piece. Saturday is brisk; often no teaser is best.
+
+Before you reply, reread every sentence that states a fact about the world. Keep it only if a page you fetched in this conversation states it.
+
+Reply with one fenced JSON block, and nothing after it:
+```json
+{{"teaser": [],
+  "title": "the headline after the section name",
+  "subtitle": "",
+  "body": "the piece, in the AMP markup",
+  "sources": [{{"url": "...", "used_for": "what this source confirms"}}]
 }}
 ```"""
 
@@ -600,7 +1032,8 @@ An empty list means everything checks out."""
 # Mechanical checks
 # ---------------------------------------------------------------------
 
-_LINK_RX = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+_LINK_RX = re.compile(r"(?<!!)\[([^\]]+)\]\((https?://[^)\s]+)\)")
+_IMG_RX = re.compile(r"!\[([^\]]*)\]\((https?://[^)\s]+)\)")
 _QUOTE_RX = re.compile(r'^>\s*["“](.+?)["”]\s*$', re.M)
 
 
@@ -625,11 +1058,19 @@ def mechanical_checks(key: str, section: dict, evidence: list[dict], allowed_url
         return flags
 
     for label, url in _LINK_RX.findall(text):
-        if _norm_url(url) not in allowed_urls:
+        if _norm_url(url) not in allowed_urls and not _is_house_url(url):
             flag("high", f"[{label}]({url})",
                  "This link wasn't fetched or found during research, so it may be invented.")
 
     evidence_norm = " ".join(_norm_text(e.get("text", "")) for e in evidence)
+    evidence_raw = " ".join(e.get("text", "") for e in evidence)
+    images = _IMG_RX.findall(body)
+    for alt, url in images:
+        if _norm_url(url) not in allowed_urls and url not in evidence_raw:
+            flag("high", f"![{alt}]({url})",
+                 "This image URL wasn't in any page fetched during research, so it may be invented.")
+    if len(images) > 1:
+        flag("low", f"{len(images)} images", "The AMP uses at most one image in a piece.")
     quotes = [q for q in _QUOTE_RX.findall(body)]
     oq = section.get("opening_quote") or {}
     if oq.get("text"):
@@ -656,7 +1097,7 @@ def mechanical_checks(key: str, section: dict, evidence: list[dict], allowed_url
         flag("low", f"{wc} words", f"Outside the usual {lo}-{hi} words for this section.")
 
     if check_links:
-        for label, url in _LINK_RX.findall(text):
+        for label, url in _LINK_RX.findall(text) + images:
             status = _link_status(url)
             if status in (401, 403, 429):
                 flag("low", url, f"The site refused an automated check (HTTP {status}). Open it to confirm it works.")
@@ -679,8 +1120,133 @@ def _link_status(url: str) -> int:
 
 
 # ---------------------------------------------------------------------
+# Free artist photo (Greatest Music Artists)
+# ---------------------------------------------------------------------
+#
+# The Greatest piece always carries a photo of the artist. It is the lead
+# image of the artist's English Wikipedia page, used only when that file
+# lives on Wikimedia Commons (which hosts free files only: Wikipedia's own
+# non-free album covers and promo shots are skipped) under a licence we can
+# name. The credit the licence asks for is printed under the photo.
+
+_WIKI_API = "https://en.wikipedia.org/w/api.php"
+_COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+_FREE_LICENCE_RX = re.compile(r"^(cc0|cc[ -]by|public domain|pd\b|pdm)", re.I)
+_MUSIC_DESC_RX = re.compile(
+    r"singer|musician|songwriter|rapper|band|composer|guitarist|pianist|drummer|bassist|vocalist|"
+    r"saxophonist|trumpeter|violinist|fiddler|music|record producer|dj\b|duo|group|orchestra|conductor", re.I)
+_WIKI_UA = {"User-Agent": "DISPATCH-newsletter/1.0 (artist photo lookup; https://github.com)"}
+
+
+def _wiki_get(client, url: str, **params) -> dict:
+    r = client.get(url, params={"format": "json", "formatversion": "2", **params})
+    r.raise_for_status()
+    return r.json()
+
+
+def _strip_tags(s: str) -> str:
+    return _html.unescape(re.sub(r"<[^>]+>", "", s or "")).strip()
+
+
+def find_free_artist_image(name: str, wikipedia_url: str = "") -> Optional[dict]:
+    """A freely licensed photo of the artist, or None.
+
+    Returns {url, page_url, alt, author, license, license_url, credit}.
+    """
+    import httpx
+    from urllib.parse import unquote
+
+    title = ""
+    m = re.match(r"https?://en\.(?:m\.)?wikipedia\.org/wiki/([^?#]+)", wikipedia_url or "")
+    if m:
+        title = unquote(m.group(1)).replace("_", " ")
+    try:
+        with httpx.Client(timeout=15.0, headers=_WIKI_UA, follow_redirects=True) as c:
+            def page_for(t: str) -> Optional[dict]:
+                pages = _wiki_get(c, _WIKI_API, action="query", prop="pageimages|pageprops|description",
+                                  piprop="name", titles=t, redirects=1).get("query", {}).get("pages", [])
+                p = pages[0] if pages else {}
+                if p.get("missing") or "disambiguation" in (p.get("pageprops") or {}):
+                    return None
+                # "Prince" is a page about the royal title: only a page
+                # whose short description says music is the artist's.
+                if not _MUSIC_DESC_RX.search(p.get("description") or ""):
+                    return None
+                return p
+
+            page = page_for(title) if title else None
+            # The artist's own page by exact title first: a search for
+            # "Johnny Cash" ranks his son's page above his.
+            if page is None and (name or "").strip():
+                page = page_for(name.strip())
+            if page is None and (name or "").strip():
+                want = name.strip().lower()
+                hits = _wiki_get(c, _WIKI_API, action="query", list="search",
+                                 srsearch=f"{name} musician", srlimit=5).get("query", {}).get("search", [])
+                for h in hits:  # the artist's own page: "Name" or "Name (musician)"
+                    t = h["title"].lower()
+                    if t == want or t.startswith(want + " ("):
+                        page = page_for(h["title"])
+                        break
+            if page is None:
+                return None
+            pages = [page]
+            file_name = (pages[0].get("pageimage") if pages else "") or ""
+            if not file_name or file_name.lower().endswith((".svg", ".gif")):
+                return None
+            info_pages = _wiki_get(c, _COMMONS_API, action="query", titles=f"File:{file_name}",
+                                   prop="imageinfo", iiprop="url|extmetadata",
+                                   iiurlwidth=900).get("query", {}).get("pages", [])
+    except Exception as e:  # a lookup failure is a flag, never a failed issue
+        logger.warning("amp: artist photo lookup failed for %r: %s", name or title, e)
+        return None
+    if not info_pages or info_pages[0].get("missing") or not info_pages[0].get("imageinfo"):
+        return None  # not on Commons, so not a free file
+    ii = info_pages[0]["imageinfo"][0]
+    meta = ii.get("extmetadata") or {}
+    licence = _strip_tags((meta.get("LicenseShortName") or {}).get("value", ""))
+    if not _FREE_LICENCE_RX.match(licence):
+        return None
+    author = _strip_tags((meta.get("Artist") or {}).get("value", "")) or "Unknown author"
+    author = re.sub(r"\s+", " ", author)[:120]
+    who = (name or title).strip()
+    return {
+        "url": ii.get("thumburl") or ii.get("url"),
+        "page_url": ii.get("descriptionurl", ""),
+        "alt": who,
+        "author": author,
+        "license": licence,
+        "license_url": (meta.get("LicenseUrl") or {}).get("value", ""),
+        "credit": f"Photo: {author}, {licence}, via Wikimedia Commons",
+    }
+
+
+def attach_artist_image(sec: dict, plan: dict) -> Optional[dict]:
+    """Set sec["image"] for the Greatest piece; return a flag if none found."""
+    name = sec.get("artist_name") or ((plan.get("sections") or {}).get("greatest") or {}).get("subject", "")
+    img = find_free_artist_image(name, sec.get("wikipedia_url", ""))
+    if img:
+        sec["image"] = img
+        return None
+    sec.pop("image", None)
+    return {"severity": "medium", "excerpt": name, "check": "image",
+            "problem": "No freely licensed photo of the artist was found on Wikimedia Commons. "
+                       "Add one under Edit this section (image URL and credit)."}
+
+
+# ---------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------
+#
+# Both renders follow the AMP as Paul's Beehiiv theme sends it (read from
+# Issue 171): Verdana 15px / 1.5 in #222222, 10px above and below every
+# paragraph, bold blue links, a 2px #4c4c4c rule at half width between
+# pieces. Teasers and stand-alone bold-italic lines are centred; quotes
+# with a speaker, mini-heads and lists are left.
+
+_IMG_LINE_RX = re.compile(r"^!\[([^\]]*)\]\((https?://[^)\s]+)\)$")
+_BI_LINE_RX = re.compile(r"^\*\*\*[^*].*\*\*\*[.!?…]?$")
+
 
 def _marks(t: str) -> str:
     t = re.sub(r"\*\*\*(.+?)\*\*\*", r"<strong><em>\1</em></strong>", t)
@@ -703,31 +1269,64 @@ def _inline(text: str, link_style: str = "") -> str:
         links.append(f'<a href="{_html.escape(url, quote=True)}"{style}>{_marks(label)}</a>')
         return f"\x00{len(links) - 1}\x00"
 
-    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", keep_link, t)
+    t = re.sub(r"(?<!!)\[([^\]]+)\]\((https?://[^)\s]+)\)", keep_link, t)
     t = _marks(t)
     return re.sub(r"\x00(\d+)\x00", lambda m: links[int(m.group(1))], t)
 
 
-def amp_markup_to_html(markup: str, p_style: str = "", link_style: str = "") -> str:
-    """Render the AMP markup the writer returns to a run of <p> blocks."""
+def _image_html(alt: str, url: str, styles: dict) -> str:
+    return (f'<p style="{styles["center"]}"><img src="{_html.escape(url, quote=True)}" '
+            f'alt="{_html.escape(alt, quote=True)}" width="450" '
+            f'style="display:block;margin:0 auto;width:450px;max-width:100%;height:auto;border:0;"></p>')
+
+
+def amp_markup_to_html(markup: str, p_style: str = "", link_style: str = "",
+                       center_style: str = "", styles: Optional[dict] = None) -> str:
+    """Render the AMP markup the writer returns to a run of <p> blocks.
+
+    A block whose every line is ***bold italic*** (and not a bullet) is a
+    line to remember and is centred, as is a pull quote with no speaker.
+    A line that is only ``![alt](url)`` is an image.
+    """
+    if styles is not None:
+        p_style, link_style, center_style = styles["p"], styles["a"], styles["center"]
+    img_styles = {"center": center_style or p_style}
     blocks = re.split(r"\n\s*\n", (markup or "").strip())
     out = []
     pst = f' style="{p_style}"' if p_style else ""
+    cst = f' style="{center_style}"' if center_style else pst
     for block in blocks:
         lines = [ln.rstrip() for ln in block.strip().splitlines() if ln.strip()]
         if not lines:
             continue
         if all(ln.lstrip().startswith(">") for ln in lines):
-            inner = []
+            inner, has_speaker = [], False
             for ln in lines:
                 s = ln.lstrip()[1:].strip()
                 if s.startswith(("—", "-")):
+                    has_speaker = True
                     inner.append(_inline(s))
                 else:
                     inner.append(f"<strong><em>{_inline(s)}</em></strong>")
-            out.append(f"<p{pst}>" + "<br>".join(inner) + "</p>")
+            out.append(f"<p{pst if has_speaker else cst}>" + "<br>".join(inner) + "</p>")
             continue
-        out.append(f"<p{pst}>" + "<br>".join(_inline(ln, link_style) for ln in lines) + "</p>")
+        run: list[str] = []
+
+        def flush() -> None:
+            if not run:
+                return
+            centred = all(_BI_LINE_RX.match(ln.strip()) and not ln.lstrip().startswith("•") for ln in run)
+            out.append(f"<p{cst if centred else pst}>" + "<br>".join(_inline(ln, link_style) for ln in run) + "</p>")
+            run.clear()
+
+        for ln in lines:
+            m = _IMG_LINE_RX.match(ln.strip())
+            if m:
+                flush()
+                out.append(_image_html(m.group(1), m.group(2), img_styles))
+            else:
+                run.append(ln)
+        flush()
     return "\n".join(out)
 
 
@@ -737,8 +1336,19 @@ def _header_line(key: str, title: str, partner: Optional[dict] = None) -> str:
     return f"• {SECTION_NAMES[key]} — {title}"
 
 
-def issue_title(config: AppConfig, number: int) -> str:
-    return config.amp.title_template.format(number=number)
+def issue_title(config: AppConfig, number: int, issue: Optional[dict] = None) -> str:
+    """The issue's title; a special edition's suffix comes from its plan."""
+    template = (config.amp.saturday.title_template if issue_kind(issue) == "saturday"
+                else config.amp.title_template)
+    title = template.format(number=number)
+    if issue:
+        try:
+            suffix = (json.loads(issue.get("plan_json") or "{}") or {}).get("special_title", "")
+        except ValueError:
+            suffix = ""
+        if suffix:
+            title = f"{title} {suffix}"
+    return title
 
 
 def build_render_context(config: AppConfig, issue: dict) -> dict:
@@ -748,10 +1358,12 @@ def build_render_context(config: AppConfig, issue: dict) -> dict:
     partner = json.loads(issue.get("partner_json") or "null")
     amp = config.amp
     quote = (sections.get("greatest") or {}).get("opening_quote") or {}
+    kind = issue_kind(issue)
+    order = section_order(kind)
 
     words = 0
     toc = []
-    for key in SECTION_ORDER:
+    for key in order:
         if key == "partner":
             if partner:
                 toc.append({"label": f"In Partnership with {partner['name']}", "title": "", "italic": True})
@@ -763,11 +1375,16 @@ def build_render_context(config: AppConfig, issue: dict) -> dict:
         words += word_count(_section_text(sec))
         toc.append({"label": SECTION_NAMES[key], "title": sec.get("title", ""), "italic": False})
     pages, minutes = reading_stats(words)
+    issue_day = datetime.strptime(issue["issue_date"], "%Y-%m-%d")
     return {
-        "title": issue_title(config, issue["issue_number"]),
+        "title": issue_title(config, issue["issue_number"], issue),
         "issue_number": issue["issue_number"],
+        "kind": kind,
+        "order": order,
+        "wednesday_theme": plan.get("wednesday_theme", ""),
         "theme": plan.get("theme", issue.get("theme", "")),
-        "date_str": datetime.strptime(issue["issue_date"], "%Y-%m-%d").strftime("%B %d, %Y"),
+        "date_str": issue_day.strftime("%B %d, %Y"),
+        "year": issue_day.year,
         "tagline": amp.tagline,
         "tagline_2": amp.tagline_2,
         "quote": quote,
@@ -778,84 +1395,150 @@ def build_render_context(config: AppConfig, issue: dict) -> dict:
         "partner": partner,
         "words": words,
         "logo_url": amp.logo_url,
+        "masthead_url": amp.masthead_url,
+        "masthead_link": amp.masthead_link,
         "signature_url": amp.signature_url,
         "facebook_group_url": amp.facebook_group_url,
+        "twitter_url": amp.twitter_url,
+        "instagram_url": amp.instagram_url,
         "playlist_url": amp.playlist_url,
+        "read_online_url": amp.read_online_url,
+        "footer_line": amp.footer_line,
+        "copyright_name": amp.copyright_name,
+        "address_lines": list(amp.address_lines),
     }
 
 
 def _section_html(key: str, sec: dict, ctx: dict, styles: dict) -> str:
     out = []
     for para in sec.get("teaser") or []:
-        out.append(f'<p style="{styles["p"]}"><strong><em>{_inline(para)}</em></strong></p>')
-    out.append(f'<p style="{styles["head"]}"><strong>• {SECTION_NAMES[key]} —</strong> '
-               f'<strong><em>{_inline(sec.get("title", ""))}</em></strong></p>')
-    if sec.get("subtitle"):
-        out.append(f'<p style="{styles["p"]}"><em>{_inline(sec["subtitle"])}</em></p>')
-    out.append(amp_markup_to_html(sec.get("body", ""), styles["p"], styles["a"]))
+        out.append(f'<p style="{styles["center"]}"><strong><em>{_inline(para)}</em></strong></p>')
+    sub = f'<br><em>{_inline(sec["subtitle"])}</em>' if sec.get("subtitle") else ""
+    out.append(f'<p style="{styles["p"]}"><strong>• {SECTION_NAMES[key]} — </strong>'
+               f'<strong><em>{_inline(sec.get("title", ""))}</em></strong>{sub}</p>')
+    body = sec.get("body", "")
+    img = sec.get("image") if key == "greatest" else None
+    if img and img.get("url"):
+        parts = re.split(r"\n\s*\n", body.strip(), maxsplit=1)
+        out.append(amp_markup_to_html(parts[0], styles=styles))
+        out.append(_artist_image_html(img, styles))
+        if len(parts) > 1:
+            out.append(amp_markup_to_html(parts[1], styles=styles))
+    else:
+        out.append(amp_markup_to_html(body, styles=styles))
     if key == "ps" and ctx.get("signature_url"):
-        out.append(f'<p style="{styles["p"]}"><img src="{_html.escape(ctx["signature_url"])}" '
-                   f'alt="Paul Saunders" width="190" style="width:190px;max-width:40%;height:auto;"></p>')
+        out.append(f'<p style="{styles["p"]}padding-top:30px;"><img src="{_html.escape(ctx["signature_url"])}" '
+                   f'alt="Paul" width="189" style="display:block;width:189px;max-width:40%;height:auto;border:0;"></p>')
     return "\n".join(out)
+
+
+def _artist_image_html(img: dict, styles: dict) -> str:
+    e = _html.escape
+    credit = e(img.get("credit") or "")
+    if img.get("page_url") and credit:
+        credit = f'<a href="{e(img["page_url"], quote=True)}" style="{styles["caption_a"]}">{credit}</a>'
+    cap = f'<p style="{styles["caption"]}">{credit}</p>' if credit else ""
+    return (f'<p style="{styles["center"]}padding-bottom:4px;"><img src="{e(img["url"], quote=True)}" '
+            f'alt="{e(img.get("alt") or "", quote=True)}" width="450" '
+            f'style="display:block;margin:0 auto;width:450px;max-width:100%;height:auto;border:0;"></p>' + cap)
 
 
 def _partner_html(partner: dict, styles: dict) -> str:
     text = re.sub(r"^\s*\*?•\*?\s*\*{0,3}in partnership with.*$", "", partner.get("text", ""),
                   count=1, flags=re.I | re.M)
     text = text.replace("❝", "").strip()
-    return (f'<p style="{styles["head"]}"><strong><em>• in partnership with {_html.escape(partner["name"])}'
-            f'</em></strong></p>\n' + amp_markup_to_html(text, styles["p"], styles["a"]))
+    head = (f'<p style="{styles["p"]}"><strong><em>• in partnership with {_html.escape(partner["name"])}'
+            f'</em></strong></p>\n')
+    # The partner's copy sits in the AMP's pale-yellow box, links in ink.
+    inner = amp_markup_to_html(text, styles={**styles, "a": styles["box_a"]})
+    return head + styles["box"].format(inner=inner)
 
 
+_FONT = "font-family:Verdana,Geneva,sans-serif;"
+_P = (f"margin:0;padding:10px 0;mso-margin-top-alt:10px;mso-margin-bottom-alt:10px;{_FONT}"
+      "font-size:15px;line-height:1.5;font-weight:400;color:#222222;")
 EMAIL_STYLES = {
-    "p": "margin:0 0 16px;font-family:Verdana,Geneva,sans-serif;font-size:16px;line-height:1.6;color:#222222;",
-    "head": "margin:28px 0 12px;font-family:Verdana,Geneva,sans-serif;font-size:18px;line-height:1.4;color:#0B0A0A;",
-    "a": "color:#0B0A0A;text-decoration:underline;text-decoration-color:#FFCC00;",
+    "p": _P,
+    "center": _P + "text-align:center;",
+    "a": "color:#0075ff;text-decoration:underline;font-weight:bold;word-break:break-word;",
+    "rule": ('<table role="presentation" width="50%" align="center" cellpadding="0" cellspacing="0" border="0" '
+             'style="margin:10px auto;"><tr><td style="border-top:2px solid #4c4c4c;font-size:0;line-height:0;'
+             'height:1px;">&nbsp;</td></tr></table>'),
+    # Partner box, as Issue 171: 14px/24px inset, #ffea96 on a 1px #ffcc00
+    # border, 10px corners, 15px inner padding.
+    "box": ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+            '<td style="padding:14px 24px;"><table role="presentation" width="100%" cellpadding="0" '
+            'cellspacing="0" border="0" style="background-color:#ffea96;border:1px solid #ffcc00;'
+            'border-radius:10px;"><tr><td valign="top" style="padding:15px;">\n{inner}\n'
+            '</td></tr></table></td></tr></table>'),
+    "box_a": "color:#222222;text-decoration:underline;font-weight:bold;word-break:break-word;",
+    "caption": (f"margin:0;padding:0 0 10px;{_FONT}font-size:12px;line-height:1.4;color:#595959;"
+                "text-align:center;"),
+    "caption_a": "color:#595959;text-decoration:none;",
 }
-BEEHIIV_STYLES = {"p": "", "head": "", "a": ""}
+# Beehiiv's editor brings its own theme, so only alignment and the
+# partner box travel.
+BEEHIIV_STYLES = {
+    "p": "", "center": "text-align:center;", "a": "", "rule": "<hr>",
+    "box": ('<div style="margin:14px 24px;padding:15px;background-color:#ffea96;border:1px solid #ffcc00;'
+            'border-radius:10px;">\n{inner}\n</div>'),
+    "box_a": "color:#222222;",
+    "caption": "text-align:center;font-size:12px;",
+    "caption_a": "",
+}
 
 
 def render_body_html(ctx: dict, styles: dict) -> str:
     """The issue body shared by both renders (no masthead, no footer)."""
     out = []
-    sp = styles["p"]
-    rule = '<p style="text-align:center;margin:8px 0 20px;' + sp + '"><strong>___________________</strong></p>' \
-        if styles is EMAIL_STYLES else "<hr>"
-    center = "text-align:center;" + sp
-    out.append(f'<p style="{center}"><strong><em>{_html.escape(ctx["tagline"])}</em></strong><br>'
+    sp, sc, rule = styles["p"], styles["center"], styles["rule"]
+    underscores = f'<p style="{sc}"><strong>___________________</strong></p>'
+    out.append(f'<p style="{sc}"><strong><em>{_html.escape(ctx["tagline"])}</em></strong><br>'
                f'<strong><em>{_html.escape(ctx["tagline_2"])}</em></strong></p>')
-    out.append(rule)
+    out.append(underscores)
     q = ctx.get("quote") or {}
     if q.get("text"):
         out.append(f'<p style="{sp}"><strong><em>"{_inline(q["text"])}"</em></strong><br>'
                    f'— {_html.escape(q.get("speaker", ""))}</p>')
+    if ctx.get("kind") == "saturday" and (ctx.get("wednesday_theme") or ctx.get("theme")):
+        out.append(f'<p style="{sc}"><strong><em>Wednesday was {_html.escape(ctx.get("wednesday_theme") or ctx["theme"])}. '
+                   f'This weekend, put it to work.</em></strong></p>')
+    out.append(rule)
     toc = [f'In This Issue... {ctx["pages"]} pages (about {ctx["minutes"]}ish minutes to read) You\'ll Get...']
     out.append(f'<p style="{sp}">{toc[0]}</p>')
     for item in ctx["toc"]:
         if item["italic"]:
             out.append(f'<p style="{sp}"><strong><em>• {_html.escape(item["label"])}</em></strong></p>')
         else:
-            out.append(f'<p style="{sp}"><strong>• {_html.escape(item["label"])} —</strong> '
+            out.append(f'<p style="{sp}"><strong>• {_html.escape(item["label"])} — </strong>'
                        f'<strong><em>{_inline(item["title"])}</em></strong></p>')
+    out.append(rule)
     if ctx.get("playlist_url"):
-        out.append(f'<p style="{sp}"><a href="{_html.escape(ctx["playlist_url"])}" style="{styles["a"]}">'
-                   f"Here's the playlist</a></p>")
-    for key in SECTION_ORDER:
+        out.append(f'<p style="{sc}"><a href="{_html.escape(ctx["playlist_url"])}" style="{styles["a"]}">'
+                   f"Here’s the playlist</a></p>")
+        out.append(rule)
+    first = True
+    for key in ctx.get("order") or SECTION_ORDER:
         if key == "partner":
             if ctx.get("partner"):
+                out.append(rule)
                 out.append(_partner_html(ctx["partner"], styles))
+                out.append(rule)
+                first = True  # the next piece follows the partner's closing rule
             continue
         sec = ctx["sections"].get(key)
-        if sec:
-            if key == "ps":
-                out.append(rule)
-            out.append(_section_html(key, sec, ctx, styles))
+        if not sec:
+            continue
+        if key == "ps":
+            out.append(underscores)
+        elif not first:
+            out.append(rule)
+        first = False
+        out.append(_section_html(key, sec, ctx, styles))
+    out.append(rule)
     out.append(f'<p style="{sp}">Thanks for reading. Give us your feedback.</p>')
-    group = ctx.get("facebook_group_url")
-    group_txt = (f' And join us in the <a href="{_html.escape(group)}" style="{styles["a"]}">'
-                 f'New Music Lives™ Group on Facebook</a>.' if group else "")
     out.append(f'<p style="{sp}">And PLEASE, if you\'ve got any Music Artist friends, pass the TrueFans AMP™ on, '
-               f'because...<strong>It\'s Time... for a Change. Big Time. Past Time...</strong>{group_txt}</p>')
+               f'because...<strong> It’s Time... for a Change. Big Time. Past Time...</strong></p>')
     return "\n".join(out)
 
 
@@ -868,21 +1551,33 @@ def render_issue(config: AppConfig, issue: dict) -> tuple[str, str, str]:
     body_beehiiv = render_body_html(ctx, BEEHIIV_STYLES)
     email_html = get_env().get_template("amp_magazine.html.j2").render(
         body_html=body_email, preheader=ctx["theme"] and f"This week's theme: {ctx['theme']}",
+        social=[(u, SOCIAL_ICONS[k], k) for k, u in (("facebook", ctx["facebook_group_url"]),
+                                                     ("x", ctx["twitter_url"]),
+                                                     ("instagram", ctx["instagram_url"])) if u],
         **{k: v for k, v in ctx.items() if k not in ("sections", "partner", "quote", "toc")},
     )
     return email_html, body_beehiiv, render_text(ctx)
 
 
+# White social icons on the footer's black bar, as the Beehiiv theme sends.
+SOCIAL_ICONS = {
+    "facebook": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/static_assets/facebook_light.png",
+    "x": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/static_assets/x_light.png",
+    "instagram": "https://media.beehiiv.com/cdn-cgi/image/fit=scale-down,format=auto,onerror=redirect,quality=80/static_assets/instagram_light.png",
+}
+
+
 def render_text(ctx: dict) -> str:
     def plain(s: str) -> str:
-        s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1 (\2)", s or "")
+        s = re.sub(r"^!\[[^\]]*\]\([^)]*\)\s*$", "", s or "", flags=re.M)
+        s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r"\1 (\2)", s)
         return re.sub(r"\*+", "", s).replace("> ", "")
 
     out = [ctx["title"], f'{ctx["tagline"]} {ctx["tagline_2"]}', ""]
     q = ctx.get("quote") or {}
     if q.get("text"):
         out += [f'"{q["text"]}"', f'— {q.get("speaker", "")}', ""]
-    for key in SECTION_ORDER:
+    for key in ctx.get("order") or SECTION_ORDER:
         if key == "partner":
             if ctx.get("partner"):
                 out += [f"IN PARTNERSHIP WITH {ctx['partner']['name'].upper()}",
@@ -952,31 +1647,59 @@ def update_issue(repo: Repository, issue_id: int, **fields) -> None:
         conn.close()
 
 
-def next_issue_number(repo: Repository) -> int:
-    pack_last = int(load_style_pack().get("last_issue_number") or 0)
+def next_issue_number(repo: Repository, kind: str = "magazine", config: Optional[AppConfig] = None) -> int:
+    """Each kind counts on its own: the magazine carries on from the archive,
+    the Saturday issue from ``amp.saturday.first_number``."""
     conn = repo._conn()
     try:
-        row = conn.execute("SELECT MAX(issue_number) AS n FROM amp_issues").fetchone()
+        row = conn.execute("SELECT MAX(issue_number) AS n FROM amp_issues WHERE kind = ?", (kind,)).fetchone()
     finally:
         conn.close()
     db_last = int((dict(row) if row else {}).get("n") or 0)
+    if kind == "saturday":
+        first = config.amp.saturday.first_number if config else 1
+        return max(first - 1, db_last) + 1
+    pack_last = int(load_style_pack().get("last_issue_number") or 0)
     return max(pack_last, db_last) + 1
 
 
+def issue_request(theme_hint: str = "", partner_name: str = "", hints: Optional[dict] = None,
+                  special: str = "auto", group_links: str = "", greatest_revisit: str = "") -> str:
+    return json.dumps({"theme_hint": theme_hint, "partner": partner_name, "hints": hints or {},
+                       "special": special or "auto", "group_links": group_links,
+                       "greatest_revisit": greatest_revisit})
+
+
+def set_request(repo: Repository, issue_id: int, **changes) -> None:
+    """Change some of an issue's request fields (the editor's choices)."""
+    issue = get_issue(repo, issue_id)
+    req = json.loads((issue or {}).get("request_json") or "{}")
+    req.update(changes)
+    conn = repo._conn()
+    try:
+        conn.execute("UPDATE amp_issues SET request_json = ? WHERE id = ?", (json.dumps(req), issue_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def create_issue(repo: Repository, on_date: date, issue_number: int = 0,
-                 theme_hint: str = "", partner_name: str = "", hints: Optional[dict] = None) -> dict:
+                 theme_hint: str = "", partner_name: str = "", hints: Optional[dict] = None,
+                 kind: str = "magazine", special: str = "auto", group_links: str = "",
+                 config: Optional[AppConfig] = None, greatest_revisit: str = "") -> dict:
     """Insert a queued row for ``on_date`` (or return the existing one)."""
     existing = get_issue_for_date(repo, on_date)
     if existing:
         return existing
-    number = issue_number or next_issue_number(repo)
-    request = json.dumps({"theme_hint": theme_hint, "partner": partner_name, "hints": hints or {}})
+    kind = kind if kind in KINDS else "magazine"
+    number = issue_number or next_issue_number(repo, kind, config)
+    request = issue_request(theme_hint, partner_name, hints, special, group_links, greatest_revisit)
     conn = repo._conn()
     try:
         conn.execute(
-            """INSERT INTO amp_issues (issue_date, issue_number, status, progress, request_json)
-               VALUES (?, ?, 'queued', 'Waiting to start', ?)""",
-            (_iso(on_date), number, request),
+            """INSERT INTO amp_issues (issue_date, issue_number, status, progress, request_json, kind)
+               VALUES (?, ?, 'queued', 'Waiting to start', ?, ?)""",
+            (_iso(on_date), number, request, kind),
         )
         conn.commit()
     finally:
@@ -984,11 +1707,45 @@ def create_issue(repo: Repository, on_date: date, issue_number: int = 0,
     return get_issue_for_date(repo, on_date)
 
 
+def latest_magazine_before(repo: Repository, on_date: date) -> Optional[dict]:
+    """The most recent written magazine issue on or before ``on_date``: the
+    Wednesday a Saturday issue puts to work."""
+    conn = repo._conn()
+    try:
+        row = conn.execute(
+            """SELECT * FROM amp_issues WHERE kind = 'magazine' AND issue_date <= ?
+               AND plan_json != '' AND status != 'failed' ORDER BY issue_date DESC LIMIT 1""",
+            (_iso(on_date),)).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row else None
+
+
+def recent_saturday_subjects(repo: Repository, limit: int = 12) -> list[str]:
+    conn = repo._conn()
+    try:
+        rows = conn.execute(
+            """SELECT plan_json FROM amp_issues WHERE kind = 'saturday' AND plan_json != ''
+               ORDER BY issue_date DESC LIMIT ?""", (limit,)).fetchall()
+    finally:
+        conn.close()
+    out = []
+    for r in rows:
+        try:
+            secs = (json.loads(dict(r)["plan_json"] or "{}").get("sections") or {})
+        except ValueError:
+            continue
+        out += [f'{SECTION_NAMES.get(k, k)}: {v.get("subject", "")}' for k, v in secs.items()
+                if isinstance(v, dict) and k in ("move", "tool", "numbers")]
+    return out
+
+
 def recent_themes(repo: Repository, limit: int = 20) -> list[str]:
     conn = repo._conn()
     try:
         rows = conn.execute(
-            "SELECT theme FROM amp_issues WHERE theme != '' ORDER BY issue_date DESC LIMIT ?", (limit,)
+            "SELECT theme FROM amp_issues WHERE theme != '' AND kind = 'magazine' ORDER BY issue_date DESC LIMIT ?",
+            (limit,)
         ).fetchall()
     finally:
         conn.close()
@@ -1025,6 +1782,7 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
     calls: list[AmpCall] = []
     issue_date = datetime.strptime(issue["issue_date"], "%Y-%m-%d").date()
     number = issue["issue_number"]
+    kind = issue_kind(issue)
 
     def progress(msg: str, status: str = "generating") -> None:
         update_issue(repo, issue_id, status=status, progress=msg)
@@ -1032,19 +1790,34 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
     try:
         system = system_prompt(config)
         partner = json.loads(issue.get("partner_json") or "null") if sections_only else None
+        greatest_seen = covered_greatest(repo, issue_id)
+        revisit = (request.get("greatest_revisit") or "").strip() if kind == "magazine" else ""
+        if revisit:  # the editor chose to revisit this artist on purpose
+            greatest_seen = [g for g in greatest_seen if not repeat_of(revisit, [g])]
+        wednesday = latest_magazine_before(repo, issue_date) if kind == "saturday" else None
         if not sections_only:
-            partner = pick_partner(config, number, request.get("partner", ""))
+            if kind == "saturday":
+                partner, special = None, None
+                prompt = saturday_plan_prompt(issue_date, number, wednesday, request.get("theme_hint", ""),
+                                              recent_saturday_subjects(repo))
+            else:
+                partner = pick_partner(config, number, request.get("partner", ""))
+                special = special_for_request(config, issue_date, request.get("special", "auto"))
+                prompt = plan_prompt(issue_date, number, partner, request.get("theme_hint", ""),
+                                     request.get("hints") or {}, recent_themes(repo), greatest_seen, special)
             progress("Planning the issue: theme, subjects and sources")
-            pcall = call_claude(
-                config, system,
-                plan_prompt(issue_date, number, partner, request.get("theme_hint", ""),
-                            request.get("hints") or {}, recent_themes(repo)),
-                web_search=amp.plan_web_searches, max_tokens=amp.max_tokens,
-            )
+            pcall = call_claude(config, system, prompt, web_search=amp.plan_web_searches, max_tokens=amp.max_tokens)
             calls.append(pcall)
             plan = extract_json(pcall.text) if not pcall.error else None
             if not plan or not plan.get("sections"):
                 raise RuntimeError(pcall.error or "The plan came back without usable JSON.")
+            if wednesday:
+                plan["wednesday_theme"] = wednesday.get("theme", "")
+                plan["wednesday_issue"] = wednesday.get("issue_number")
+            if special:
+                plan.update({"special": special["key"], "special_name": special["name"],
+                             "special_title": special["title_suffix"],
+                             "special_brief": special_brief(special, issue_date)})
             update_issue(repo, issue_id, theme=plan.get("theme", ""),
                          plan_json=json.dumps(plan, ensure_ascii=False),
                          partner_json=json.dumps(partner, ensure_ascii=False))
@@ -1057,13 +1830,47 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
             flags = json.loads(issue.get("flags_json") or "{}")
             evidence_store = json.loads(issue.get("evidence_json") or "{}")
 
-        todo = sections_only or AI_SECTIONS
+        def ensure_new_greatest() -> None:
+            """Hard guard: the plan's pick is checked in code, not just trusted."""
+            rejected: list[str] = []
+            for _ in range(2):
+                g = (plan["sections"].get("greatest") or {})
+                hit = repeat_of(g.get("subject", ""), greatest_seen)
+                if not hit:
+                    break
+                rejected.append(f'{g.get("subject")} (covered as "{hit}")')
+                progress("Greatest pick was already covered; choosing another")
+                rcall = call_claude(config, system, replan_greatest_prompt(plan, rejected, greatest_seen),
+                                    web_search=4, max_tokens=4000)
+                calls.append(rcall)
+                new = extract_json(rcall.text) if not rcall.error else None
+                if new and new.get("subject"):
+                    plan["sections"]["greatest"] = new
+            update_issue(repo, issue_id, plan_json=json.dumps(plan, ensure_ascii=False))
+
+        todo = sections_only or ai_sections(kind)
+        if revisit and "greatest" in todo:
+            g = plan.setdefault("sections", {}).setdefault("greatest", {})
+            if not repeat_of(g.get("subject", ""), [revisit]):
+                g.update({"subject": revisit, "angle": "", "source_urls": []})
+            first = first_profiled(revisit)
+            plan.update({"greatest_revisit": revisit, "greatest_first": first,
+                         "greatest_revisit_brief": revisit_brief(revisit, first)})
+            update_issue(repo, issue_id, plan_json=json.dumps(plan, ensure_ascii=False))
+        elif "greatest" in todo:
+            for k in ("greatest_revisit", "greatest_first", "greatest_revisit_brief"):
+                plan.pop(k, None)
+        if "greatest" in todo and (plan.get("sections") or {}).get("greatest"):
+            ensure_new_greatest()
         for n, key in enumerate(todo, start=1):
             progress(f"Writing {SECTION_NAMES[key]} ({n} of {len(todo)})")
+            research = SECTION_SPECS[key].get("research", True)
+            wprompt = (saturday_write_prompt(key, plan, number, sections) if kind == "saturday"
+                       else write_prompt(key, plan, number, partner))
             wcall = call_claude(
-                config, system, write_prompt(key, plan, number, partner),
-                web_search=amp.write_web_searches if key != "ps" else 0,
-                web_fetch=amp.write_web_fetches if key != "ps" else 0,
+                config, system, wprompt,
+                web_search=amp.write_web_searches if research else 0,
+                web_fetch=amp.write_web_fetches if research else 0,
                 max_tokens=amp.max_tokens,
             )
             calls.append(wcall)
@@ -1077,6 +1884,10 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
             sec.setdefault("teaser", [])
             if isinstance(sec["teaser"], str):
                 sec["teaser"] = [sec["teaser"]]
+            if key == "greatest" and plan.get("greatest_revisit"):
+                sec["revisit"] = {"name": plan["greatest_revisit"], "first": plan.get("greatest_first", "")}
+                if "revisit" not in sec.get("title", "").lower():
+                    sec["title"] = f'{sec.get("title", "").rstrip()} (Revisited)'.strip()
             sections[key] = sec
             evidence = [{"url": e["url"], "title": e["title"], "text": e["text"][:40000]} for e in wcall.evidence]
             evidence_store[key] = evidence
@@ -1085,7 +1896,26 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
             allowed = _allowed_urls(calls, evidence_store.get("_allowed"))
             evidence_store["_allowed"] = sorted(allowed)
             sec_flags = mechanical_checks(key, sec, evidence, allowed, check_links=amp.check_links)
-            if key != "ps" or evidence:
+            if key == "greatest":
+                hit = repeat_of(sec.get("artist_name") or sec.get("title", ""), greatest_seen) or \
+                    repeat_of(((plan.get("sections") or {}).get("greatest") or {}).get("subject", ""), greatest_seen)
+                listed = "" if hit else listed_only(sec.get("artist_name") or
+                                                    ((plan.get("sections") or {}).get("greatest") or {}).get("subject", ""))
+                if listed:
+                    sec_flags.append({"severity": "medium", "excerpt": listed, "check": "repeat",
+                                      "problem": "This artist was named once in a list, never profiled. "
+                                                 "Fine to profile, but it's your call."})
+                if hit:
+                    sec_flags.append({"severity": "high", "excerpt": sec.get("artist_name") or sec.get("title", ""),
+                                      "check": "repeat",
+                                      "problem": f'This artist has already been profiled in the AMP ("{hit}"). '
+                                                 "Rewrite this section to pick someone new."})
+            if key == "greatest" and amp.artist_images:
+                progress(f"Finding a free photo for {SECTION_NAMES[key]}")
+                img_flag = attach_artist_image(sec, plan)
+                if img_flag:
+                    sec_flags.append(img_flag)
+            if research or evidence:
                 vcall = call_claude(config, "You are a careful, literal fact-checker.",
                                     verify_prompt(key, sec, evidence, (partner or {}).get("name", "")),
                                     model=amp.verify_model or amp.model, effort=amp.verify_effort,
@@ -1100,6 +1930,13 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
                         f["check"] = "fact-check"
                         sec_flags.append(f)
             flags[key] = sec_flags
+
+        if kind == "saturday":
+            group = group_section(request.get("group_links", ""))
+            if group:
+                sections["group"] = group
+            else:
+                sections.pop("group", None)
 
         prev = {"input_tokens": issue.get("input_tokens") or 0, "output_tokens": issue.get("output_tokens") or 0,
                 "web_searches": issue.get("web_searches") or 0, "cost_cents": issue.get("cost_cents") or 0} \
@@ -1147,14 +1984,15 @@ def rerender(repo: Repository, config: AppConfig, issue_id: int) -> None:
 
 
 def save_section_edit(repo: Repository, config: AppConfig, issue_id: int, key: str,
-                      title: str, subtitle: str, teaser: str, body: str) -> list[dict]:
+                      title: str, subtitle: str, teaser: str, body: str,
+                      image_url: Optional[str] = None, image_credit: str = "") -> list[dict]:
     """Store a human edit, re-run the mechanical checks, re-render.
 
     The model fact-check isn't re-run on an edit: the editor is the
     fact-checker now. Earlier fact-check flags are kept for reference.
     """
     issue = get_issue(repo, issue_id)
-    if not issue or issue["status"] == "sent" or key not in AI_SECTIONS:
+    if not issue or issue["status"] == "sent" or key not in ai_sections(issue_kind(issue)):
         return []
     sections = json.loads(issue.get("sections_json") or "{}")
     flags = json.loads(issue.get("flags_json") or "{}")
@@ -1163,10 +2001,28 @@ def save_section_edit(repo: Repository, config: AppConfig, issue_id: int, key: s
     sec = dict(sections.get(key) or {})
     sec.update({"title": title.strip(), "subtitle": subtitle.strip(), "body": body.replace("\r\n", "\n").strip(),
                 "teaser": [t.strip() for t in re.split(r"\n\s*\n", teaser.replace("\r\n", "\n")) if t.strip()]})
+    if key == "greatest" and image_url is not None:
+        url = image_url.strip()
+        old = sec.get("image") or {}
+        if not url:
+            sec.pop("image", None)
+        elif url != old.get("url") or image_credit.strip() != old.get("credit", ""):
+            same = url == old.get("url")
+            sec["image"] = {**(old if same else {}), "url": url, "alt": old.get("alt") or sec.get("artist_name", ""),
+                            "credit": image_credit.strip()}
+            if not same:
+                sec["image"].pop("page_url", None)
     sections[key] = sec
     allowed = set(store.get("_allowed") or [])
     mech = mechanical_checks(key, sec, evidence, allowed, check_links=False)
-    kept = [f for f in flags.get(key, []) if f.get("check") == "fact-check"]
+    if key == "greatest" and not (sec.get("image") or {}).get("url"):
+        mech.append({"severity": "medium", "excerpt": "", "check": "image",
+                     "problem": "The Greatest piece has no photo of the artist."})
+    # Keep a fact-check flag only while the words it was about are still
+    # there: an edit that cuts the line has dealt with it.
+    now = _norm_text(_section_text(sec))
+    kept = [f for f in flags.get(key, []) if f.get("check") == "fact-check"
+            and (not f.get("excerpt") or _norm_text(f["excerpt"]) in now)]
     for f in kept:
         f["note"] = "Raised before your edit."
     flags[key] = mech + kept
@@ -1234,7 +2090,7 @@ def push_to_beehiiv(repo: Repository, config: AppConfig, issue_id: int) -> dict:
     plan = json.loads(issue.get("plan_json") or "{}")
     try:
         post = BeehiivClient(config.amp.beehiiv_api_key, config.amp.beehiiv_publication_id).create_draft(
-            title=issue_title(config, issue["issue_number"]),
+            title=issue_title(config, issue["issue_number"], issue),
             subtitle=plan.get("theme_line", "") or f"This week's theme: {issue.get('theme', '')}",
             body_html=issue["beehiiv_html"],
         )
@@ -1255,8 +2111,8 @@ def send_test(repo: Repository, config: AppConfig, issue_id: int, emails: list[s
     if not config.email.enabled:
         return {"error": "Email sending is off in DISPATCH (email.enabled / SMTP settings), so tests can't go out yet."}
     sender = SMTPSender(config.email)
-    subject = f"[TEST] {issue_title(config, issue['issue_number'])}"
-    html = issue["html_content"].replace("{{ unsubscribe_url }}", "#")
+    subject = f"[TEST] {issue_title(config, issue['issue_number'], issue)}"
+    html = issue["html_content"].replace("{{ unsubscribe_url }}", "#").replace("{{ preferences_url }}", "#")
     ok = sum(1 for e in emails if sender.send_single(e, subject, html, issue["text_content"]))
     return {"ok": ok == len(emails), "sent": ok, "failed": len(emails) - ok}
 
@@ -1272,15 +2128,21 @@ def send_issue(repo: Repository, config: AppConfig, issue_id: int) -> dict:
         return {"skipped": "already sent"}
     if issue["status"] != "approved":
         return {"skipped": "approve it first"}
-    if not config.amp.enabled:
-        return {"skipped": "amp.enabled is false in config"}
-    recipients = repo.get_subscribers_for_edition(config.amp.edition_slug)
+    if issue_kind(issue) == "saturday":
+        if not config.amp.saturday.enabled:
+            return {"skipped": "amp.saturday.enabled is false in config"}
+        edition = config.amp.saturday.edition_slug
+    else:
+        if not config.amp.enabled:
+            return {"skipped": "amp.enabled is false in config"}
+        edition = config.amp.edition_slug
+    recipients = repo.get_subscribers_for_edition(edition)
     if not recipients:
-        return {"skipped": f"no subscribers on the '{config.amp.edition_slug}' edition"}
+        return {"skipped": f"no subscribers on the '{edition}' edition"}
     sender = SMTPSender(config.email)
     result = sender.send_bulk(
         recipients=recipients,
-        subject=issue_title(config, issue["issue_number"]),
+        subject=issue_title(config, issue["issue_number"], issue),
         html_body=issue["html_content"],
         plain_text=issue["text_content"],
         site_domain=config.site_domain,
