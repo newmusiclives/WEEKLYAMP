@@ -774,8 +774,175 @@ def repeat_of(name: str, covered: list[str]) -> str:
     return ""
 
 
-def _covered_block(pack: dict, recent_themes: list[str], greatest: Optional[list[str]] = None) -> str:
+# ---------------------------------------------------------------------
+# Never recommend the same thing twice
+# ---------------------------------------------------------------------
+#
+# Recommends, Features, the Saturday Tool Check and By the Numbers all point
+# the reader at something. Each pick is checked in code against every earlier
+# one: the archive's headers (style pack) and every issue DISPATCH has
+# written, magazine and Saturday alike, so a book recommended on a Wednesday
+# can't come back as a Saturday tool. A repeat is replanned before writing,
+# and anything that still gets through is flagged. A maker who keeps coming
+# up is flagged too (partners and our own brands are meant to recur).
+
+RECOMMEND_KEYS = ("recommends", "feature", "tool", "numbers")
+
+# Words that say nothing about which work is meant: "a great TED Talk" and
+# "Your Music and People" must not match on "music" alone.
+_GENERIC = _NAME_STOP | {
+    "to", "in", "on", "for", "with", "by", "from", "at", "is", "it", "your", "you", "my", "our", "this",
+    "that", "what", "how", "why", "who", "we", "i", "be", "are", "and", "or", "not", "no", "all", "more",
+    "music", "musical", "musician", "musicians", "song", "songs", "songwriting", "songwriter", "songwriters",
+    "singer", "singers", "artist", "artists", "business", "great", "free", "ted", "talk", "talks", "book",
+    "books", "film", "movie", "documentary", "podcast", "episode", "video", "series", "again", "new",
+    "best", "full", "part", "guide", "tips", "ways", "free", "youtube", "netflix", "pbs", "amp", "truefans",
+}
+
+# Brands that recur on purpose: our own, and the house names.
+HOUSE_MAKERS = ("TrueFans", "TrueFans CONNECT", "Paul Saunders", "Paul K Saunders", "New Music Lives",
+                "John Fogg")
+
+
+def _norm_url(url: str) -> str:
+    u = re.sub(r"^https?://(www\.)?", "", (url or "").strip().lower())
+    u = re.sub(r"[?#].*$", "", u).rstrip("/")
+    return u if "/" in u else ""  # a bare domain names a site, not one work
+
+
+def _work_core(label: str) -> str:
+    """The work's own name: "Made to Stick by Chip and Dan Heath" -> "Made to Stick"."""
+    s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", label or "")
+    s = re.split(r"\s+(?:by|from|with|featuring|feat\.)\s+|\s[—–-]\s|[:(|]", s, maxsplit=1)[0]
+    return s.strip(" .,!…\"'“”‘’")
+
+
+def _sig_tokens(s: str) -> list[str]:
+    return [t for t in _name_tokens(s) if t not in _GENERIC and len(t) > 1]
+
+
+def _tok_in(t: str, have: list[str]) -> bool:
+    return any(t == h or (len(t) >= 5 and difflib.SequenceMatcher(None, t, h).ratio() >= 0.88) for h in have)
+
+
+def _makers(label: str) -> list[str]:
+    """Who made it, from "... by X", "... from X", "... with X"."""
+    s = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", label or "")
+    out = []
+    for m in re.finditer(r"\b(?:by|from|with)\s+((?:[A-Z][\w'’.\-]*\s*(?:&\s*|and\s+)?){1,4})", s):
+        name = re.sub(r"\s+(?:&|and)\s*$", "", m.group(1)).strip(" .")
+        if len(_sig_tokens(name)) >= 2:
+            out.append(name)
+    return out
+
+
+def _is_house_maker(name: str, partners: list[str]) -> bool:
+    toks = _sig_tokens(name)
+    for h in list(HOUSE_MAKERS) + partners:
+        have = _sig_tokens(h)
+        if have and all(_tok_in(t, have) for t in toks):
+            return True
+    return False
+
+
+def past_picks(repo: Optional[Repository] = None, exclude_issue_id: Optional[int] = None) -> list[dict]:
+    """Everything the AMP has pointed readers at, oldest first:
+    ``{"key", "label", "url", "date", "where"}``."""
+    cov = load_style_pack().get("covered", {})
+    picks = [{"key": k, "label": t, "url": "", "date": "", "where": "the AMP archive"}
+             for k in ("recommends", "feature") for t in cov.get(k, [])]
+    if repo is None:
+        return picks
+    conn = repo._conn()
+    try:
+        rows = conn.execute(
+            "SELECT issue_date, issue_number, kind, sections_json, plan_json FROM amp_issues "
+            "WHERE status != 'failed' AND id != ? ORDER BY issue_date", (exclude_issue_id or -1,)).fetchall()
+    finally:
+        conn.close()
+    for r in rows:
+        r = dict(r)
+        secs = json.loads(r.get("sections_json") or "{}") or {}
+        plan = (json.loads(r.get("plan_json") or "{}") or {}).get("sections") or {}
+        where = f'{"Saturday" if r.get("kind") == "saturday" else "Issue"} {r.get("issue_number")} ({r.get("issue_date")})'
+        for k in RECOMMEND_KEYS + ("move",):
+            p, s = plan.get(k) or {}, secs.get(k) or {}
+            if not (p or s):
+                continue
+            src = [x.get("url", "") for x in (s.get("sources") or []) if isinstance(x, dict)]
+            url = ((p.get("source_urls") or []) + src + [""])[0]
+            for label in dict.fromkeys(x for x in (p.get("subject"), s.get("title")) if x):
+                picks.append({"key": k, "label": label, "url": url, "date": r.get("issue_date", ""), "where": where})
+    return picks
+
+
+def pick_repeat(subject: str, url: str, picks: list[dict]) -> Optional[dict]:
+    """The earlier pick that ``subject`` (or its main ``url``) repeats, or None."""
+    nurl = "" if _is_house_url(url) else _norm_url(url)
+    core = _work_core(subject)
+    want = _sig_tokens(core)
+    exact = " ".join(_name_tokens(core))
+    for p in picks:
+        if p["key"] not in RECOMMEND_KEYS:
+            continue
+        if nurl and _norm_url(p.get("url", "")) == nurl:
+            return p
+        if len(want) >= 2:
+            if all(_tok_in(t, _name_tokens(p["label"])) for t in want):
+                return p
+        elif want and exact and (exact == " ".join(_name_tokens(_work_core(p["label"])))
+                        or (len(exact.split()) >= 2 and f" {exact} " in f' {" ".join(_name_tokens(p["label"]))} ')):
+            return p
+    return None
+
+
+def maker_history(subject: str, picks: list[dict], partners: Optional[list[str]] = None) -> Optional[dict]:
+    """A maker in ``subject`` who has been recommended before: ``{"maker", "count", "last"}``."""
+    partners = partners if partners is not None else [p.get("name", "") for p in load_style_pack().get("partners", [])]
+    for maker in _makers(subject):
+        if _is_house_maker(maker, partners):
+            continue
+        toks = _sig_tokens(maker)
+        hits = [p for p in picks if p["key"] in RECOMMEND_KEYS and all(_tok_in(t, _name_tokens(p["label"])) for t in toks)]
+        if hits:
+            return {"maker": maker, "count": len(hits), "last": hits[-1]}
+    return None
+
+
+def editor_asked(subject: str, hint: str) -> bool:
+    """True when the editor's note for the section names this pick."""
+    return bool(hint and subject and pick_repeat(subject, "", [{"key": "recommends", "label": hint, "url": ""}]))
+
+
+def repeat_flags(key: str, subject: str, title: str, url: str, picks: list[dict],
+                 hint: str = "") -> list[dict]:
+    """Flags for a written section that repeats an earlier pick or maker."""
+    out = []
+    hit = pick_repeat(subject, url, picks) or (pick_repeat(title, "", picks) if title else None)
+    if hit:
+        asked = editor_asked(subject or title, hint)
+        out.append({"severity": "medium" if asked else "high", "excerpt": subject or title, "check": "repeat",
+                    "problem": (f'Already recommended in {hit["where"]} ("{hit["label"]}"). '
+                                + ("You asked for it, so it stays: say it's a return visit."
+                                   if asked else "Rewrite this section to pick something new."))})
+    else:
+        mk = maker_history(subject, picks) or (maker_history(title, picks) if title else None)
+        if mk:
+            n = mk["count"]
+            out.append({"severity": "medium", "excerpt": mk["maker"], "check": "repeat",
+                        "problem": f'{mk["maker"]} has been recommended {n} time{"s" if n != 1 else ""} before '
+                                   f'(latest: {mk["last"]["where"]}, "{mk["last"]["label"]}"). Your call.'})
+    return out
+
+
+def _picks_line(picks: list[dict], keys: tuple) -> str:
+    return "; ".join(dict.fromkeys(p["label"] for p in picks if p["key"] in keys)) or "none yet"
+
+
+def _covered_block(pack: dict, recent_themes: list[str], greatest: Optional[list[str]] = None,
+                   picks: Optional[list[dict]] = None) -> str:
     cov = pack.get("covered", {})
+    picks = picks if picks is not None else past_picks()
 
     def tail(key: str, n: int) -> str:
         return "; ".join(cov.get(key, [])[-n:])
@@ -783,8 +950,7 @@ def _covered_block(pack: dict, recent_themes: list[str], greatest: Optional[list
     return f"""<already_covered>
 Greatest Music Artists already profiled (never repeat one): {"; ".join(greatest if greatest is not None else cov.get("greatest", []))}
 Named once in a list but never profiled (avoid unless the editor asks): {"; ".join(e["name"] for e in reviewed_greatest().get("listed_not_profiled", []))}
-TrueFans Recommends already featured: {tail("recommends", 150)}
-TrueFans Features already run: {tail("feature", 60)}
+Everything the AMP has already recommended or featured, including Saturday tools and sources (never recommend one again; a different work by the same maker is fine only if they haven't come up lately): {_picks_line(picks, RECOMMEND_KEYS)}
 Recent P.S. titles: {tail("ps", 40)}
 Recent opening-quote speakers: {tail("quote_speakers", 40)}
 Themes of recent DISPATCH-made issues: {"; ".join(recent_themes) or "none yet"}
@@ -793,7 +959,8 @@ Themes of recent DISPATCH-made issues: {"; ".join(recent_themes) or "none yet"}
 
 def plan_prompt(issue_date: date, issue_number: int, partner: Optional[dict],
                 theme_hint: str, section_hints: dict, recent_themes: list[str],
-                greatest_covered: Optional[list[str]] = None, special: Optional[dict] = None) -> str:
+                greatest_covered: Optional[list[str]] = None, special: Optional[dict] = None,
+                picks: Optional[list[dict]] = None) -> str:
     pack = load_style_pack()
     hints = "\n".join(f"- {SECTION_NAMES[k]}: {v}" for k, v in section_hints.items() if v)
     partner_line = (f"This issue's partner is {partner['name']}. The TrueFans Feature should, "
@@ -801,7 +968,7 @@ def plan_prompt(issue_date: date, issue_number: int, partner: Optional[dict],
                     if partner else "There is no partner this week.")
     return f"""Plan Magazine Issue {issue_number} of the TrueFans AMP, going out on {issue_date.strftime("%A %d %B %Y")}.
 
-{_covered_block(pack, recent_themes, greatest_covered)}
+{_covered_block(pack, recent_themes, greatest_covered, picks)}
 {special_brief(special, issue_date) if special else ""}
 {"The editor asked for this theme: " + theme_hint if theme_hint else "Choose one theme for the whole issue: a single word or short phrase a Music Artist can live by for a week (past AMP themes include Appreciation, Your Voice, Deliberate Practice, Different). Don't reuse a recent theme."}
 {partner_line}
@@ -826,6 +993,22 @@ Reply with a short note on your choices, then one fenced JSON block exactly in t
     "feature": {{"subject": "Episode or video title, and who made it", "angle": "...", "source_urls": ["..."]}},
     "ps": {{"subject": "...", "angle": "...", "source_urls": []}}
   }}}}
+```"""
+
+
+def replan_pick_prompt(key: str, plan: dict, rejected: list[str], picks: list[dict]) -> str:
+    spec = SECTION_SPECS.get(key, {}).get("brief", "")
+    return f"""The {SECTION_NAMES[key]} pick for this issue has already been recommended in the AMP: {"; ".join(rejected)}.
+
+The theme is {plan.get("theme", "")}: {plan.get("theme_line", "")}
+What this section needs: {spec}
+
+Choose something different that fits the theme and is not in this list of everything the AMP has already recommended or featured:
+{_picks_line(picks, RECOMMEND_KEYS)}
+
+Reply with one fenced JSON block:
+```json
+{{"subject": "...", "angle": "...", "source_urls": ["..."]}}
 ```"""
 
 
@@ -908,7 +1091,8 @@ SATURDAY_NOTE = """This is the TrueFans AMP SATURDAY issue, the AMP's second wee
 
 
 def saturday_plan_prompt(issue_date: date, issue_number: int, wednesday: Optional[dict],
-                         theme_hint: str, recent_subjects: list[str]) -> str:
+                         theme_hint: str, recent_subjects: list[str],
+                         picks: Optional[list[dict]] = None) -> str:
     wed_plan = json.loads((wednesday or {}).get("plan_json") or "{}")
     wed = ""
     if wed_plan:
@@ -926,7 +1110,8 @@ Plan Saturday Issue {issue_number}, going out on {issue_date.strftime("%A %d %B 
 
 {wed}
 {"The editor asked for this focus: " + theme_hint if theme_hint else ""}
-Recent Saturday subjects (don't repeat them): {"; ".join(recent_subjects) or "none yet"}
+Earlier Saturday subjects (don't repeat them): {"; ".join(recent_subjects) or "none yet"}
+Everything the AMP has already recommended, featured or set up as a tool (never pick one of these again for the Tool Check or By the Numbers): {_picks_line(picks if picks is not None else past_picks(), RECOMMEND_KEYS)}
 
 Use web search to find real, specific, current subjects:
 - move: one task to finish this weekend in under two hours. Sources optional.
@@ -1721,7 +1906,7 @@ def latest_magazine_before(repo: Repository, on_date: date) -> Optional[dict]:
     return dict(row) if row else None
 
 
-def recent_saturday_subjects(repo: Repository, limit: int = 12) -> list[str]:
+def recent_saturday_subjects(repo: Repository, limit: int = 200) -> list[str]:
     conn = repo._conn()
     try:
         rows = conn.execute(
@@ -1791,6 +1976,8 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
         system = system_prompt(config)
         partner = json.loads(issue.get("partner_json") or "null") if sections_only else None
         greatest_seen = covered_greatest(repo, issue_id)
+        picks_seen = past_picks(repo, issue_id)
+        hints = request.get("hints") or {}
         revisit = (request.get("greatest_revisit") or "").strip() if kind == "magazine" else ""
         if revisit:  # the editor chose to revisit this artist on purpose
             greatest_seen = [g for g in greatest_seen if not repeat_of(revisit, [g])]
@@ -1799,12 +1986,12 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
             if kind == "saturday":
                 partner, special = None, None
                 prompt = saturday_plan_prompt(issue_date, number, wednesday, request.get("theme_hint", ""),
-                                              recent_saturday_subjects(repo))
+                                              recent_saturday_subjects(repo), picks_seen)
             else:
                 partner = pick_partner(config, number, request.get("partner", ""))
                 special = special_for_request(config, issue_date, request.get("special", "auto"))
                 prompt = plan_prompt(issue_date, number, partner, request.get("theme_hint", ""),
-                                     request.get("hints") or {}, recent_themes(repo), greatest_seen, special)
+                                     hints, recent_themes(repo), greatest_seen, special, picks_seen)
             progress("Planning the issue: theme, subjects and sources")
             pcall = call_claude(config, system, prompt, web_search=amp.plan_web_searches, max_tokens=amp.max_tokens)
             calls.append(pcall)
@@ -1848,6 +2035,29 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
                     plan["sections"]["greatest"] = new
             update_issue(repo, issue_id, plan_json=json.dumps(plan, ensure_ascii=False))
 
+        def ensure_new_picks(keys: list[str]) -> None:
+            """Same hard guard for everything the issue recommends. A pick the
+            editor named in their notes is theirs to repeat."""
+            changed = False
+            for key in keys:
+                rejected: list[str] = []
+                for _ in range(2):
+                    p = (plan["sections"].get(key) or {})
+                    hit = pick_repeat(p.get("subject", ""), ((p.get("source_urls") or []) + [""])[0], picks_seen)
+                    if not hit or editor_asked(p.get("subject", ""), hints.get(key, "")):
+                        break
+                    rejected.append(f'{p.get("subject")} (recommended in {hit["where"]} as "{hit["label"]}")')
+                    progress(f"{SECTION_NAMES[key]} pick was already recommended; choosing another")
+                    rcall = call_claude(config, system, replan_pick_prompt(key, plan, rejected, picks_seen),
+                                        web_search=4, max_tokens=4000)
+                    calls.append(rcall)
+                    new = extract_json(rcall.text) if not rcall.error else None
+                    if new and new.get("subject"):
+                        plan["sections"][key] = new
+                        changed = True
+            if changed:
+                update_issue(repo, issue_id, plan_json=json.dumps(plan, ensure_ascii=False))
+
         todo = sections_only or ai_sections(kind)
         if revisit and "greatest" in todo:
             g = plan.setdefault("sections", {}).setdefault("greatest", {})
@@ -1862,6 +2072,7 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
                 plan.pop(k, None)
         if "greatest" in todo and (plan.get("sections") or {}).get("greatest"):
             ensure_new_greatest()
+        ensure_new_picks([k for k in todo if k in RECOMMEND_KEYS and (plan.get("sections") or {}).get(k)])
         for n, key in enumerate(todo, start=1):
             progress(f"Writing {SECTION_NAMES[key]} ({n} of {len(todo)})")
             research = SECTION_SPECS[key].get("research", True)
@@ -1910,6 +2121,12 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
                                       "check": "repeat",
                                       "problem": f'This artist has already been profiled in the AMP ("{hit}"). '
                                                  "Rewrite this section to pick someone new."})
+            if key in RECOMMEND_KEYS:
+                p = (plan.get("sections") or {}).get(key) or {}
+                main_url = ((p.get("source_urls") or []) +
+                            [x.get("url", "") for x in (sec.get("sources") or []) if isinstance(x, dict)] + [""])[0]
+                sec_flags += repeat_flags(key, p.get("subject", ""), sec.get("title", ""), main_url,
+                                          picks_seen, hints.get(key, ""))
             if key == "greatest" and amp.artist_images:
                 progress(f"Finding a free photo for {SECTION_NAMES[key]}")
                 img_flag = attach_artist_image(sec, plan)

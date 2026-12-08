@@ -6,6 +6,7 @@ import logging
 from typing import Optional
 
 from weeklyamp.content.generator import generate_draft
+from weeklyamp.content.past_use import draft_without_repeats
 from weeklyamp.core.models import AppConfig
 from weeklyamp.db.repository import Repository
 
@@ -63,7 +64,8 @@ def auto_draft_from_research(
         f"Write approximately {target_words} words. Be engaging, informative, and cite sources where relevant."
     )
 
-    content, model_used = generate_draft(prompt, config)
+    (content, model_used), prompt = draft_without_repeats(
+        repo, section_slug, issue_id, prompt, lambda p: generate_draft(p, config))
     if not content:
         logger.warning("AI generation returned empty content for %s", section_slug)
         return None

@@ -10,6 +10,7 @@ from rich.markdown import Markdown
 from rich.table import Table
 
 from weeklyamp.content.generator import generate_draft
+from weeklyamp.content.past_use import draft_without_repeats
 from weeklyamp.content.prompts import build_prompt
 from weeklyamp.content.sections import get_draftable_section_slugs, validate_section
 from weeklyamp.core.config import load_config
@@ -82,7 +83,8 @@ def generate(
         )
 
         try:
-            content, model = generate_draft(prompt, cfg)
+            (content, model), prompt = draft_without_repeats(
+                repo, slug, issue_id, prompt, lambda p: generate_draft(p, cfg))
             repo.create_draft(
                 issue_id=issue_id,
                 section_slug=slug,
@@ -90,6 +92,8 @@ def generate(
                 ai_model=model,
                 prompt_used=prompt[:2000],
             )
+            for item in raw_items or []:
+                repo.mark_content_used(item["id"])
             console.print(f"[green]done[/green] ({len(content)} chars)")
         except Exception as exc:
             console.print(f"[red]failed:[/red] {exc}")
@@ -127,8 +131,11 @@ def regenerate(
     prompt = build_prompt(section_slug=section, topic=topic, notes=notes, reference_content=reference, newsletter_name=cfg.newsletter.name)
 
     try:
-        content, model = generate_draft(prompt, cfg)
+        (content, model), prompt = draft_without_repeats(
+            repo, section, issue["id"], prompt, lambda p: generate_draft(p, cfg))
         repo.create_draft(issue_id=issue["id"], section_slug=section, content=content, ai_model=model, prompt_used=prompt[:2000])
+        for item in raw_items or []:
+            repo.mark_content_used(item["id"])
         console.print(f"[green]New version created[/green] ({len(content)} chars)")
     except Exception as exc:
         console.print(f"[red]Failed:[/red] {exc}")

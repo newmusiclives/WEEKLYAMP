@@ -6,6 +6,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 
 from weeklyamp.content.generator import generate_draft
+from weeklyamp.content.past_use import draft_without_repeats
 from weeklyamp.content.prompts import build_prompt
 from weeklyamp.content.sections import get_section_slugs
 from weeklyamp.core.models import WORD_COUNT_MAX_TOKENS
@@ -98,8 +99,13 @@ async def generate(section_slug: str = Form("")):
             target_word_count=target_wc, word_count_label=wc_label,
         )
         try:
-            content, model = generate_draft(prompt, cfg, max_tokens_override=max_tokens)
+            (content, model), prompt = draft_without_repeats(
+                repo, slug, issue_id, prompt,
+                lambda p, _mt=max_tokens: generate_draft(p, cfg, max_tokens_override=_mt))
             repo.create_draft(issue_id, slug, content, model, prompt[:2000])
+            if slug != "ps_from_ps":
+                for item in raw_items or []:
+                    repo.mark_content_used(item["id"])
             results.append({"slug": slug, "ok": True, "length": len(content)})
         except Exception as exc:
             results.append({"slug": slug, "ok": False, "error": str(exc)})

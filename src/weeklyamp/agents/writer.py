@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Optional
 
+from weeklyamp.content.past_use import draft_without_repeats
 from weeklyamp.agents.base import AgentBase
 from weeklyamp.content.generator import generate_draft_with_usage
 from weeklyamp.content.images import ensure_images
@@ -126,9 +127,19 @@ class WriterAgent(AgentBase):
         # Generate with persona — capture actual token usage (not max)
         # so per-edition cost telemetry reflects real spend, not the
         # upper bound we'd pay if every generation hit the cap.
-        content, model, tokens_used = generate_draft_with_usage(
-            prompt, self.config, max_tokens_override=max_tokens, system_prompt=agent_system_prompt,
-        )
+        # Recommendation sections are told what they've already featured and
+        # rewritten once if they repeat it (content/past_use.py).
+        spent = [0]
+
+        def _gen(p: str) -> tuple:
+            out = generate_draft_with_usage(
+                p, self.config, max_tokens_override=max_tokens, system_prompt=agent_system_prompt,
+            )
+            spent[0] += out[2] or 0
+            return out
+
+        (content, model, _t), prompt = draft_without_repeats(self.repo, section_slug, issue_id, prompt, _gen)
+        tokens_used = spent[0]
 
         # The generator returns empty content on provider failure rather
         # than raising, so without this check a rejected request saves an

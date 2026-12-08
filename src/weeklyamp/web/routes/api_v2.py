@@ -211,7 +211,9 @@ async def generate_content(request: Request, api_key: dict = Depends(verify_api_
     prompt = build_prompt(section_slug, topic=topic, notes=notes, newsletter_name=config.newsletter.name)
 
     from weeklyamp.content.generator import generate_draft
-    content, model = generate_draft(prompt, config)
+    from weeklyamp.content.past_use import draft_without_repeats
+    (content, model), _p = draft_without_repeats(get_repo(), section_slug, None, prompt,
+                                                 lambda p: generate_draft(p, config))
 
     return {"content": content, "model": model, "section_slug": section_slug}
 

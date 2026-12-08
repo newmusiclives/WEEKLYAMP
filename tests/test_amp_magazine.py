@@ -53,6 +53,9 @@ def _stub_factory(sections: dict | None = None, plan_ok: bool = True, verify_fla
         calls.append(prompt)
         if prompt.startswith("You are fact-checking"):
             c.text = json.dumps({"flags": verify_flags or []})
+        elif "already been recommended in the AMP" in prompt:
+            c.text = '```json\n' + json.dumps({"subject": f"fresh pick {len(calls)}", "angle": "a",
+                                                  "source_urls": [f"https://example.org/fresh-{len(calls)}"]}) + '\n```'
         elif "Plan Magazine Issue" in prompt or "Plan Saturday Issue" in prompt:
             c.searches = 2
             c.search_urls = [{"url": SOURCE_URL, "title": "Withers"}]
@@ -730,3 +733,78 @@ def test_edit_drops_fact_check_flags_for_cut_text(amp_repo, amp_config, monkeypa
     cut = amp.save_section_edit(amp_repo, amp_config, issue["id"], "greatest", sec["title"],
                                 sec.get("subtitle", ""), teaser, sec["body"].replace("1938", "the late 1930s"))
     assert not any(f["excerpt"] == "1938" for f in cut)
+
+
+# ---- Never recommend the same thing twice ----
+
+@pytest.mark.parametrize("pick,expected", [
+    ("The Artist's Way by Julia Cameron", True), ("How Music Works by David Byrne", True),
+    ("Song Explorer", True), ("Stop Making Sense", True), ("Hit Songs Deconstructed", True),
+    ("The Honest Broker", True), ("Made to Stick by Chip and Dan Heath", False),
+    ("The Music Business", False), ("A TED Talk on creativity", False), ("Range by David Epstein", False),
+])
+def test_recommend_guard_knows_the_archive(pick, expected):
+    assert bool(amp.pick_repeat(pick, "", amp.past_picks())) is expected
+
+
+def test_same_page_counts_as_a_repeat_but_a_bare_site_does_not():
+    picks = [{"key": "tool", "label": "Countdown Pages", "url": "https://www.example.com/help/countdown?utm=x",
+              "date": "", "where": "Saturday 1"}]
+    assert amp.pick_repeat("Something renamed", "http://example.com/help/countdown/", picks)
+    assert not amp.pick_repeat("Something else", "https://example.com/", picks)
+
+
+def _plan_with(base, overrides):
+    def stub(config, system, prompt, **kw):
+        c = base(config, system, prompt, **kw)
+        if "Plan Magazine Issue" in prompt or "Plan Saturday Issue" in prompt:
+            plan = amp.extract_json(c.text)
+            for k, subj in overrides.items():
+                if k in plan["sections"]:
+                    plan["sections"][k]["subject"] = subj
+            c.text = "```json\n" + json.dumps(plan) + "\n```"
+        return c
+    stub.calls = base.calls
+    return stub
+
+
+def test_repeat_recommendation_is_replanned_before_writing(amp_repo, amp_config, monkeypatch):
+    stub = _plan_with(_stub_factory(), {"recommends": "The Artist's Way by Julia Cameron"})
+    monkeypatch.setattr(amp, "call_claude", stub)
+    issue = amp.create_issue(amp_repo, date(2027, 1, 6))
+    amp.generate_issue(amp_repo, amp_config, issue["id"])
+    plan = json.loads(amp.get_issue(amp_repo, issue["id"])["plan_json"])
+    assert plan["sections"]["recommends"]["subject"].startswith("fresh pick")
+    replan = next(p for p in stub.calls if "already been recommended in the AMP" in p)
+    assert "Artist's Way" in replan
+
+
+def test_editor_can_ask_for_a_repeat_and_gets_a_note(amp_repo, amp_config, monkeypatch):
+    stub = _plan_with(_stub_factory(), {"recommends": "The Artist's Way by Julia Cameron"})
+    monkeypatch.setattr(amp, "call_claude", stub)
+    issue = amp.create_issue(amp_repo, date(2027, 1, 6), hints={"recommends": "The Artist's Way, again"})
+    amp.generate_issue(amp_repo, amp_config, issue["id"])
+    issue = amp.get_issue(amp_repo, issue["id"])
+    assert json.loads(issue["plan_json"])["sections"]["recommends"]["subject"].startswith("The Artist's Way")
+    flags = [f for f in json.loads(issue["flags_json"])["recommends"] if f["check"] == "repeat"]
+    assert flags and flags[0]["severity"] == "medium" and "You asked for it" in flags[0]["problem"]
+
+
+def test_saturday_tool_cannot_repeat_a_wednesday_recommendation(amp_repo, amp_config, monkeypatch):
+    _generate(amp_repo, amp_config, monkeypatch)            # Wednesday 2027-01-06 recommends "subject recommends"
+    stub = _plan_with(_stub_factory(), {"tool": "subject recommends"})
+    monkeypatch.setattr(amp, "call_claude", stub)
+    sat = amp.create_issue(amp_repo, date(2027, 1, 9), kind="saturday", config=amp_config)
+    amp.generate_issue(amp_repo, amp_config, sat["id"])
+    plan = json.loads(amp.get_issue(amp_repo, sat["id"])["plan_json"])
+    assert plan["sections"]["tool"]["subject"].startswith("fresh pick")
+    sat_plan = next(p for p in stub.calls if "Plan Saturday Issue" in p)
+    assert "subject recommends" in sat_plan                  # the planner saw Wednesday's picks
+
+
+def test_a_maker_who_keeps_coming_up_is_flagged_but_partners_are_not():
+    picks = amp.past_picks()
+    flags = amp.repeat_flags("recommends", "Anything You Want by Derek Sivers", "", "", picks)
+    assert flags and flags[0]["severity"] == "medium" and "Derek Sivers" in flags[0]["problem"]
+    assert amp.repeat_flags("feature", "A new lesson by Jason Blume", "", "", picks) == []
+    assert amp.repeat_flags("recommends", "Something by Paul Saunders", "", "", picks) == []
