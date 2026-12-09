@@ -903,6 +903,8 @@ def create_app() -> FastAPI:
     app.include_router(setup_routes.router, prefix="/admin/setup")
     # v29+ admin user management
     app.include_router(users_routes.router, prefix="/admin/users")
+    # A team member's own account page (their password)
+    app.include_router(users_routes.account_router, prefix="/team")
     # v30+ city edition licensing
     app.include_router(
         licensing_routes.router, prefix="/admin/licensing",

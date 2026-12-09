@@ -254,6 +254,53 @@ def ai_sections(kind: str) -> list[str]:
     return KINDS.get(kind, KINDS["magazine"])[1]
 
 
+# ---------------------------------------------------------------------
+# Original articles: pieces a human team member writes for an issue.
+# Stored in sections_json under "orig_<n>" with a label (its name in the
+# contents), a byline and the section it follows. The AI never writes or
+# rewrites them, and regenerating the issue keeps them.
+# ---------------------------------------------------------------------
+
+ORIGINAL_PREFIX = "orig_"
+
+
+def is_original(key: str) -> bool:
+    return key.startswith(ORIGINAL_PREFIX)
+
+
+def section_label(key: str, sec: Optional[dict] = None) -> str:
+    if is_original(key):
+        return ((sec or {}).get("label") or "").strip() or "TrueFans Original"
+    return SECTION_NAMES.get(key, key)
+
+
+def originals(sections: dict) -> list[str]:
+    """Original-article keys, oldest first."""
+    keys = [k for k in sections if is_original(k)]
+    return sorted(keys, key=lambda k: int(k[len(ORIGINAL_PREFIX):]) if k[len(ORIGINAL_PREFIX):].isdigit() else 0)
+
+
+def default_after(kind: str) -> str:
+    """Where a new original goes by default: just before the closing piece."""
+    order = section_order(kind)
+    return order[-2] if len(order) > 1 else order[0]
+
+
+def display_order(kind: str, sections: dict) -> list[str]:
+    """The issue's section order with any original articles slotted in."""
+    order = list(section_order(kind))
+    for key in originals(sections):
+        after = (sections.get(key) or {}).get("after") or default_after(kind)
+        if after not in order:
+            after = default_after(kind)
+        i = order.index(after) + 1
+        # Several originals after the same section keep the order they were added.
+        while i < len(order) and is_original(order[i]):
+            i += 1
+        order.insert(i, key)
+    return order
+
+
 def group_section(links_text: str) -> Optional[dict]:
     """'From the Group' from the editor's pasted lines: 'Title | url | note'
     (note optional), one per line. Bare URLs are kept as their own label."""
@@ -1518,7 +1565,7 @@ def amp_markup_to_html(markup: str, p_style: str = "", link_style: str = "",
 def _header_line(key: str, title: str, partner: Optional[dict] = None) -> str:
     if key == "partner" and partner:
         return f"• in partnership with {partner['name']}"
-    return f"• {SECTION_NAMES[key]} — {title}"
+    return f"• {section_label(key)} — {title}"
 
 
 def issue_title(config: AppConfig, number: int, issue: Optional[dict] = None) -> str:
@@ -1544,7 +1591,7 @@ def build_render_context(config: AppConfig, issue: dict) -> dict:
     amp = config.amp
     quote = (sections.get("greatest") or {}).get("opening_quote") or {}
     kind = issue_kind(issue)
-    order = section_order(kind)
+    order = display_order(kind, sections)
 
     words = 0
     toc = []
@@ -1558,7 +1605,7 @@ def build_render_context(config: AppConfig, issue: dict) -> dict:
         if not sec:
             continue
         words += word_count(_section_text(sec))
-        toc.append({"label": SECTION_NAMES[key], "title": sec.get("title", ""), "italic": False})
+        toc.append({"label": section_label(key, sec), "title": sec.get("title", ""), "italic": False})
     pages, minutes = reading_stats(words)
     issue_day = datetime.strptime(issue["issue_date"], "%Y-%m-%d")
     return {
@@ -1599,8 +1646,10 @@ def _section_html(key: str, sec: dict, ctx: dict, styles: dict) -> str:
     for para in sec.get("teaser") or []:
         out.append(f'<p style="{styles["center"]}"><strong><em>{_inline(para)}</em></strong></p>')
     sub = f'<br><em>{_inline(sec["subtitle"])}</em>' if sec.get("subtitle") else ""
-    out.append(f'<p style="{styles["p"]}"><strong>• {SECTION_NAMES[key]} — </strong>'
+    out.append(f'<p style="{styles["p"]}"><strong>• {_html.escape(section_label(key, sec))} — </strong>'
                f'<strong><em>{_inline(sec.get("title", ""))}</em></strong>{sub}</p>')
+    if sec.get("byline"):
+        out.append(f'<p style="{styles["p"]}"><em>By {_html.escape(sec["byline"])}</em></p>')
     body = sec.get("body", "")
     img = sec.get("image") if key == "greatest" else None
     if img and img.get("url"):
@@ -1772,9 +1821,11 @@ def render_text(ctx: dict) -> str:
         if not sec:
             continue
         out += [plain(p) for p in sec.get("teaser") or []]
-        out += ["", f"{SECTION_NAMES[key].upper()} — {plain(sec.get('title', ''))}"]
+        out += ["", f"{section_label(key, sec).upper()} — {plain(sec.get('title', ''))}"]
         if sec.get("subtitle"):
             out.append(plain(sec["subtitle"]))
+        if sec.get("byline"):
+            out.append(f"By {sec['byline']}")
         out += ["", plain(sec.get("body", "")), ""]
     out += ["Thanks for reading.", "It's Time... for a Change. Big Time. Past Time...",
             "", "Unsubscribe: {{ unsubscribe_url }}"]
@@ -2008,8 +2059,12 @@ def generate_issue(repo: Repository, config: AppConfig, issue_id: int,
             update_issue(repo, issue_id, theme=plan.get("theme", ""),
                          plan_json=json.dumps(plan, ensure_ascii=False),
                          partner_json=json.dumps(partner, ensure_ascii=False))
-            sections: dict = {}
-            flags: dict = {}
+            # A fresh plan replaces every AI section, but the team's own
+            # articles (and their flags) stay.
+            old_sections = json.loads(issue.get("sections_json") or "{}")
+            old_flags = json.loads(issue.get("flags_json") or "{}")
+            sections: dict = {k: v for k, v in old_sections.items() if is_original(k)}
+            flags: dict = {k: v for k, v in old_flags.items() if is_original(k)}
             evidence_store: dict = {}
         else:
             plan = json.loads(issue.get("plan_json") or "{}")
@@ -2202,7 +2257,8 @@ def rerender(repo: Repository, config: AppConfig, issue_id: int) -> None:
 
 def save_section_edit(repo: Repository, config: AppConfig, issue_id: int, key: str,
                       title: str, subtitle: str, teaser: str, body: str,
-                      image_url: Optional[str] = None, image_credit: str = "") -> list[dict]:
+                      image_url: Optional[str] = None, image_credit: str = "",
+                      edited_by: str = "") -> list[dict]:
     """Store a human edit, re-run the mechanical checks, re-render.
 
     The model fact-check isn't re-run on an edit: the editor is the
@@ -2218,6 +2274,8 @@ def save_section_edit(repo: Repository, config: AppConfig, issue_id: int, key: s
     sec = dict(sections.get(key) or {})
     sec.update({"title": title.strip(), "subtitle": subtitle.strip(), "body": body.replace("\r\n", "\n").strip(),
                 "teaser": [t.strip() for t in re.split(r"\n\s*\n", teaser.replace("\r\n", "\n")) if t.strip()]})
+    if edited_by:
+        sec["edited_by"], sec["edited_at"] = edited_by, _now()
     if key == "greatest" and image_url is not None:
         url = image_url.strip()
         old = sec.get("image") or {}
@@ -2249,6 +2307,86 @@ def save_section_edit(repo: Repository, config: AppConfig, issue_id: int, key: s
                  status="draft" if issue["status"] == "approved" else issue["status"])
     rerender(repo, config, issue_id)
     return flags[key]
+
+
+def original_checks(section: dict) -> list[dict]:
+    """The house-rule checks that apply to a human-written piece.
+
+    No evidence or word-count checks: the writer is the source, and an
+    original runs as long as it needs to.
+    """
+    flags: list[dict] = []
+    text = _section_text(section).lower()
+
+    def flag(sev: str, excerpt: str, problem: str) -> None:
+        flags.append({"severity": sev, "excerpt": excerpt[:300], "problem": problem, "check": "mechanical"})
+
+    if not (section.get("body") or "").strip():
+        flag("high", "", "The article is empty.")
+    for phrase in BANNED_PHRASES:
+        if re.search(r"(?<![a-z])" + re.escape(phrase) + r"(?![a-z])", text):
+            flag("low", phrase, "On the voice guide's banned list. Fine if it's deliberate.")
+    if re.search(r"\b80\s*/\s*20\b|\b80\s*%|\beighty percent", text):
+        flag("high", "80/20", "Looks like the old 80/20 artist split. CONNECT is 92/8, and the AMP shouldn't quote splits.")
+    if re.search(r"connect[^.]{0,60}\btip", text):
+        flag("high", "tip", "TrueFans CONNECT is a donation, never a tip.")
+    return flags
+
+
+def save_original(repo: Repository, config: AppConfig, issue_id: int, key: str = "", *,
+                  label: str, title: str, subtitle: str = "", teaser: str = "", body: str = "",
+                  byline: str = "", after: str = "", author_id: int = 0, edited_by: str = "") -> str:
+    """Add an original article (blank ``key``) or update one. Returns its key."""
+    issue = get_issue(repo, issue_id)
+    if not issue or issue["status"] in ("sent", "queued", "generating"):
+        return ""
+    kind = issue_kind(issue)
+    sections = json.loads(issue.get("sections_json") or "{}")
+    flags = json.loads(issue.get("flags_json") or "{}")
+    if key:
+        if not is_original(key) or key not in sections:
+            return ""
+        sec = dict(sections[key])
+    else:
+        n = max([int(k[len(ORIGINAL_PREFIX):]) for k in originals(sections)
+                 if k[len(ORIGINAL_PREFIX):].isdigit()] or [0]) + 1
+        key = f"{ORIGINAL_PREFIX}{n}"
+        sec = {"original": True, "author_id": author_id, "created_by": edited_by, "created_at": _now()}
+    sec.update({
+        "label": label.strip() or "TrueFans Original",
+        "title": title.strip(), "subtitle": subtitle.strip(), "byline": byline.strip(),
+        "body": body.replace("\r\n", "\n").strip(),
+        "teaser": [t.strip() for t in re.split(r"\n\s*\n", teaser.replace("\r\n", "\n")) if t.strip()],
+        "after": after if after in section_order(kind) else default_after(kind),
+    })
+    if edited_by:
+        sec["edited_by"], sec["edited_at"] = edited_by, _now()
+    sections[key] = sec
+    flags[key] = original_checks(sec)
+    flag_count = sum(1 for fl in flags.values() for f in fl if f.get("severity") in ("high", "medium"))
+    update_issue(repo, issue_id, sections_json=json.dumps(sections, ensure_ascii=False),
+                 flags_json=json.dumps(flags, ensure_ascii=False), flag_count=flag_count,
+                 status="draft" if issue["status"] == "approved" else issue["status"])
+    rerender(repo, config, issue_id)
+    return key
+
+
+def remove_original(repo: Repository, config: AppConfig, issue_id: int, key: str) -> bool:
+    issue = get_issue(repo, issue_id)
+    if not issue or issue["status"] in ("sent", "queued", "generating") or not is_original(key):
+        return False
+    sections = json.loads(issue.get("sections_json") or "{}")
+    flags = json.loads(issue.get("flags_json") or "{}")
+    if key not in sections:
+        return False
+    sections.pop(key)
+    flags.pop(key, None)
+    flag_count = sum(1 for fl in flags.values() for f in fl if f.get("severity") in ("high", "medium"))
+    update_issue(repo, issue_id, sections_json=json.dumps(sections, ensure_ascii=False),
+                 flags_json=json.dumps(flags, ensure_ascii=False), flag_count=flag_count,
+                 status="draft" if issue["status"] == "approved" else issue["status"])
+    rerender(repo, config, issue_id)
+    return True
 
 
 def _is_stale(issue: dict, minutes: int = 30) -> bool:

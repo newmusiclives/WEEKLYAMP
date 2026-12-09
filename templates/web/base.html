@@ -27,6 +27,8 @@
                 <div class="tagline">for Industry Professionals, Music Artists and Fans</div>
             </div>
             <nav>
+                {% set me = actor() %}
+                {% if me.is_owner %}
                 <a href="/dashboard" class="{% block nav_dashboard %}{% endblock %}">
                     <span class="icon">&#9776;</span> Dashboard
                 </a>
@@ -267,9 +269,6 @@
                 <a href="/backup/" class="{% block nav_backup %}{% endblock %}">
                     <span class="icon">&#128190;</span> Backup & Export
                 </a>
-                <a href="/admin/users/" class="{% block nav_users %}{% endblock %}">
-                    <span class="icon">&#128101;</span> Team Members
-                </a>
                 {% if ff("community") %}
                 <a href="/community/" class="{% block nav_community %}{% endblock %}">
                     <span class="icon">&#128483;</span> Community Forum
@@ -289,19 +288,37 @@
 
                 </details>
 
+                <details class="nav-group nav-group-admin" data-group="admin">
+                <summary class="nav-section-label">Admin Only</summary>
+                <a href="/admin/users/" class="{% block nav_users %}{% endblock %}">
+                    <span class="icon">&#128101;</span> Team Members
+                </a>
+                <a href="/admin/change-password" class="{% block nav_change_password %}{% endblock %}">
+                    <span class="icon">&#128274;</span> Change Password
+                </a>
+                <a href="/admin/2fa" class="{% block nav_2fa %}{% endblock %}">
+                    <span class="icon">&#128273;</span> Two-Factor Auth
+                </a>
+                <a href="/admin/feature-flags" class="{% block nav_feature_flags %}{% endblock %}">
+                    <span class="icon">&#9881;</span> Feature Flags
+                </a>
+                <a href="/admin/security-log" class="{% block nav_security_log %}{% endblock %}">
+                    <span class="icon">&#128737;</span> Security Log
+                </a>
+                </details>
+                {% else %}
+                <div class="nav-member">Signed in as<br><strong>{{ me.name }}</strong></div>
+                {% for link in me.area_links() %}
+                <a href="{{ link.href }}">
+                    <span class="icon">{{ link.icon|safe }}</span> {{ link.label }}
+                </a>
+                {% endfor %}
+                <a href="/team/account" class="{% block nav_team_account %}{% endblock %}">
+                    <span class="icon">&#128274;</span> My Account
+                </a>
+                {% endif %}
+
                 <div class="sidebar-divider">
-                    <a href="/admin/change-password" class="{% block nav_change_password %}{% endblock %}">
-                        <span class="icon">&#128274;</span> Change Password
-                    </a>
-                    <a href="/admin/2fa" class="{% block nav_2fa %}{% endblock %}">
-                        <span class="icon">&#128273;</span> Two-Factor Auth
-                    </a>
-                    <a href="/admin/feature-flags" class="{% block nav_feature_flags %}{% endblock %}">
-                        <span class="icon">&#9881;</span> Feature Flags
-                    </a>
-                    <a href="/admin/security-log" class="{% block nav_security_log %}{% endblock %}">
-                        <span class="icon">&#128737;</span> Security Log
-                    </a>
                     <a href="/logout">
                         <span class="icon">&#10140;</span> Logout
                     </a>

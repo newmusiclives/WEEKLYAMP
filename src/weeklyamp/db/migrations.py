@@ -2062,6 +2062,25 @@ CREATE INDEX IF NOT EXISTS idx_amp_issues_kind ON amp_issues(kind, issue_date DE
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (58);
 """,
+    59: """
+-- v59: Team members: human writers and editors with their own logins.
+-- role is 'editor' or 'writer'; areas is a comma list of what they work
+-- on ('amp' today; Living Editions later). The owner keeps the single
+-- admin password and is not a row here.
+CREATE TABLE IF NOT EXISTS team_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT UNIQUE NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'writer',
+    areas TEXT NOT NULL DEFAULT 'amp',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    last_login TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (59);
+""",
 }
 
 

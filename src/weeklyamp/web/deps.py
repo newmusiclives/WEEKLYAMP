@@ -44,6 +44,15 @@ def _ff(name: str) -> bool:
 _env.globals["ff"] = _ff
 
 
+# The signed-in owner or team member (set by AuthMiddleware), so the
+# sidebar can show a member only their own areas.
+def _actor():
+    from weeklyamp.web.team import OWNER, current_actor
+    return current_actor.get() or OWNER
+
+_env.globals["actor"] = _actor
+
+
 
 import re as _re
 

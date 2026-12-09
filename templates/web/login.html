@@ -29,8 +29,13 @@
                     {% if csrf_token %}
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                     {% endif %}
+                    {% if form_action is not defined or not form_action or form_action == '/login' %}
+                    <label class="field" for="email">Email <span class="muted">(team members; leave blank if you're the owner)</span>
+                        <input type="email" id="email" name="email" value="{{ email or '' }}" autocomplete="username">
+                    </label>
+                    {% endif %}
                     <label class="field" for="password">Password
-                        <input type="password" id="password" name="password" required autofocus>
+                        <input type="password" id="password" name="password" required autofocus autocomplete="current-password">
                     </label>
                     <button type="submit" class="btn primary block">Sign In</button>
                 </form>

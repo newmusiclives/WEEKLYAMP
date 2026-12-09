@@ -5,116 +5,92 @@
 {% block content %}
 <div class="page-header">
     <h2>Team Members</h2>
-    <p>Manage admin users and their roles for the newsletter platform.</p>
+    <p>Writers and editors with their own logins. They sign in at <code>/login</code> with their email and
+    password, and see only the areas you give them. Everything else (Integrations, settings, subscribers,
+    revenue, this page) stays with you.</p>
 </div>
 
-<!-- Role descriptions -->
-<div class="card" style="padding: 1.25rem; margin-bottom: 1.5rem;">
-    <h3 style="margin-top: 0;">Role Permissions</h3>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
-        <div>
-            <span class="badge badge-danger">admin</span>
-            <p style="margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted);">Full access to all features and settings</p>
-        </div>
-        <div>
-            <span class="badge badge-warning">editor</span>
-            <p style="margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted);">Content creation, editing, and publishing</p>
-        </div>
-        <div>
-            <span class="badge badge-info">reviewer</span>
-            <p style="margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted);">Review and approve content only</p>
-        </div>
-        <div>
-            <span class="badge badge-secondary">viewer</span>
-            <p style="margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--muted);">Read-only access to dashboard and reports</p>
-        </div>
+{% if message %}<div class="alert alert-success">{{ message }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<div class="card" style="padding:1.25rem;margin-bottom:1.5rem;">
+    <h3 style="margin-top:0;">Roles</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;">
+        {% for key, r in roles.items() %}
+        <div><span class="badge {{ 'badge-approved' if key == 'editor' else 'badge-info' }}">{{ r.label }}</span>
+            <p style="margin:.35rem 0 0;font-size:.85rem;color:var(--text-dim);">{{ r.about }}</p></div>
+        {% endfor %}
+        <div><span class="badge badge-pending">Owner (you)</span>
+            <p style="margin:.35rem 0 0;font-size:.85rem;color:var(--text-dim);">Everything, including creating new
+            issues, rewriting a whole issue and sending to subscribers.</p></div>
     </div>
 </div>
 
-<!-- Create user form -->
-<div class="card" style="padding: 1.25rem; margin-bottom: 1.5rem;">
-    <h3 style="margin-top: 0;">Add Team Member</h3>
-    <form hx-post="/admin/users/create" hx-target="#create-result" hx-swap="innerHTML">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: end;">
-            <div>
-                <label>Email <span style="color: var(--danger);">*</span></label>
-                <input type="email" name="email" required placeholder="user@example.com" class="input">
-            </div>
-            <div>
-                <label>Display Name</label>
-                <input type="text" name="display_name" placeholder="Jane Smith" class="input">
-            </div>
-            <div>
-                <label>Role</label>
-                <select name="role" class="input">
-                    <option value="viewer">Viewer</option>
-                    <option value="reviewer">Reviewer</option>
-                    <option value="editor">Editor</option>
-                    <option value="admin">Admin</option>
-                </select>
-            </div>
-            <div>
-                <label>Password <span style="color: var(--danger);">*</span></label>
-                <input type="password" name="password" required minlength="8" placeholder="Min 8 characters" class="input">
-            </div>
-            <div>
-                <button type="submit" class="btn btn-primary">Add User</button>
-            </div>
+<div class="card" style="padding:1.25rem;margin-bottom:1.5rem;">
+    <h3 style="margin-top:0;">Add a team member</h3>
+    <form method="post" action="/admin/users/create">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;align-items:end;">
+            <div class="form-group"><label>Name</label><input type="text" name="display_name" placeholder="John Fogg" required></div>
+            <div class="form-group"><label>Email</label><input type="email" name="email" required placeholder="name@example.com"></div>
+            <div class="form-group"><label>Role</label>
+                <select name="role">{% for key, r in roles.items() %}<option value="{{ key }}">{{ r.label }}</option>{% endfor %}</select></div>
+            <div class="form-group"><label>Starting password</label>
+                <input type="text" name="password" required minlength="10" placeholder="At least 10 characters" autocomplete="off"></div>
         </div>
+        <div class="form-group" style="margin-top:.5rem;"><label>Works on</label>
+            {% for key, a in areas.items() %}
+            <label style="display:inline-flex;gap:6px;align-items:center;margin-right:16px;text-transform:none;letter-spacing:0;">
+                <input type="checkbox" name="areas" value="{{ key }}" checked style="width:auto;"> {{ a.label }}</label>
+            {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-primary">Add team member</button>
+        <span class="text-muted" style="font-size:12.5px;margin-left:10px;">Send them the address, their email and this password; they can change it under My Account.</span>
     </form>
-    <div id="create-result" style="margin-top: 0.75rem;"></div>
 </div>
 
-<!-- Users table -->
-<div class="card" style="padding: 1.25rem;">
-    <h3 style="margin-top: 0;">Current Team</h3>
-    {% if users %}
-    <div class="table-responsive">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Last Login</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for user in users %}
-                <tr>
-                    <td>{{ user.display_name or '—' }}</td>
-                    <td>{{ user.email }}</td>
-                    <td id="role-{{ user.id }}">
-                        {% if user.role == 'admin' %}
-                        <span class="badge badge-danger">{{ user.role }}</span>
-                        {% elif user.role == 'editor' %}
-                        <span class="badge badge-warning">{{ user.role }}</span>
-                        {% elif user.role == 'reviewer' %}
-                        <span class="badge badge-info">{{ user.role }}</span>
-                        {% else %}
-                        <span class="badge badge-secondary">{{ user.role }}</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ user.last_login or 'Never' }}</td>
-                    <td>
-                        <form hx-post="/admin/users/{{ user.id }}/role" hx-target="#role-{{ user.id }}" hx-swap="innerHTML" style="display: flex; gap: 0.5rem; align-items: center;">
-                            <select name="role" class="input" style="width: auto; min-width: 100px;">
-                                <option value="viewer" {% if user.role == 'viewer' %}selected{% endif %}>Viewer</option>
-                                <option value="reviewer" {% if user.role == 'reviewer' %}selected{% endif %}>Reviewer</option>
-                                <option value="editor" {% if user.role == 'editor' %}selected{% endif %}>Editor</option>
-                                <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
-                            </select>
-                            <button type="submit" class="btn btn-sm">Update</button>
-                        </form>
-                    </td>
-                </tr>
+<div class="card" style="padding:1.25rem;">
+    <h3 style="margin-top:0;">The team</h3>
+    {% if members %}
+    {% for m in members %}
+    <div style="border-top:1px solid var(--border);padding:14px 0;{% if not m.is_active %}opacity:.6;{% endif %}">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;">
+            <div><strong>{{ m.display_name or m.email }}</strong> <span class="text-muted">{{ m.email }}</span>
+                <span class="badge badge-info">{{ roles[m.role].label if m.role in roles else m.role }}</span>
+                {% if not m.is_active %}<span class="badge badge-rejected">can't sign in</span>{% endif %}</div>
+            <div class="text-muted" style="font-size:12.5px;">Last sign-in: {{ (m.last_login or 'never')[:16] }}</div>
+        </div>
+        <details style="margin-top:8px;"><summary>Change</summary>
+        <form method="post" action="/admin/users/{{ m.id }}/update" style="margin-top:10px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;align-items:end;">
+                <div class="form-group"><label>Name</label><input type="text" name="display_name" value="{{ m.display_name }}"></div>
+                <div class="form-group"><label>Role</label><select name="role">
+                    {% for key, r in roles.items() %}<option value="{{ key }}" {% if m.role == key %}selected{% endif %}>{{ r.label }}</option>{% endfor %}
+                </select></div>
+                <div class="form-group"><label>New password <span class="text-muted" style="text-transform:none;letter-spacing:0;">(blank keeps it)</span></label>
+                    <input type="text" name="password" minlength="10" autocomplete="off"></div>
+            </div>
+            <div class="form-group"><label>Works on</label>
+                {% set mine = (m.areas or '').split(',') %}
+                {% for key, a in areas.items() %}
+                <label style="display:inline-flex;gap:6px;align-items:center;margin-right:16px;text-transform:none;letter-spacing:0;">
+                    <input type="checkbox" name="areas" value="{{ key }}" {% if key in mine %}checked{% endif %} style="width:auto;"> {{ a.label }}</label>
                 {% endfor %}
-            </tbody>
-        </table>
+            </div>
+            <button type="submit" class="btn btn-secondary">Save</button>
+        </form>
+        <form method="post" action="/admin/users/{{ m.id }}/active" style="margin-top:10px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="active" value="{{ 0 if m.is_active else 1 }}">
+            <button type="submit" class="btn {{ 'btn-danger' if m.is_active else 'btn-secondary' }}">
+                {{ 'Remove access' if m.is_active else 'Restore access' }}</button>
+        </form>
+        </details>
     </div>
+    {% endfor %}
     {% else %}
-    <p style="color: var(--muted);">No team members yet. Add your first user above.</p>
+    <p class="text-muted">No team members yet. Add the first one above.</p>
     {% endif %}
 </div>
 {% endblock %}

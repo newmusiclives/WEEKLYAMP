@@ -23,7 +23,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from weeklyamp.content import amp_magazine as amp
 from weeklyamp.web.deps import get_config, get_repo, render
-from weeklyamp.web.security import is_authenticated
+from weeklyamp.web.security import get_actor, is_authenticated
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +51,24 @@ def _guard(request: Request) -> Response | None:
     if not is_authenticated(request):
         return RedirectResponse("/login", status_code=302)
     return None
+
+
+def _can(request: Request, perm: str) -> bool:
+    """Owner: everything. Team members: what their role allows (web/team.py)."""
+    actor = get_actor(request)
+    return bool(actor and actor.can(perm))
+
+
+def _who(request: Request) -> str:
+    actor = get_actor(request)
+    return actor.name if actor else ""
+
+
+def _denied(request: Request, issue_id: int | None = None) -> HTMLResponse:
+    msg = "Your role doesn't include that. Ask Paul."
+    if issue_id is None:
+        return _render_index(request, error=msg)
+    return _render_issue(request, issue_id, error=msg)
 
 
 def _csrf(request: Request) -> str:
@@ -109,6 +127,7 @@ def _render_index(request: Request, message: str = "", error: str = "") -> HTMLR
         f'<li><strong>{_e(x["date"].strftime("%a %b %d, %Y"))}</strong> &mdash; {_e(x["name"])}'
         f' <span class="text-muted">({_e(x["title_suffix"])})</span></li>' for x in specials[:6])
 
+    can_generate = _can(request, "generate")
     rows = []
     for i in issues:
         cost = f"${(i.get('cost_cents') or 0) / 100:.2f}"
@@ -142,7 +161,7 @@ def _render_index(request: Request, message: str = "", error: str = "") -> HTMLR
   </div>
 </div>
 {_banner(message, error)}
-{_card(f'''<form method="post" action="/admin/amp/generate">{_csrf(request)}
+{(_card(f'''<form method="post" action="/admin/amp/generate">{_csrf(request)}
   <div class="amp-form-grid">
     <div class="form-group"><label>Send date</label>
       <input type="date" name="issue_date" value="{next_date.isoformat()}"></div>
@@ -160,11 +179,11 @@ def _render_index(request: Request, message: str = "", error: str = "") -> HTMLR
     <button type="submit" class="btn btn-primary">Research &amp; write the issue</button>
     <span class="text-muted" style="font-size:13px;">Takes several minutes. About $5&ndash;8 of API usage per issue (first live run: ~$7).</span>
   </div>
-</form>''', "Generate a Wednesday magazine issue")}
+</form>''', "Generate a Wednesday magazine issue") if can_generate else "")}
 {_card(f'''<p class="text-muted" style="font-size:13.5px;margin:0 0 10px;">These send dates become special editions automatically
 (unless you choose otherwise above). Each still waits here for approval.</p>
 <ul style="padding-left:18px;margin:0;font-size:14px;">{upcoming or "<li>None in the next year.</li>"}</ul>''', "Coming special editions")}
-{_card(f'''<p class="text-muted" style="font-size:13.5px;margin:0 0 12px;">The planned second weekly issue, replacing POSTED:
+{(_card(f'''<p class="text-muted" style="font-size:13.5px;margin:0 0 12px;">The planned second weekly issue, replacing POSTED:
 short and practical (This Week's Move, The Script, Tool Check, By the Numbers, Saturday Checklist), built on that week's
 Wednesday theme. Drafting works now; DISPATCH sending is <strong>{"on" if sat.enabled else "off"}</strong>
 and automatic drafting is <strong>{"on" if sat.auto_draft else "off"}</strong> (amp.saturday in config).</p>
@@ -182,7 +201,7 @@ and automatic drafting is <strong>{"on" if sat.auto_draft else "off"}</strong> (
     <button type="submit" class="btn btn-secondary">Research &amp; write the Saturday issue</button>
     <span class="text-muted" style="font-size:13px;">Shorter than the magazine, so it should cost less; not measured yet.</span>
   </div>
-</form>''', "Saturday issue (trial)")}
+</form>''', "Saturday issue (trial)") if can_generate else "")}
 {_card(f'''<div class="table-wrap"><table class="data-table">
 <thead><tr><th>Date</th><th>Issue</th><th>Theme</th><th>Status</th>
 <th style="text-align:right;">Flags</th><th style="text-align:right;">Cost</th><th></th></tr></thead>
@@ -200,6 +219,8 @@ async def amp_index(request: Request) -> Response:
 async def amp_generate(request: Request) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "generate"):
+        return _denied(request)
     form = await request.form()
     repo, config = get_repo(), get_config()
     try:
@@ -257,6 +278,49 @@ def _special_badge(issue: dict) -> str:
     return f' <span class="badge badge-approved">{_e(name)} special</span>' if name else ""
 
 
+def _edited_line(sec: dict) -> str:
+    bits = []
+    if sec.get("original") and sec.get("created_by"):
+        bits.append(f"Written by {_e(sec['created_by'])}")
+    if sec.get("edited_by"):
+        bits.append(f"last edited by {_e(sec['edited_by'])}, {_e((sec.get('edited_at') or '')[:16].replace('T', ' '))} UTC")
+    if not bits:
+        return ""
+    line = "; ".join(bits)
+    return f'<p class="text-muted" style="font-size:12.5px;margin:6px 0 0;">{line[:1].upper() + line[1:]}.</p>'
+
+
+def _original_form(request: Request, iid: int, kind: str, sections: dict, key: str = "",
+                   sec: dict | None = None) -> str:
+    """The add/edit form for an original article."""
+    sec = sec or {}
+    order = [k for k in amp.display_order(kind, sections) if k != key]
+    after = sec.get("after") or amp.default_after(kind)
+    opts = "".join(
+        f'<option value="{_e(k)}"{" selected" if k == after else ""}>{_e(amp.section_label(k, sections.get(k)))}</option>'
+        for k in amp.section_order(kind))
+    teaser_text = "\n\n".join(sec.get("teaser") or [])
+    action = f"/admin/amp/{iid}/original" + (f"/{key}" if key else "")
+    return f"""<form method="post" action="{action}" class="amp-edit" style="margin-top:12px;">{_csrf(request)}
+<div class="amp-notes" style="margin-top:0;">
+<div class="form-group"><label>Section name <span class="amp-hint">(how it reads in the contents, e.g. From the Editor's Desk)</span></label>
+<input name="label" value="{_e(sec.get('label') or 'TrueFans Original')}" required></div>
+<div class="form-group"><label>Byline <span class="amp-hint">(printed as "By ..."; blank for none)</span></label>
+<input name="byline" value="{_e(sec.get('byline', _who(request)) if key else _who(request))}"></div>
+<div class="form-group"><label>Title</label><input name="title" value="{_e(sec.get('title'))}" required></div>
+<div class="form-group"><label>Place after</label><select name="after">{opts}</select></div>
+</div>
+<div class="form-group" style="margin-top:12px;"><label>Subtitle <span class="amp-hint">(italic line, optional)</span></label>
+<input name="subtitle" value="{_e(sec.get('subtitle'))}"></div>
+<div class="form-group"><label>Teaser <span class="amp-hint">(centered bold-italic lead-in, optional; blank line between paragraphs)</span></label>
+<textarea name="teaser" rows="3">{_e(teaser_text)}</textarea></div>
+<div class="form-group"><label>Article <span class="amp-hint">(AMP markup: **bold**, *italic*, [label](url), ![alt](image url), lines starting "• ", pull quotes as &gt; lines; blank line between paragraphs)</span></label>
+<textarea name="body" rows="22" class="mono" required>{_e(sec.get('body'))}</textarea></div>
+<button type="submit" class="btn btn-secondary">{"Save article" if key else "Add to this issue"}</button>
+<span class="text-muted" style="font-size:12px;margin-left:10px;">Saving un-approves the issue. The AI never rewrites an original.</span>
+</form>"""
+
+
 def _flags_html(flags: list[dict]) -> str:
     if not flags:
         return '<p style="color:var(--green);font-size:13.5px;margin:10px 0 0;font-weight:600;">No flags.</p>'
@@ -290,18 +354,21 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
 
     actions = []
     if not busy and status != "sent":
-        if status == "draft":
+        if status == "draft" and _can(request, "approve"):
             actions.append(_form(request, f"/admin/amp/{iid}/approve", "Approve", "primary"))
-        actions.append(_form(request, f"/admin/amp/{iid}/regenerate", "Rewrite whole issue", "ghost",
-                             confirm_note="replaces every section"))
+        if _can(request, "generate"):
+            actions.append(_form(request, f"/admin/amp/{iid}/regenerate", "Rewrite whole issue", "ghost",
+                                 confirm_note="replaces every AI section; original articles stay"))
     if status in ("draft", "approved"):
-        actions.append(_form(request, f"/admin/amp/{iid}/beehiiv", "Push to Beehiiv as draft", "secondary"))
-        tests = ", ".join(config.amp.test_recipients)
-        actions.append(
-            f'<form method="post" action="/admin/amp/{iid}/test">'
-            f'{_csrf(request)}<input name="emails" value="{_e(tests)}" placeholder="you@example.com"> '
-            f'<button type="submit" class="btn btn-ghost">Send DISPATCH test</button></form>')
-    if status == "approved":
+        if _can(request, "beehiiv"):
+            actions.append(_form(request, f"/admin/amp/{iid}/beehiiv", "Push to Beehiiv as draft", "secondary"))
+        if _can(request, "test"):
+            tests = ", ".join(config.amp.test_recipients) if _can(request, "send") else ""
+            actions.append(
+                f'<form method="post" action="/admin/amp/{iid}/test">'
+                f'{_csrf(request)}<input name="emails" value="{_e(tests)}" placeholder="you@example.com"> '
+                f'<button type="submit" class="btn btn-ghost">Send DISPATCH test</button></form>')
+    if status == "approved" and _can(request, "send"):
         edition = config.amp.saturday.edition_slug if amp.issue_kind(issue) == "saturday" else config.amp.edition_slug
         actions.append(_form(request, f"/admin/amp/{iid}/send", "Send via DISPATCH to AMP edition", "primary",
                              confirm_note=f"edition '{edition}'"))
@@ -329,7 +396,7 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
 <input name="image_url" value="{_e(img.get('url'))}"></div>
 <div class="form-group"><label>Photo credit <span class="amp-hint">(as the licence asks, e.g. Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons)</span></label>
 <input name="image_credit" value="{_e(img.get('credit'))}"></div>"""
-        if status in ("draft", "approved", "failed"):
+        if status in ("draft", "approved", "failed") and _can(request, "edit"):
             edit = f"""<details class="amp-edit" style="margin-top:14px;"><summary>Edit this section</summary>
 <form method="post" action="/admin/amp/{iid}/section/{key}" style="margin-top:12px;">{_csrf(request)}
 <div class="form-group"><label>Title</label><input name="title" value="{_e(sec.get('title'))}"></div>
@@ -343,7 +410,9 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
 <button type="submit" class="btn btn-secondary">Save edit</button>
 <span class="text-muted" style="font-size:12px;">Re-runs the link/quote/banned-word checks. Saving un-approves the issue.</span></div>
-</form></details>
+</form></details>"""
+        if status in ("draft", "approved", "failed") and _can(request, "rewrite"):
+            edit += f"""
 <div class="amp-actions" style="margin-top:12px;">{_form(request, f"/admin/amp/{iid}/rewrite/{key}",
     "Rewrite with a new artist" if key == "greatest" else "Rewrite this section", "ghost")}
 {(f'<form method="post" action="/admin/amp/{iid}/revisit">{_csrf(request)}'
@@ -359,6 +428,7 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
         sec_cards.append(_card(
             f'<div class="amp-section-head"><h3>{_e(amp.SECTION_NAMES[key])}: {_e(sec.get("title"))}</h3>'
             f'<div class="amp-meta"><span>{amp.word_count(sec.get("body", ""))} words</span>{flag_badge}</div></div>'
+            + _edited_line(sec)
             + (f'<div style="display:flex;gap:14px;align-items:center;margin-top:12px;">'
                f'<img src="{_e(img["url"])}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:12px;">'
                f'<div class="text-muted" style="font-size:12.5px;">{_e(img.get("credit"))}'
@@ -369,6 +439,32 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
                f'<ul style="padding-left:18px;margin-top:8px;">{sources}</ul></details>' if sources else "")
             + edit
         ))
+
+    editable = status in ("draft", "approved", "failed")
+    for key in amp.originals(sections):
+        sec = sections[key]
+        sec_flags = flags.get(key, [])
+        n_serious = sum(1 for f in sec_flags if f.get("severity") in ("high", "medium"))
+        flag_badge = (f'<span class="badge badge-pending">{n_serious} flag(s) to review</span>' if n_serious
+                      else '<span class="badge badge-approved">clear</span>')
+        after_label = amp.section_label(sec.get("after") or amp.default_after(kind), sections.get(sec.get("after")))
+        controls = ""
+        if editable and _can(request, "write"):
+            controls = (f'<details class="amp-edit" style="margin-top:14px;"><summary>Edit this article</summary>'
+                        f'{_original_form(request, iid, kind, sections, key, sec)}</details>'
+                        f'<div class="amp-actions" style="margin-top:12px;">'
+                        f'{_form(request, f"/admin/amp/{iid}/original/{key}/remove", "Remove from issue", "danger", confirm_note="deletes this article")}</div>')
+        sec_cards.append(_card(
+            f'<div class="amp-section-head"><h3>{_e(amp.section_label(key, sec))}: {_e(sec.get("title"))}</h3>'
+            f'<div class="amp-meta"><span class="badge badge-info">Original</span>'
+            f'<span>{amp.word_count(sec.get("body", ""))} words</span><span>after {_e(after_label)}</span>{flag_badge}</div></div>'
+            + _edited_line(sec) + _flags_html(sec_flags) + controls))
+    if editable and _can(request, "write"):
+        sec_cards.append(_card(
+            '<p class="text-muted" style="font-size:13.5px;margin:0;">Write a piece of your own for this issue. '
+            'It goes in the contents and both renders like any section, with your byline.</p>'
+            f'<details class="amp-edit" style="margin-top:10px;"><summary>Write an article</summary>'
+            f'{_original_form(request, iid, kind, sections)}</details>', "Add an original article"))
 
     plan_rows = "".join(
         f'<li style="font-size:13.5px;margin-bottom:6px;"><strong>{_e(amp.SECTION_NAMES.get(k, k))}:</strong> '
@@ -451,6 +547,8 @@ async def amp_preview(issue_id: int, kind: str, request: Request) -> Response:
 async def amp_approve(issue_id: int, request: Request) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "approve"):
+        return _denied(request, issue_id)
     ok = amp.approve(get_repo(), issue_id)
     return _render_issue(request, issue_id, message="Approved." if ok else "",
                          error="" if ok else "Only a draft can be approved.")
@@ -460,6 +558,8 @@ async def amp_approve(issue_id: int, request: Request) -> Response:
 async def amp_regenerate(issue_id: int, request: Request) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "generate"):
+        return _denied(request, issue_id)
     started = amp.start_generation(get_repo(), get_config(), issue_id)
     if not started:
         return _render_issue(request, issue_id, error="Can't regenerate this issue right now.")
@@ -470,6 +570,8 @@ async def amp_regenerate(issue_id: int, request: Request) -> Response:
 async def amp_rewrite_section(issue_id: int, key: str, request: Request) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "rewrite"):
+        return _denied(request, issue_id)
     if key not in amp.ai_sections(amp.issue_kind(amp.get_issue(get_repo(), issue_id))):
         return _render_issue(request, issue_id, error="Unknown section.")
     if key == "greatest":
@@ -485,6 +587,8 @@ async def amp_revisit(issue_id: int, request: Request, artist: str = Form("")) -
     """Rewrite the Greatest piece as a deliberate, labelled revisit."""
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "rewrite"):
+        return _denied(request, issue_id)
     artist = artist.strip()
     if not artist:
         return _render_issue(request, issue_id, error="Name the artist to revisit.")
@@ -502,10 +606,12 @@ async def amp_edit_section(issue_id: int, key: str, request: Request,
                            image_url: str | None = Form(None), image_credit: str = Form("")) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "edit"):
+        return _denied(request, issue_id)
     if key not in amp.ai_sections(amp.issue_kind(amp.get_issue(get_repo(), issue_id))):
         return _render_issue(request, issue_id, error="Unknown section.")
     amp.save_section_edit(get_repo(), get_config(), issue_id, key, title, subtitle, teaser, body,
-                          image_url=image_url, image_credit=image_credit)
+                          image_url=image_url, image_credit=image_credit, edited_by=_who(request))
     return _render_issue(request, issue_id, message=f"Saved {amp.SECTION_NAMES[key]}.")
 
 
@@ -513,6 +619,8 @@ async def amp_edit_section(issue_id: int, key: str, request: Request,
 async def amp_beehiiv(issue_id: int, request: Request) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "beehiiv"):
+        return _denied(request, issue_id)
     result = amp.push_to_beehiiv(get_repo(), get_config(), issue_id)
     if result.get("error"):
         return _render_issue(request, issue_id, error=f"Beehiiv: {result['error']}")
@@ -524,6 +632,8 @@ async def amp_beehiiv(issue_id: int, request: Request) -> Response:
 async def amp_test(issue_id: int, request: Request, emails: str = Form("")) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "test"):
+        return _denied(request, issue_id)
     addrs = [e.strip() for e in emails.replace(";", ",").split(",") if "@" in e]
     if not addrs:
         return _render_issue(request, issue_id, error="Enter at least one email address.")
@@ -537,7 +647,45 @@ async def amp_test(issue_id: int, request: Request, emails: str = Form("")) -> R
 async def amp_send(issue_id: int, request: Request) -> Response:
     if (r := _guard(request)) is not None:
         return r
+    if not _can(request, "send"):
+        return _denied(request, issue_id)
     result = amp.send_issue(get_repo(), get_config(), issue_id)
     if result.get("skipped"):
         return _render_issue(request, issue_id, error=f"Not sent: {result['skipped']}")
     return _render_issue(request, issue_id, message=f"Sent to {result.get('sent', 0)} subscriber(s).")
+
+
+# ---------------------------------------------------------------------
+# Original articles (written by a team member)
+# ---------------------------------------------------------------------
+
+@admin_router.post("/amp/{issue_id}/original")
+@admin_router.post("/amp/{issue_id}/original/{key}")
+async def amp_save_original(issue_id: int, request: Request, key: str = "",
+                            label: str = Form(""), title: str = Form(""), subtitle: str = Form(""),
+                            teaser: str = Form(""), body: str = Form(""), byline: str = Form(""),
+                            after: str = Form("")) -> Response:
+    if (r := _guard(request)) is not None:
+        return r
+    if not _can(request, "write"):
+        return _denied(request, issue_id)
+    if not title.strip() or not body.strip():
+        return _render_issue(request, issue_id, error="An article needs a title and some words.")
+    actor = get_actor(request)
+    saved = amp.save_original(get_repo(), get_config(), issue_id, key, label=label, title=title,
+                              subtitle=subtitle, teaser=teaser, body=body, byline=byline, after=after,
+                              author_id=actor.id if actor else 0, edited_by=_who(request))
+    if not saved:
+        return _render_issue(request, issue_id, error="Can't change this issue now (it's sent, or being written).")
+    return _render_issue(request, issue_id, message=f"Saved \u201c{title.strip()}\u201d.")
+
+
+@admin_router.post("/amp/{issue_id}/original/{key}/remove")
+async def amp_remove_original(issue_id: int, key: str, request: Request) -> Response:
+    if (r := _guard(request)) is not None:
+        return r
+    if not _can(request, "write"):
+        return _denied(request, issue_id)
+    if not amp.remove_original(get_repo(), get_config(), issue_id, key):
+        return _render_issue(request, issue_id, error="Couldn't remove that article.")
+    return _render_issue(request, issue_id, message="Article removed.")

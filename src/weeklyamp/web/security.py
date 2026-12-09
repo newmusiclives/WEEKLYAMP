@@ -400,10 +400,14 @@ def _get_signer() -> TimestampSigner:
     return TimestampSigner(key)
 
 
-def create_session(response: Response, request: Request | None = None) -> Response:
-    """Sign and set the session cookie on a response."""
+def create_session(response: Response, request: Request | None = None,
+                   value: str = _SESSION_VALUE) -> Response:
+    """Sign and set the session cookie on a response.
+
+    ``value`` is "admin" for the owner, "member:<id>" for a team member.
+    """
     signer = _get_signer()
-    signed = signer.sign(_SESSION_VALUE).decode()
+    signed = signer.sign(value).decode()
     secure = _is_secure(request) if request else False
     response.set_cookie(
         _SESSION_COOKIE,
@@ -487,20 +491,48 @@ def verify_password_reset_token(token: str) -> str:
         return ""
 
 
-def is_authenticated(request: Request) -> bool:
-    """Check if the request has a valid session cookie."""
+def get_actor(request: Request):
+    """Who is signed in: the owner, an active team member, or None.
+
+    The session must hold exactly "admin" or "member:<id>". Other cookies
+    (pre-2FA, licensee, advertiser) are signed with the same key, so
+    accepting any valid signature here would let one be replayed as an
+    admin session (and skip 2FA). Cached on request.state.
+    """
+    from weeklyamp.web import team
+
+    cached = getattr(request.state, "actor", False)
+    if cached is not False:
+        return cached
+    actor = None
     if not _get_admin_hash():
-        # No password configured — auth disabled (dev mode)
-        return True
-    cookie = request.cookies.get(_SESSION_COOKIE)
-    if not cookie:
-        return False
-    signer = _get_signer()
-    try:
-        signer.unsign(cookie, max_age=_get_session_max_age())
-        return True
-    except (BadSignature, SignatureExpired):
-        return False
+        actor = team.OWNER   # No password configured: auth disabled (dev mode)
+    else:
+        cookie = request.cookies.get(_SESSION_COOKIE)
+        raw = ""
+        if cookie:
+            try:
+                raw = _get_signer().unsign(cookie, max_age=_get_session_max_age()).decode()
+            except (BadSignature, SignatureExpired):
+                raw = ""
+        if raw == _SESSION_VALUE:
+            actor = team.OWNER
+        elif raw.startswith("member:") and raw[7:].isdigit():
+            try:
+                from weeklyamp.web.deps import get_repo
+                row = team.get_member(get_repo(), int(raw[7:]))
+            except Exception:
+                logger.warning("Team member lookup failed", exc_info=True)
+                row = None
+            if row and row.get("is_active"):
+                actor = team.actor_from_row(row)
+    request.state.actor = actor
+    return actor
+
+
+def is_authenticated(request: Request) -> bool:
+    """Check if the request has a valid owner or team-member session."""
+    return get_actor(request) is not None
 
 
 # ---- Licensee session helpers ----
@@ -649,7 +681,7 @@ def _log_security_event(request: Request, event_type: str, detail: str = "") -> 
 async def login_page(request: Request) -> Response:
     """GET /login — render login form."""
     if is_authenticated(request):
-        return RedirectResponse("/dashboard", status_code=302)
+        return RedirectResponse(get_actor(request).home(), status_code=302)
     csrf_token = secrets.token_hex(32)
     tpl = _login_env.get_template("login.html")
     response = HTMLResponse(tpl.render(csrf_token=csrf_token))
@@ -688,6 +720,28 @@ async def login_submit(request: Request) -> Response:
 
     form = await request.form()
     password = form.get("password", "").strip()
+    email = (form.get("email") or "").strip().lower()
+
+    if email:
+        # Team member: email + their own password. No 2FA (owner only).
+        from weeklyamp.web import team
+        from weeklyamp.web.deps import get_repo
+        try:
+            row = team.get_member_by_email(get_repo(), email)
+        except Exception:
+            logger.warning("Team member lookup failed", exc_info=True)
+            row = None
+        if row and row.get("is_active") and verify_password(password, row["password_hash"]):
+            _clear_attempts(ip)
+            _log_security_event(request, "team_login_success", email)
+            team.touch_login(get_repo(), row["id"])
+            response = RedirectResponse(team.actor_from_row(row).home(), status_code=302)
+            create_session(response, request, value=f"member:{row['id']}")
+            return response
+        _record_attempt(ip)
+        _log_security_event(request, "team_login_failure", email)
+        tpl = _login_env.get_template("login.html")
+        return HTMLResponse(tpl.render(error="Invalid email or password", email=email), status_code=401)
 
     admin_hash = _get_admin_hash()
     env_pw = os.environ.get("WEEKLYAMP_ADMIN_PASSWORD", "").strip()
@@ -944,6 +998,16 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     headers={"HX-Redirect": "/login"},
                 )
             return RedirectResponse("/login", status_code=302)
+
+        # Team members reach only their own areas (today: the AMP). Every
+        # other admin page sends them home, or is refused for a post.
+        from weeklyamp.web import team
+        actor = get_actor(request)
+        if not actor.allows_path(request.url.path):
+            if request.method == "GET" and not request.headers.get("HX-Request"):
+                return RedirectResponse(actor.home(), status_code=302)
+            return Response("Not available to your account.", status_code=403)
+        team.current_actor.set(actor)
 
         return await call_next(request)
 
