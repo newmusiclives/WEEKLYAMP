@@ -43,7 +43,7 @@
 
     <div style="padding:1rem;display:flex;gap:0.75rem">
         <button class="btn btn-primary btn-sm" disabled title="Coming soon: creates calendar entries from this plan">Accept Plan</button>
-        <button class="btn btn-sm" onclick="this.closest('.card').remove()">Dismiss</button>
+        <button class="btn btn-sm" type="button" data-dismiss-card>Dismiss</button>
     </div>
     {% else %}
     <div class="empty-state">

@@ -76,7 +76,7 @@ def test_owner_password_with_an_email_does_not_sign_in(site):
 
 @pytest.mark.parametrize("path", ["/dashboard", "/admin/feature-flags", "/admin/2fa", "/admin/change-password",
                                   "/admin/users/", "/subscribers/", "/webhooks/", "/admin/security-log",
-                                  "/revenue", "/admin/daily-action"])
+                                  "/revenue", "/admin/daily-action", "/admin/launch/"])
 def test_member_is_kept_out_of_everything_but_the_amp(site, path):
     client, repo = site
     _add(repo)

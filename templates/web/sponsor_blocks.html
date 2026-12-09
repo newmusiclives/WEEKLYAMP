@@ -42,8 +42,8 @@
 
 <!-- Tab-style section headers -->
 <div style="display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:0">
-    <button class="btn btn-ghost btn-sm" onclick="showTab('placements')" id="tab-placements" style="border-bottom:2px solid var(--accent);border-radius:0;font-weight:600">Placements</button>
-    <button class="btn btn-ghost btn-sm" onclick="showTab('directory')" id="tab-directory" style="border-radius:0">Sponsor Directory</button>
+    <button class="btn btn-ghost btn-sm" type="button" data-tab="placements" data-tab-group="sponsors" data-tab-prefix="section-" id="tab-placements" style="border-bottom:2px solid var(--accent);border-radius:0;font-weight:600">Placements</button>
+    <button class="btn btn-ghost btn-sm" type="button" data-tab="directory" data-tab-group="sponsors" data-tab-prefix="section-" id="tab-directory" style="border-radius:0">Sponsor Directory</button>
 </div>
 
 <!-- Placements tab -->
@@ -216,14 +216,4 @@
 
 </div><!-- end directory tab -->
 
-<script>
-function showTab(tab) {
-    document.getElementById('section-placements').style.display = tab === 'placements' ? '' : 'none';
-    document.getElementById('section-directory').style.display = tab === 'directory' ? '' : 'none';
-    document.getElementById('tab-placements').style.borderBottom = tab === 'placements' ? '2px solid var(--accent)' : 'none';
-    document.getElementById('tab-placements').style.fontWeight = tab === 'placements' ? '600' : '400';
-    document.getElementById('tab-directory').style.borderBottom = tab === 'directory' ? '2px solid var(--accent)' : 'none';
-    document.getElementById('tab-directory').style.fontWeight = tab === 'directory' ? '600' : '400';
-}
-</script>
 {% endblock %}

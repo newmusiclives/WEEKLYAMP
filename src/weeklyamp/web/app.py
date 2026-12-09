@@ -903,6 +903,9 @@ def create_app() -> FastAPI:
     app.include_router(setup_routes.router, prefix="/admin/setup")
     # v29+ admin user management
     app.include_router(users_routes.router, prefix="/admin/users")
+    # Launch checklist (owner only: members never reach /admin/launch)
+    from weeklyamp.web.routes import launch as launch_routes
+    app.include_router(launch_routes.router, prefix="/admin/launch")
     # A team member's own account page (their password)
     app.include_router(users_routes.account_router, prefix="/team")
     # v30+ city edition licensing

@@ -7,7 +7,8 @@ HOST="${HETZNER_HOST:-root@89.167.23.152}"
 cd "$(dirname "$0")/../.."
 
 echo "== sending code to $HOST"
-rsync -az --delete --exclude-from=.dockerignore --exclude 'test_*.html' ./ "$HOST:/opt/dispatch/app/"
+# P /data/**: never delete server-side files under data/ (the fact sheets ship; nothing else is removed).
+rsync -az --delete --filter 'P /data/**' --exclude-from=.dockerignore --exclude 'test_*.html' ./ "$HOST:/opt/dispatch/app/"
 
 echo "== building and restarting"
 ssh "$HOST" 'set -e

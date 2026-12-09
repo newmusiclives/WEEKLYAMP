@@ -87,7 +87,10 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
             yaml_data = yaml.safe_load(f) or {}
 
     # Build newsletter config
-    nl_data = yaml_data.get("newsletter", {})
+    nl_data = dict(yaml_data.get("newsletter", {}))
+    # Launch settings can come from the server's env file, no code change.
+    if os.getenv("WEEKLYAMP_SUPPORT_EMAIL"):
+        nl_data["support_email"] = os.environ["WEEKLYAMP_SUPPORT_EMAIL"].strip()
     newsletter = NewsletterConfig(**nl_data)
 
     # Build AI config with env overrides
@@ -188,7 +191,7 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
     # Analytics config (with tracking sub-config)
     analytics_data = yaml_data.get("analytics", {})
     analytics = AnalyticsConfig(
-        plausible_domain=analytics_data.get("plausible_domain", ""),
+        plausible_domain=os.getenv("WEEKLYAMP_PLAUSIBLE_DOMAIN", analytics_data.get("plausible_domain", "")),
         tracking_enabled=analytics_data.get("tracking_enabled", False),
         utm_auto_tag=analytics_data.get("utm_auto_tag", False),
         utm_source=analytics_data.get("utm_source", "truefans_newsletter"),

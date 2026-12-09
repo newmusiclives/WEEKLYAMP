@@ -32,7 +32,7 @@
         {% if poll.status != 'closed' %}
         <form method="post" action="/trivia/{{ poll.id }}/close" style="display:inline;">
             <button type="submit" class="btn btn-sm btn-danger"
-                    onclick="return confirm('Close this poll? No more votes will be accepted.')">
+                    data-confirm="Close this poll? No more votes will be accepted.">
                 Close Poll
             </button>
         </form>

@@ -1,6 +1,12 @@
 .git
 .env
-data/
+# data/: keep the verified-fact sheets (data/locales, data/artists) that
+# the hyperlocal and artist editions are written from; leave out the
+# local database and scratch files.
+data/*.db
+data/*.db-*
+data/*.bak
+data/preview.html
 *.db
 __pycache__
 *.pyc

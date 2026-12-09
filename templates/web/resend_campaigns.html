@@ -32,7 +32,7 @@
         <div style="display:flex;flex-direction:column;gap:0.75rem;max-width:600px">
             <div>
                 <label style="display:block;font-weight:600;margin-bottom:0.25rem">Published Issue</label>
-                <select name="issue_id" required style="width:100%;padding:0.5rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem" onchange="updateOriginalSubject(this)">
+                <select name="issue_id" required style="width:100%;padding:0.5rem;border:1px solid #d1d5db;border-radius:6px;font-size:0.95rem" data-fill-subject="#original-subject">
                     <option value="">-- Select an issue --</option>
                     {% for issue in issues %}
                     <option value="{{ issue.id }}" data-title="{{ issue.title | e }}">
@@ -179,21 +179,4 @@
     {% endif %}
 </div>
 
-<script>
-function updateOriginalSubject(select) {
-    var opt = select.options[select.selectedIndex];
-    var title = opt.getAttribute('data-title') || '';
-    document.getElementById('original-subject').value = title;
-}
-
-// Show the non-openers detail row when htmx loads content
-document.body.addEventListener('htmx:afterSwap', function(evt) {
-    var target = evt.detail.target;
-    if (target && target.id && target.id.startsWith('non-openers-')) {
-        var issueId = target.id.replace('non-openers-', '');
-        var row = document.getElementById('non-openers-row-' + issueId);
-        if (row) row.style.display = '';
-    }
-});
-</script>
 {% endblock %}

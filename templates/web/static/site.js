@@ -30,3 +30,14 @@ document.addEventListener('click', function (e) {
     done();
   }
 });
+
+// Subscribe page: highlight an edition card when its box is ticked, and
+// keep a click on a frequency pill from toggling the card's checkbox
+// (the pill's label sits inside the card's label).
+document.querySelectorAll('.edition-card').forEach(function (card) {
+  var cb = card.querySelector('input[name="editions"]');
+  if (cb) cb.addEventListener('change', function () { card.classList.toggle('checked', cb.checked); });
+});
+document.querySelectorAll('.freq-pill').forEach(function (pill) {
+  pill.addEventListener('click', function (e) { e.stopPropagation(); });
+});

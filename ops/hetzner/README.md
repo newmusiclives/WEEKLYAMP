@@ -32,6 +32,8 @@ Admin password still rotates through the `admin_settings` DB row, not env vars.
 
 ## Moving to truefansdispatch.com
 
+Shortcut: once the A records point here, `sh ops/hetzner/switch-domain.sh` does steps 2-3 and checks HTTPS. Admin Only → Launch Checklist shows what else is still missing.
+
 1. Point an A record at `89.167.23.152` (grey cloud / DNS only if it's on Cloudflare).
 2. In the hub repo's Caddyfile, change `dispatch.89-167-23-152.sslip.io` to `truefansdispatch.com, www.truefansdispatch.com`, copy it to
    `/opt/tfc-hub/app/ops/hetzner/Caddyfile`, then `docker exec tfc-hub-caddy-1 caddy reload --config /etc/caddy/Caddyfile`.

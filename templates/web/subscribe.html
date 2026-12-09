@@ -71,7 +71,7 @@
                             <div class="freq-picker">
                                 <span class="freq-picker-label">How often?</span>
                                 {% for freq, label in [(3, '3× / week'), (2, '2× / week'), (1, '1× / week')] %}
-                                <label class="freq-pill" onclick="event.stopPropagation()">
+                                <label class="freq-pill">
                                     <input type="radio" name="frequency_{{ ed.slug }}" value="{{ freq }}" {% if freq == 3 %}checked{% endif %}>
                                     <span class="freq-pill-label">{{ label }}</span>
                                 </label>
@@ -91,13 +91,5 @@
 
 {% include "partials/site_footer.html" %}
 
-    <script>
-    document.querySelectorAll('.edition-card').forEach(card => {
-        const cb = card.querySelector('input[name="editions"]');
-        cb.addEventListener('change', () => {
-            card.classList.toggle('checked', cb.checked);
-        });
-    });
-    </script>
 </body>
 </html>

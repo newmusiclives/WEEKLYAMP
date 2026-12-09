@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Launch Checklist — TrueFans DISPATCH{% endblock %}
+{% block nav_launch %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Launch Checklist</h2>
+    <p>Read live from this server's settings: {{ done }} of {{ total }} done. Secrets show only as set or missing.
+    Settings live in <code>/opt/dispatch/dispatch.env</code>; restart DISPATCH after changing it (<code>sh ops/hetzner/deploy.sh</code>).</p>
+</div>
+
+{% for group, items in groups.items() %}
+<div class="card" style="padding:1.25rem;margin-bottom:1.25rem;">
+    <h3 style="margin-top:0;">{{ group }}</h3>
+    {% for it in items %}
+    <div style="display:flex;gap:14px;align-items:flex-start;border-top:1px solid var(--border);padding:12px 0;">
+        <span class="badge {{ 'badge-approved' if it.ok else 'badge-pending' }}" style="min-width:64px;text-align:center;">{{ 'Done' if it.ok else 'To do' }}</span>
+        <div>
+            <strong>{{ it.title }}</strong>
+            <div class="text-muted" style="font-size:13px;margin-top:2px;">{{ it.detail }}</div>
+            {% if not it.ok %}<div style="font-size:13px;margin-top:6px;">{{ it.how }}</div>{% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}
