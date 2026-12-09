@@ -34,7 +34,8 @@
                     <span class="icon">&#128276;</span> Notifications
                 </a>
 
-                <div class="nav-section-label">Content</div>
+                <details class="nav-group" data-group="content">
+                <summary class="nav-section-label">Content</summary>
                 <a href="/research/" class="{% block nav_research %}{% endblock %}">
                     <span class="icon">&#128270;</span> Research
                 </a>
@@ -85,7 +86,9 @@
                 </a>
                 {% endif %}
 
-                <div class="nav-section-label">Planning</div>
+                </details>
+                <details class="nav-group" data-group="planning">
+                <summary class="nav-section-label">Planning</summary>
                 <a href="/sections/" class="{% block nav_sections %}{% endblock %}">
                     <span class="icon">&#9881;</span> Sections
                 </a>
@@ -109,7 +112,9 @@
                 </a>
                 {% endif %}
 
-                <div class="nav-section-label">Audience</div>
+                </details>
+                <details class="nav-group" data-group="audience">
+                <summary class="nav-section-label">Audience</summary>
                 <a href="/subscribers/" class="{% block nav_subscribers %}{% endblock %}">
                     <span class="icon">&#128101;</span> Subscribers
                 </a>
@@ -156,7 +161,9 @@
                     <span class="icon">&#127897;</span> Artist Newsletters
                 </a>
 
-                <div class="nav-section-label">Revenue</div>
+                </details>
+                <details class="nav-group" data-group="revenue">
+                <summary class="nav-section-label">Revenue</summary>
                 <a href="/sponsor-blocks/" class="{% block nav_sponsor_blocks %}{% endblock %}">
                     <span class="icon">&#128230;</span> Ad Blocks
                 </a>
@@ -196,7 +203,9 @@
                     <span class="icon">&#128200;</span> Revenue Calculator
                 </a>
 
-                <div class="nav-section-label">Marketing</div>
+                </details>
+                <details class="nav-group" data-group="marketing">
+                <summary class="nav-section-label">Marketing</summary>
                 <a href="/admin/marketing/" class="{% block nav_marketing %}{% endblock %}">
                     <span class="icon">&#128226;</span> Marketing Hub
                 </a>
@@ -216,7 +225,9 @@
                     <span class="icon">&#9881;</span> Automation
                 </a>
 
-                <div class="nav-section-label">Analytics</div>
+                </details>
+                <details class="nav-group" data-group="analytics">
+                <summary class="nav-section-label">Analytics</summary>
                 <a href="/admin/analytics/" class="{% block nav_analytics_hub %}{% endblock %}">
                     <span class="icon">&#128202;</span> Analytics Hub
                 </a>
@@ -229,7 +240,9 @@
                     <span class="icon">&#9202;</span> Send-Time Optimization
                 </a>
 
-                <div class="nav-section-label">Integrations</div>
+                </details>
+                <details class="nav-group" data-group="integrations">
+                <summary class="nav-section-label">Integrations</summary>
                 {% if ff("webhooks_inbound") %}
                 <a href="/webhooks/" class="{% block nav_webhooks %}{% endblock %}">
                     <span class="icon">&#128279;</span> Webhooks
@@ -274,6 +287,8 @@
                 </a>
                 {% endif %}
 
+                </details>
+
                 <div class="sidebar-divider">
                     <a href="/admin/change-password" class="{% block nav_change_password %}{% endblock %}">
                         <span class="icon">&#128274;</span> Change Password
@@ -293,64 +308,12 @@
                 </div>
             </nav>
         </aside>
-        <script>
-        // Restore sidebar scroll position *before first paint* — running
-        // this inline right after the <aside> means the browser has the
-        // scrollTop value set before it computes the initial scroll,
-        // so users don't see the sidebar flash to the top on every
-        // navigation. The end-of-body script registers the scroll/click
-        // handlers that keep the stored value fresh.
-        (function() {
-            try {
-                var s = document.getElementById('sidebar');
-                var saved = sessionStorage.getItem('sidebarScrollTop');
-                if (s && saved !== null) s.scrollTop = parseInt(saved, 10) || 0;
-            } catch (e) { /* storage blocked — fail silent */ }
-        })();
-        </script>
+        <script src="/static/sidebar.js"></script>
 
         <main class="main">
             {% block pipeline %}{% endblock %}
             {% block content %}{% endblock %}
         </main>
     </div>
-    <script>
-    (function() {
-        var btn = document.getElementById('hamburger');
-        var sidebar = document.getElementById('sidebar');
-        var overlay = document.getElementById('sidebar-overlay');
-        function toggle() {
-            sidebar.classList.toggle('open');
-            overlay.classList.toggle('open');
-            btn.classList.toggle('active');
-        }
-        function close() {
-            sidebar.classList.remove('open');
-            overlay.classList.remove('open');
-            btn.classList.remove('active');
-        }
-        btn.addEventListener('click', toggle);
-        overlay.addEventListener('click', close);
-        // Close sidebar when a nav link is clicked on mobile
-        sidebar.querySelectorAll('nav a').forEach(function(a) {
-            a.addEventListener('click', close);
-        });
-
-        // Capture sidebar scroll position so the inline pre-paint
-        // restore script (just after <aside>) has a fresh value on the
-        // next navigation.
-        var SCROLL_KEY = 'sidebarScrollTop';
-        sidebar.addEventListener('scroll', function() {
-            try { sessionStorage.setItem(SCROLL_KEY, sidebar.scrollTop); } catch (e) {}
-        });
-        // Also capture the instant a nav link is clicked, in case the
-        // scroll event hasn't fired yet for the final position.
-        sidebar.querySelectorAll('nav a').forEach(function(a) {
-            a.addEventListener('click', function() {
-                try { sessionStorage.setItem(SCROLL_KEY, sidebar.scrollTop); } catch (e) {}
-            });
-        });
-    })();
-    </script>
 </body>
 </html>

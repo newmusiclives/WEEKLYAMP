@@ -1004,3 +1004,12 @@ code, pre, kbd { font-family: var(--font-mono); }
 /* Controls and links take the green. */
 input[type=range] { accent-color: var(--accent); padding: 0; border: 0; background: transparent; box-shadow: none; }
 .main a:not(.btn):not(.badge) { color: var(--accent); }
+
+/* Sidebar: each section is a collapsible group (<details>). */
+.nav-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none; border-radius: 999px; }
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group > summary::after { content: "\25B8"; font-size: 11px; transition: transform .15s ease; }
+.nav-group[open] > summary::after { transform: rotate(90deg); }
+.nav-group > summary:hover { background: rgba(255, 255, 255, .6); }
+.nav-group > a { margin-top: 2px; }
+.nav-group:has(a.active):not([open]) > summary { color: var(--text) !important; }
