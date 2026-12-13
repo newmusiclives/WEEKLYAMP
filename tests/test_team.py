@@ -206,6 +206,29 @@ def test_writer_adds_an_original_but_cannot_approve_or_send(site, amp_cfg):
     assert amp.get_issue_for_date(repo, date(2027, 2, 3)) is None
 
 
+def test_editor_can_generate_amp_and_saturday_issues(site, amp_cfg):
+    client, repo = site
+    _add(repo, role="editor")
+    iid = _issue(repo, amp_cfg)
+    _login(client, "john@example.com")
+    page = client.get("/admin/amp").text
+    assert "Research &amp; write the issue" in page
+    assert "Research &amp; write the Saturday issue" in page
+    assert "Rewrite whole issue" in client.get(f"/admin/amp/{iid}").text
+    # Sending to subscribers stays with the owner.
+    h = _csrf(client)
+    assert "Ask Paul" in client.post(f"/admin/amp/{iid}/send", headers=h).text
+
+
+def test_writer_cannot_generate(site, amp_cfg):
+    client, repo = site
+    _add(repo, role="writer")
+    _login(client, "john@example.com")
+    page = client.get("/admin/amp").text
+    assert "Research &amp; write the issue" not in page
+    assert "Research &amp; write the Saturday issue" not in page
+
+
 def test_editor_can_approve_and_edits_are_attributed(site, amp_cfg):
     client, repo = site
     _add(repo, role="editor")

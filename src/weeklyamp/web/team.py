@@ -23,9 +23,9 @@ AREAS: dict[str, dict] = {
 ROLES: dict[str, dict] = {
     "editor": {
         "label": "Editor",
-        "about": "Writes and edits, rewrites single sections with AI, approves issues, "
-                 "pushes Beehiiv drafts and sends test emails.",
-        "perms": {"write", "edit", "rewrite", "approve", "beehiiv", "test"},
+        "about": "Generates new issues (AMP and Saturday), writes and edits, rewrites sections "
+                 "or whole issues with AI, approves issues, pushes Beehiiv drafts and sends test emails.",
+        "perms": {"write", "edit", "rewrite", "approve", "beehiiv", "test", "generate"},
     },
     "writer": {
         "label": "Writer",
