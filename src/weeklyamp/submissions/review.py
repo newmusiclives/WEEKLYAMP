@@ -77,6 +77,12 @@ class SubmissionReviewer:
             ai_model=model,
             prompt_used=f"Artist submission: {sub['artist_name']}",
         )
+        from weeklyamp.content import factcheck as _fc
+        _fc.check_new_draft(self.repo, self.config, draft_id, [_fc.SourceDoc(
+            f"Submission from {sub['artist_name']} (their own account)",
+            sub.get("artist_website", "") or "",
+            "\n".join(f"{k}: {v}" for k, v in sub.items() if isinstance(v, str) and v),
+            "business")])
 
         self.repo.update_submission(submission_id, draft_id=draft_id, review_state="published")
         return draft_id

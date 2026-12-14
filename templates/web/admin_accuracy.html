@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Accuracy — TrueFans DISPATCH{% endblock %}
+{% block nav_accuracy %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Accuracy</h2>
+    <p>Every section is checked against the sources its writer was given before it can be approved,
+    assembled or sent. Failed or unsupported claims block it until they're removed or a person confirms them.
+    Checking is <strong>{{ 'on' if config.factcheck.enforce else 'OFF' }}</strong>; the independent checker is
+    <code>{{ config.factcheck.model }}</code> (the writer is <code>{{ config.ai.model }}</code>).</p>
+</div>
+
+<div class="card" style="padding:1.25rem;margin-bottom:1.25rem;">
+    <h3 style="margin-top:0;">So far</h3>
+    <table style="width:100%;font-size:14px;">
+        <tr><td>Fact-check runs</td><td style="text-align:right"><strong>{{ stats.runs }}</strong></td></tr>
+        <tr><td>Claims checked</td><td style="text-align:right"><strong>{{ stats.claims_checked }}</strong></td></tr>
+        <tr><td>Claims stopped (failed, unsupported or contradicted)</td><td style="text-align:right"><strong>{{ stats.claims_blocked }}</strong></td></tr>
+        <tr><td>Stopped claims a person confirmed</td><td style="text-align:right"><strong>{{ stats.confirmed_by_person }}</strong></td></tr>
+        <tr><td>Claims removed and listed as "couldn't verify"</td><td style="text-align:right"><strong>{{ stats.removed_as_gaps }}</strong></td></tr>
+        <tr><td>Errors that reached readers (corrections)</td><td style="text-align:right"><strong>{{ stats.reader_corrections }}</strong></td></tr>
+    </table>
+</div>
+
+<div class="card" style="padding:1.25rem;margin-bottom:1.25rem;">
+    <h3 style="margin-top:0;">Log a correction</h3>
+    <p class="text-muted" style="font-size:13px;">Something wrong got out. Log it here, run the correction in the next issue, and note which check should have caught it.</p>
+    <form method="post" action="/admin/accuracy/corrections" style="display:grid;gap:10px;max-width:640px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div style="display:flex;gap:10px;">
+            <input name="issue_id" placeholder="Issue id (optional)" style="flex:1">
+            <input name="section_slug" placeholder="Section (optional)" style="flex:1">
+        </div>
+        <textarea name="what_was_wrong" required rows="2" placeholder="What was wrong"></textarea>
+        <textarea name="correction" required rows="2" placeholder="The correction, as it will run"></textarea>
+        <div style="display:flex;gap:10px;">
+            <input name="reported_by" placeholder="Reported by (optional)" style="flex:1">
+            <select name="caught_by"><option value="reader">Caught by a reader</option><option value="team">Caught by us</option><option value="source">Caught by the source</option></select>
+        </div>
+        <div><button class="btn btn-primary btn-sm">Log correction</button></div>
+    </form>
+</div>
+
+<div class="card" style="padding:1.25rem;">
+    <h3 style="margin-top:0;">Corrections log</h3>
+    {% if not corrections %}<p class="text-muted">None yet.</p>{% endif %}
+    {% for c in corrections %}
+    <div style="border-top:1px solid var(--border);padding:10px 0;font-size:14px;">
+        <div class="text-muted" style="font-size:12px;">{{ c.created_at }}{% if c.issue_id %} &middot; issue {{ c.issue_id }}{% endif %}{% if c.section_slug %} &middot; {{ c.section_slug }}{% endif %} &middot; caught by {{ c.caught_by }}{% if c.reported_by %} ({{ c.reported_by }}){% endif %}</div>
+        <div><strong>Wrong:</strong> {{ c.what_was_wrong }}</div>
+        <div><strong>Correction:</strong> {{ c.correction }}</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -10,6 +10,7 @@ from weeklyamp.content.past_use import draft_without_repeats
 from weeklyamp.content.prompts import build_prompt
 from weeklyamp.content.sections import get_section_slugs
 from weeklyamp.core.models import WORD_COUNT_MAX_TOKENS
+from weeklyamp.content import factcheck as _fc
 from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
@@ -86,7 +87,14 @@ async def generate(section_slug: str = Form("")):
             )
         else:
             raw_items = repo.get_unused_content(section_slug=slug, limit=3)
-            reference = "\n\n".join(f"- {i['title']}: {i['summary']}" for i in raw_items[:3]) if raw_items else ""
+        refs = inputs[0].get("reference_urls", "") if inputs else ""
+        if slug == "ps_from_ps":
+            pack = [_fc.SourceDoc(f"This issue's {d['section_slug']} section", "", d["content"], "notes")
+                    for d in edition_drafts if d["section_slug"] != "ps_from_ps"]
+        else:
+            pack = _fc.pack_from_items(raw_items, notes, refs)
+            reference = "\n\n".join(f"[{n}] {p.title} {p.url}\n{p.text[:3000]}"
+                                      for n, p in enumerate(pack, 1))
 
         # Look up word count settings for this section
         section = repo.get_section(slug)
@@ -97,12 +105,13 @@ async def generate(section_slug: str = Form("")):
         prompt = build_prompt(
             slug, topic, notes, reference, cfg.newsletter.name,
             target_word_count=target_wc, word_count_label=wc_label,
-        )
+        ) + _fc.ACCURACY_RULE
         try:
             (content, model), prompt = draft_without_repeats(
                 repo, slug, issue_id, prompt,
                 lambda p, _mt=max_tokens: generate_draft(p, cfg, max_tokens_override=_mt))
-            repo.create_draft(issue_id, slug, content, model, prompt[:2000])
+            new_id = repo.create_draft(issue_id, slug, content, model, prompt[:2000])
+            _fc.check_new_draft(repo, cfg, new_id, pack)
             if slug != "ps_from_ps":
                 for item in raw_items or []:
                     repo.mark_content_used(item["id"])
@@ -139,6 +148,12 @@ async def save_draft(section_slug: str, content: str = Form(...)):
     draft = repo.get_latest_draft(issue["id"], section_slug)
     if draft:
         repo.update_draft_content(draft["id"], content)
+        out = _fc.run_factcheck(repo, get_config(), draft["id"], trigger="edit")
+        if out.status != "passed":
+            return render("partials/alert.html",
+                message=f"Draft saved. Fact-check: {len(out.blockers)} claim(s) need attention "
+                        "before it can be approved; see the Review page.", level="warning")
+        return render("partials/alert.html", message="Draft saved and fact-checked: all clear.", level="success")
     return render("partials/alert.html", message="Draft saved!", level="success")
 
 

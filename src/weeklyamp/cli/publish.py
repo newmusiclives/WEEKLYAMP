@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from weeklyamp.content import factcheck as _fc
+
 import tempfile
 import webbrowser
 from pathlib import Path
@@ -27,6 +29,13 @@ def assemble() -> None:
     issue = repo.get_current_issue()
     if not issue:
         console.print("[red]No current issue.[/red]")
+        raise typer.Exit(1)
+
+    reasons = _fc.issue_gate(repo, issue["id"], cfg)
+    if reasons:
+        console.print("[red]Can't assemble: these sections haven't passed their fact-check.[/red]")
+        for r in reasons[:20]:
+            console.print(f"  - {r}")
         raise typer.Exit(1)
 
     console.print(f"[bold]Assembling Issue #{issue['issue_number']}...[/bold]")
@@ -98,6 +107,15 @@ def push(
         title += f" — {issue['title']}"
 
     if send:
+        if _fc.enforcing(cfg):
+            console.print("[bold]Re-checking every section against today's date and fresh sources...[/bold]")
+            reasons = _fc.issue_gate(repo, issue["id"], cfg) + _fc.presend_recheck(
+                repo, cfg, issue["id"], refetch=cfg.factcheck.presend_refetch)
+            if reasons:
+                console.print("[red]Not sent: the pre-send fact-check found problems.[/red]")
+                for r in reasons[:20]:
+                    console.print(f"  - {r}")
+                raise typer.Exit(1)
         console.print("[bold]Sending newsletter via SMTP...[/bold]")
         recipients = repo.get_subscribers("active")
         sender = SMTPSender(cfg.email)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from weeklyamp.content import factcheck as _fc
 from typing import Optional
 
 from weeklyamp.content.generator import generate_draft
@@ -44,7 +45,8 @@ def auto_draft_from_research(
         title = item.get("title", "Untitled")
         summary = item.get("summary", "")
         url = item.get("url", "")
-        context_parts.append(f"Title: {title}\nSummary: {summary}\nURL: {url}\n")
+        text = (item.get("full_text") or summary or "")[:3000]
+        context_parts.append(f"Title: {title}\nURL: {url}\n{text}\n")
 
     research_context = "\n---\n".join(context_parts)
 
@@ -62,7 +64,7 @@ def auto_draft_from_research(
         f"Use the following research sources as inspiration and reference:\n\n"
         f"{research_context}\n\n"
         f"Write approximately {target_words} words. Be engaging, informative, and cite sources where relevant."
-    )
+    ) + _fc.ACCURACY_RULE
 
     (content, model_used), prompt = draft_without_repeats(
         repo, section_slug, issue_id, prompt, lambda p: generate_draft(p, config))
@@ -74,6 +76,8 @@ def auto_draft_from_research(
     draft_id = repo.create_draft(
         issue_id, section_slug, content, ai_model=model_used, prompt_used=prompt[:500]
     )
+
+    _fc.check_new_draft(repo, config, draft_id, _fc.pack_from_items(content_items))
 
     # Mark research content as used
     for item in content_items:

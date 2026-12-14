@@ -2081,6 +2081,76 @@ CREATE TABLE IF NOT EXISTS team_members (
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (59);
 """,
+    60: """
+-- v60: Accuracy guardrails (content/factcheck.py). Every section is checked
+-- against the sources its writer was given; failed or unsupported claims
+-- block approval, assembly and sending until removed or confirmed by a person.
+CREATE TABLE IF NOT EXISTS draft_sources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    draft_id INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'research',
+    source_text TEXT NOT NULL DEFAULT '',
+    fetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_draft_sources_draft ON draft_sources(draft_id);
+
+CREATE TABLE IF NOT EXISTS factcheck_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    draft_id INTEGER NOT NULL,
+    content_hash TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'blocked',
+    trigger TEXT NOT NULL DEFAULT '',
+    source_count INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_factcheck_runs_draft ON factcheck_runs(draft_id, id);
+
+CREATE TABLE IF NOT EXISTS claim_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL,
+    draft_id INTEGER NOT NULL,
+    claim TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'other',
+    verdict TEXT NOT NULL DEFAULT 'unsupported',
+    method TEXT NOT NULL DEFAULT 'rule',
+    detail TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    evidence TEXT NOT NULL DEFAULT '',
+    resolved INTEGER NOT NULL DEFAULT 0,
+    resolution TEXT NOT NULL DEFAULT '',
+    resolved_by TEXT NOT NULL DEFAULT '',
+    resolution_note TEXT NOT NULL DEFAULT '',
+    resolved_at TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_claim_checks_run ON claim_checks(run_id);
+CREATE INDEX IF NOT EXISTS idx_claim_checks_draft ON claim_checks(draft_id);
+
+CREATE TABLE IF NOT EXISTS verification_gaps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_id INTEGER NOT NULL,
+    draft_id INTEGER NOT NULL,
+    section_slug TEXT NOT NULL DEFAULT '',
+    claim TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_verification_gaps_issue ON verification_gaps(issue_id);
+
+CREATE TABLE IF NOT EXISTS corrections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_id INTEGER,
+    section_slug TEXT NOT NULL DEFAULT '',
+    what_was_wrong TEXT NOT NULL DEFAULT '',
+    correction TEXT NOT NULL DEFAULT '',
+    reported_by TEXT NOT NULL DEFAULT '',
+    caught_by TEXT NOT NULL DEFAULT 'reader',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (60);
+""",
 }
 
 

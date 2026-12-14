@@ -686,6 +686,20 @@ class AIConfig(BaseModel):
     max_sections_per_issue: int = 15
 
 
+class FactCheckConfig(BaseModel):
+    """Accuracy guardrails (``weeklyamp.content.factcheck``).
+
+    ``enforce`` makes failed or unsupported claims block approval, assembly
+    and sending. ``model`` is the independent checker: deliberately not the
+    writer's model, so the draft is checked by something that didn't write it.
+    """
+    enforce: bool = True
+    ai_check: bool = True
+    model: str = "claude-sonnet-5-5"
+    max_tokens: int = 6000
+    presend_refetch: bool = True
+
+
 class GHLConfig(BaseModel):
     api_key: str = ""
     location_id: str = ""
@@ -1318,6 +1332,7 @@ class RateLimitConfig(BaseModel):
 class AppConfig(BaseModel):
     newsletter: NewsletterConfig = Field(default_factory=NewsletterConfig)
     ai: AIConfig = Field(default_factory=AIConfig)
+    factcheck: FactCheckConfig = Field(default_factory=FactCheckConfig)
     ghl: GHLConfig = Field(default_factory=GHLConfig)
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
     sponsor_slots: SponsorSlotsConfig = Field(default_factory=SponsorSlotsConfig)

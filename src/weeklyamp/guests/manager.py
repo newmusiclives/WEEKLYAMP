@@ -129,6 +129,9 @@ class GuestArticleManager:
             ai_model="guest",
             prompt_used=f"Guest article by {article['author_name']}",
         )
+        from weeklyamp.content import factcheck as _fc
+        _fc.check_new_draft(self.repo, self.config, draft_id, [],
+                            author=article["author_name"])
 
         self.repo.update_guest_article(article_id, draft_id=draft_id)
         return draft_id

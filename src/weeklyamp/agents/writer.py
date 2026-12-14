@@ -9,6 +9,7 @@ from weeklyamp.content.past_use import draft_without_repeats
 from weeklyamp.agents.base import AgentBase
 from weeklyamp.content.generator import generate_draft_with_usage
 from weeklyamp.content.images import ensure_images
+from weeklyamp.content.factcheck import SourceDoc, fetch_reference, run_factcheck, save_source_pack
 from weeklyamp.core.config import get_prompt_template
 from weeklyamp.core.models import WORD_COUNT_MAX_TOKENS
 from weeklyamp.research.locale_facts import (
@@ -69,8 +70,8 @@ class WriterAgent(AgentBase):
 
         If `locale_slug` is set, the writer is constrained to a verified facts
         sheet (data/locales/<slug>.yaml) and the resulting draft is audited
-        against that sheet. Audit findings are logged and returned but do not
-        block the draft — a human reviews them.
+        against that sheet. Every draft, local or not, is then fact-checked
+        (content/factcheck.py); failures block approval, not saving.
         """
         if not issue_id or not section_slug:
             return {"error": "issue_id and section_slug required"}
@@ -92,8 +93,30 @@ class WriterAgent(AgentBase):
 
         # Get relevant research content
         content_items = self.repo.get_unused_content(section_slug, limit=3)
-        reference_content = "\n".join(
-            f"- {c['title']}: {c['summary'][:200]}" for c in content_items
+        # The source pack: everything the writer may draw on, saved with the
+        # draft so the fact-check (content/factcheck.py) checks against the
+        # same material. The writer used to see 200-character snippets, which
+        # left it filling gaps from memory; it now gets the text itself.
+        source_pack = [
+            SourceDoc(c.get("title") or c.get("url", ""), c.get("url", "") or "",
+                      (c.get("full_text") or c.get("summary") or "")[:6000], "research")
+            for c in content_items
+        ]
+        for url in [u.strip() for u in (refs or "").split("\n") if u.strip()]:
+            fetched = fetch_reference(url)
+            if fetched is not None:
+                source_pack.append(fetched)
+        if notes.strip():
+            source_pack.append(SourceDoc("Editor's notes for this section", "", notes, "notes"))
+        reference_content = "\n\n".join(
+            f"[{i}] {s.title} {s.url}\n{s.text[:3000]}" for i, s in enumerate(source_pack, 1)
+        )
+        source_rule = (
+            "\n\nACCURACY RULE: use only facts that appear in the reference material above. "
+            "Every name, date, weekday, time, price, number and quote must come from it, and "
+            "quotes must be word for word. If something you'd like to say isn't there, leave "
+            "it out. Every section is fact-checked against this material before it can be "
+            "published, and anything not in it will be removed."
         )
 
         # Build prompt
@@ -101,6 +124,7 @@ class WriterAgent(AgentBase):
         prompt = prompt.replace("{{topic}}", topic)
         prompt = prompt.replace("{{notes}}", notes)
         prompt = prompt.replace("{{reference_content}}", reference_content or refs)
+        prompt += source_rule
 
         # Determine max tokens from word count label
         wc_label = section.get("word_count_label", "medium")
@@ -118,6 +142,8 @@ class WriterAgent(AgentBase):
         if locale_slug:
             try:
                 locale_context = build_writer_context(locale_slug)
+                source_pack.append(SourceDoc(f"Verified fact sheet: {locale_slug}", "",
+                                             locale_context, "factsheet"))
                 agent_system_prompt = (
                     f"{locale_context}\n\n{agent_system_prompt}".strip()
                 )
@@ -167,6 +193,16 @@ class WriterAgent(AgentBase):
             prompt_used=prompt[:500],
         )
 
+        # Save the source pack and fact-check the draft. The check never
+        # stops the draft being saved; it stops it being approved.
+        save_source_pack(self.repo, draft_id, source_pack)
+        try:
+            check = run_factcheck(self.repo, self.config, draft_id, trigger="draft")
+            factcheck_summary = {"status": check.status, "blockers": len(check.blockers),
+                                 "claims": len(check.claims)}
+        except Exception as exc:
+            factcheck_summary = {"status": "error", "error": str(exc)}
+
         # Mark content as used
         for c in content_items:
             self.repo.mark_content_used(c["id"])
@@ -177,6 +213,7 @@ class WriterAgent(AgentBase):
             "draft_id": draft_id,
             "section": section_slug,
             "word_count": len(content.split()),
+            "factcheck": factcheck_summary,
         }
 
         if locale_slug and not locale_load_error:
@@ -233,6 +270,7 @@ class WriterAgent(AgentBase):
 
         content, model, tokens_used = generate_draft_with_usage(prompt, self.config)
         self.repo.update_draft_content(draft_id, content)
+        run_factcheck(self.repo, self.config, draft_id, trigger="rewrite")
         self.log_output(task_id, "rewrite", content, tokens_used=tokens_used)
 
         return {"draft_id": draft_id, "rewritten": True}
@@ -259,6 +297,7 @@ class WriterAgent(AgentBase):
             prompt, self.config, max_tokens_override=1500
         )
         self.repo.update_draft_content(draft_id, content)
+        run_factcheck(self.repo, self.config, draft_id, trigger="rewrite")
         self.log_output(task_id, "tone_adapt", content, tokens_used=tokens_used)
 
         return {"draft_id": draft_id, "tone_adapted": True}

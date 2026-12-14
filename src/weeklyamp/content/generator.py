@@ -35,7 +35,27 @@ _SAMPLING_REJECTED_PREFIXES: tuple[str, ...] = (
     "claude-sonnet-5",
     "claude-fable-5",
     "claude-mythos-5",
+    "claude-haiku-5",
 )
+
+# How to send "thinking off" differs by model (checked against the API
+# reference 2026-12-13): Sonnet 5.5 rejects {"type": "disabled"} and wants
+# {"type": "between_tools"}; Opus 5.5 and the Fable/Mythos 5.x models can't
+# turn thinking off at all, so the parameter is left out.
+_THINKING_BETWEEN_TOOLS_PREFIXES: tuple[str, ...] = ("claude-sonnet-5-5",)
+_THINKING_ALWAYS_ON_PREFIXES: tuple[str, ...] = ("claude-opus-5-5", "claude-fable-5", "claude-mythos-5")
+
+
+def thinking_param(model: str, mode: str) -> Optional[dict]:
+    """The ``thinking`` value to send for *mode* on *model*, or None to omit it."""
+    name = (model or "").strip().lower()
+    mode = (mode or "disabled").strip()
+    if mode == "disabled":
+        if name.startswith(_THINKING_BETWEEN_TOOLS_PREFIXES):
+            return {"type": "between_tools"}
+        if name.startswith(_THINKING_ALWAYS_ON_PREFIXES):
+            return None
+    return {"type": mode}
 
 
 def supports_sampling_params(model: str) -> bool:
@@ -147,8 +167,9 @@ def _generate_anthropic(
         # a single budget covering thinking *and* the response. For section
         # prose we want the whole budget spent on prose, and a predictable
         # cost per draft, so thinking is off unless config asks for it.
-        thinking = (getattr(config.ai, "thinking", "") or "disabled").strip()
-        kwargs["thinking"] = {"type": thinking}
+        thinking = thinking_param(model, getattr(config.ai, "thinking", "") or "disabled")
+        if thinking is not None:
+            kwargs["thinking"] = thinking
     if system_prompt:
         kwargs["system"] = system_prompt
 

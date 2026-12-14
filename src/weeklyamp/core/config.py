@@ -21,6 +21,7 @@ from weeklyamp.core.models import (
     AudioConfig,
     CommunityConfig,
     DailyActionConfig,
+    FactCheckConfig,
     DataProductConfig,
     DeliverabilityConfig,
     EditionMarketsConfig,
@@ -378,6 +379,7 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
     # These two blocks were in default.yaml but never read, so edits to
     # them silently did nothing.
     daily_action = DailyActionConfig(**(yaml_data.get("daily_action", {}) or {}))
+    factcheck = FactCheckConfig(**(yaml_data.get("factcheck", {}) or {}))
     license_revenue = LicenseRevenueConfig(**(yaml_data.get("license_revenue", {}) or {}))
 
     features: dict[str, bool] = {
@@ -427,6 +429,7 @@ def load_config(config_path: Optional[str] = None) -> AppConfig:
         rate_limits=rate_limits,
         amp=amp,
         daily_action=daily_action,
+        factcheck=factcheck,
         license_revenue=license_revenue,
         features=features,
         db_path=db_path,

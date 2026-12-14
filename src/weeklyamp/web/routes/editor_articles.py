@@ -139,7 +139,11 @@ async def assign_to_issue(article_id: int):
             ai_model="editor",
             prompt_used=f"Editor article by {article['author_name']}: {article['title']}",
         )
-        # Auto-approve editor articles
+        # Editor articles are signed pieces: dates and events are still
+        # checked, and the hard stop still applies at assembly and send.
+        from weeklyamp.content import factcheck as _fc
+        from weeklyamp.web.deps import get_config
+        _fc.check_new_draft(repo, get_config(), draft_id, [], author=article["author_name"] or "an editor")
         repo.update_draft_status(draft_id, "approved")
         repo.update_editor_article(article_id, status="assigned", draft_id=draft_id)
         message = f"Draft created and approved for Issue #{article['target_issue_id']}."

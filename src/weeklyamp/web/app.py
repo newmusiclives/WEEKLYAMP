@@ -391,6 +391,8 @@ def create_app() -> FastAPI:
         "corrales": ("demo_corrales_artist.html", "Corrales Artist Edition", "Local edition — Corrales, NM"),
         "sugar-lime-blue": ("demo_sugar_lime_blue.html", "Sugar Lime Blue Edition", "Artist-specific edition"),
         "daily-action": ("demo_daily_action.html", "Single Daily Action", "Daily &mdash; one action for artists, thirty seconds to read"),
+        "local-business": ("demo_local_business_corrales.html", "Local Business Edition",
+                           "Local businesses that back local music &mdash; Corrales, NM"),
     }
 
     @app.get("/sample/{edition}")
@@ -906,6 +908,9 @@ def create_app() -> FastAPI:
     # Launch checklist (owner only: members never reach /admin/launch)
     from weeklyamp.web.routes import launch as launch_routes
     app.include_router(launch_routes.router, prefix="/admin/launch")
+    # Accuracy guardrails: stats and the corrections log (owner only)
+    from weeklyamp.web.routes import accuracy as accuracy_routes
+    app.include_router(accuracy_routes.router, prefix="/admin/accuracy")
     # A team member's own account page (their password)
     app.include_router(users_routes.account_router, prefix="/team")
     # v30+ city edition licensing

@@ -21,6 +21,7 @@
 {% if d %}
 {% set section = sec %}
 {% set draft = d %}
+{% set fc = fc_map.get(sec.slug) %}
 <div id="review-{{ sec.slug }}">
     {% include "partials/review_card.html" with context %}
 </div>

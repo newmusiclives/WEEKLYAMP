@@ -157,13 +157,22 @@ class EditorInChiefAgent(AgentBase):
         if not issue_id:
             return {"error": "No issue_id provided"}
 
+        from weeklyamp.content import factcheck as _fc
+
         drafts = self.repo.get_drafts_for_issue(issue_id)
         approved = 0
+        held: dict[str, list[str]] = {}
         for draft in drafts:
             if draft["status"] == "pending":
+                # The agent never approves past the fact-check: held sections
+                # wait for a person on the Review page.
+                reasons = _fc.draft_gate(self.repo, draft) if _fc.enforcing(self.config) else []
+                if reasons:
+                    held[draft["section_slug"]] = reasons
+                    continue
                 self.repo.update_draft_status(draft["id"], "approved")
                 approved += 1
 
         self.repo.update_issue_status(issue_id, "reviewing")
-        self.log_output(task_id, "approval", json.dumps({"approved": approved}))
-        return {"approved": approved, "issue_id": issue_id}
+        self.log_output(task_id, "approval", json.dumps({"approved": approved, "held": held}))
+        return {"approved": approved, "held_for_factcheck": held, "issue_id": issue_id}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from weeklyamp.content import factcheck as _fc
+
 from weeklyamp.delivery.templates import for_web
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
@@ -56,6 +58,13 @@ async def assemble(preheader_text: str = Form("")):
     issue = repo.get_current_issue()
     if not issue:
         return render("partials/alert.html", message="No current issue.", level="error")
+
+    reasons = _fc.issue_gate(repo, issue["id"], cfg)
+    if reasons:
+        return render("partials/alert.html",
+            message="Can't assemble: these sections haven't passed their fact-check. "
+                    + " | ".join(reasons[:12]) + " — fix them on the Review page.",
+            level="error")
 
     try:
         html, plain = assemble_newsletter(repo, issue["id"], cfg, preheader_text=preheader_text)
@@ -122,6 +131,16 @@ async def push():
 
     if not assembled:
         return render("partials/alert.html", message="Not assembled yet.", level="error")
+
+    # Hard stop + pre-send re-check: today's date, freshly fetched sources.
+    if _fc.enforcing(cfg):
+        reasons = _fc.issue_gate(repo, issue["id"], cfg) + _fc.presend_recheck(
+            repo, cfg, issue["id"], refetch=cfg.factcheck.presend_refetch)
+        if reasons:
+            return render("partials/alert.html",
+                message="Not sent: the pre-send fact-check found problems. "
+                        + " | ".join(reasons[:12]) + " — fix them on the Review page, then re-assemble.",
+                level="error")
 
     if cfg.ghl.send_email:
         return _push_via_ghl(cfg, repo, issue, assembled)

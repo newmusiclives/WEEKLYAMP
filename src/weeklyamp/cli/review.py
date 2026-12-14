@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from weeklyamp.content import factcheck as _fc
+
 import os
 import subprocess
 import tempfile
@@ -62,6 +64,13 @@ def interactive_review(ctx: typer.Context) -> None:
         )
 
         if action == "approve":
+            reasons = _fc.draft_gate(repo, draft) if _fc.enforcing(cfg) else []
+            if reasons:
+                console.print("  [red]Can't approve: fact-check hasn't passed.[/red]")
+                for r in reasons[:8]:
+                    console.print(f"    - {r}")
+                console.print("  Fix it on the web Review page (re-check, remove or confirm).\n")
+                continue
             repo.update_draft_status(draft["id"], "approved")
             console.print(f"  [green]Approved![/green]\n")
         elif action == "reject":
@@ -72,7 +81,8 @@ def interactive_review(ctx: typer.Context) -> None:
             new_content = _open_in_editor(draft["content"])
             if new_content and new_content != draft["content"]:
                 repo.update_draft_content(draft["id"], new_content)
-                console.print(f"  [blue]Updated.[/blue]\n")
+                _fc.run_factcheck(repo, cfg, draft["id"], trigger="edit")
+                console.print(f"  [blue]Updated and re-checked.[/blue]\n")
             else:
                 console.print(f"  [dim]No changes.[/dim]\n")
         else:
@@ -103,6 +113,12 @@ def approve(
         console.print(f"[red]No draft for {section}.[/red]")
         raise typer.Exit(1)
 
+    reasons = _fc.draft_gate(repo, draft) if _fc.enforcing(cfg) else []
+    if reasons:
+        console.print(f"[red]Can't approve {section}: fact-check hasn't passed.[/red]")
+        for r in reasons[:8]:
+            console.print(f"  - {r}")
+        raise typer.Exit(1)
     repo.update_draft_status(draft["id"], "approved")
     console.print(f"[green]Approved[/green] draft for [cyan]{section}[/cyan] (v{draft['version']})")
 
@@ -151,6 +167,7 @@ def edit(
     new_content = _open_in_editor(draft["content"])
     if new_content and new_content != draft["content"]:
         repo.update_draft_content(draft["id"], new_content)
+        _fc.run_factcheck(repo, cfg, draft["id"], trigger="edit")
         console.print(f"[green]Draft updated[/green] for [cyan]{section}[/cyan]")
     else:
         console.print("[dim]No changes made.[/dim]")

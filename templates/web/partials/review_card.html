@@ -28,9 +28,68 @@
         {{ draft.content | markdown | safe }}
     </div>
 
+    {% if fc %}
+    <div class="fc-report" style="margin-bottom:14px;padding:12px 14px;border-radius:8px;border:1px solid var(--border);
+         background:{% if fc.state == 'passed' %}rgba(16,185,129,.08){% else %}rgba(239,68,68,.08){% endif %}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong style="font-size:13px">
+            {% if fc.state == 'passed' %}Fact-check passed
+            {% elif fc.state == 'blocked' %}Fact-check: {{ fc.blockers|length }} claim(s) need attention
+            {% elif fc.state == 'stale' %}Edited since its fact-check: re-check before approving
+            {% else %}Not fact-checked yet{% endif %}
+            </strong>
+            <span style="display:flex;gap:6px">
+                <button class="btn btn-ghost btn-sm" hx-post="/review/recheck/{{ section.slug }}"
+                        hx-target="#review-{{ section.slug }}" hx-swap="innerHTML">Re-check</button>
+                {% if fc.state == 'blocked' %}
+                <button class="btn btn-ghost btn-sm" hx-post="/review/remove-unverified/{{ section.slug }}"
+                        hx-target="#review-{{ section.slug }}" hx-swap="innerHTML"
+                        hx-confirm="Rewrite this section without the flagged claims? They will be listed in the issue's 'What we couldn't verify' box.">Remove unverified claims</button>
+                {% endif %}
+            </span>
+        </div>
+        {% if fc_message %}<p style="margin:8px 0 0;font-size:13px;color:{% if fc_level == 'error' %}var(--danger, #ef4444){% else %}var(--success, #10b981){% endif %}">{{ fc_message }}</p>{% endif %}
+        {% if fc.claims %}
+        <details {% if fc.state != 'passed' %}open{% endif %} style="margin-top:8px">
+            <summary style="cursor:pointer;font-size:12px;color:var(--text-muted)">
+                {{ fc.claims|length }} claims checked
+                {% if fc.run %}&middot; {{ fc.run.source_count }} source(s) &middot; {{ fc.run.created_at }}{% endif %}
+            </summary>
+            <table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse">
+            {% for c in fc.claims %}
+            {% set bad = c.verdict in ['fail', 'unsupported', 'contradicted'] %}
+            <tr style="border-top:1px solid var(--border);vertical-align:top">
+                <td style="padding:6px 6px 6px 0;width:92px">
+                    {% if bad and c.resolved %}<span class="badge badge-approved">confirmed</span>
+                    {% elif bad %}<span class="badge badge-rejected">{{ c.verdict }}</span>
+                    {% else %}<span class="badge badge-approved">{{ c.verdict }}</span>{% endif %}
+                </td>
+                <td style="padding:6px 0">
+                    <div>{{ c.claim }}</div>
+                    {% if c.detail %}<div style="color:var(--text-muted)">{{ c.detail }}</div>{% endif %}
+                    {% if c.evidence %}<div style="color:var(--text-muted);font-style:italic">Source says: &ldquo;{{ c.evidence }}&rdquo;</div>{% endif %}
+                    {% if c.source_url %}<div><a href="{{ c.source_url }}" target="_blank" rel="noopener" style="color:var(--accent)">{{ c.source_url[:80] }}</a></div>{% endif %}
+                    {% if bad and c.resolved %}<div style="color:var(--text-muted)">Confirmed by {{ c.resolved_by }}: {{ c.resolution_note }}</div>{% endif %}
+                    {% if bad and not c.resolved and c.kind != 'system' %}
+                    <form hx-post="/review/confirm-claim/{{ section.slug }}/{{ c.id }}" hx-target="#review-{{ section.slug }}"
+                          hx-swap="innerHTML" style="display:flex;gap:6px;margin-top:6px">
+                        <input name="note" placeholder="I checked it: how? (source, call, document)" required minlength="8"
+                               style="flex:1;font-size:12px;padding:4px 8px">
+                        <button class="btn btn-ghost btn-sm">Confirm</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </table>
+        </details>
+        {% endif %}
+    </div>
+    {% endif %}
+
     <div class="actions">
         {% if draft.status != 'approved' %}
-        <button class="btn btn-success btn-sm"
+        <button class="btn btn-success btn-sm" {% if fc and fc.state != 'passed' %}disabled title="Fact-check must pass first"{% endif %}
                 hx-post="/review/approve/{{ section.slug }}"
                 hx-target="#review-{{ section.slug }}"
                 hx-swap="innerHTML">

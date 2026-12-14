@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from weeklyamp.content import factcheck as _fc
+
 from typing import Optional
 
 import typer
@@ -85,13 +87,14 @@ def generate(
         try:
             (content, model), prompt = draft_without_repeats(
                 repo, slug, issue_id, prompt, lambda p: generate_draft(p, cfg))
-            repo.create_draft(
+            new_id = repo.create_draft(
                 issue_id=issue_id,
                 section_slug=slug,
                 content=content,
                 ai_model=model,
                 prompt_used=prompt[:2000],
             )
+            _fc.check_new_draft(repo, cfg, new_id, _fc.pack_from_items(raw_items or [], notes))
             for item in raw_items or []:
                 repo.mark_content_used(item["id"])
             console.print(f"[green]done[/green] ({len(content)} chars)")
@@ -133,7 +136,8 @@ def regenerate(
     try:
         (content, model), prompt = draft_without_repeats(
             repo, section, issue["id"], prompt, lambda p: generate_draft(p, cfg))
-        repo.create_draft(issue_id=issue["id"], section_slug=section, content=content, ai_model=model, prompt_used=prompt[:2000])
+        new_id = repo.create_draft(issue_id=issue["id"], section_slug=section, content=content, ai_model=model, prompt_used=prompt[:2000])
+        _fc.check_new_draft(repo, cfg, new_id, _fc.pack_from_items(raw_items or [], notes))
         for item in raw_items or []:
             repo.mark_content_used(item["id"])
         console.print(f"[green]New version created[/green] ({len(content)} chars)")

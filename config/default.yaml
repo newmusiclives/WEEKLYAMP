@@ -44,6 +44,19 @@ ai:
 # MVP launch: only the always-on core (drafting, subscribers, admin,
 # scheduler, email) has no flag. Everything else is off by default and
 # enabled from the admin UI when ready.
+# Accuracy guardrails — every section is checked against the sources its
+# writer was given. Failed or unsupported claims block approval, assembly
+# and sending until removed or confirmed by a person (content/factcheck.py).
+factcheck:
+  enforce: true
+  ai_check: true
+  # The independent checker. Not the writer's model on purpose.
+  model: "claude-sonnet-5-5"
+  max_tokens: 6000
+  # Re-fetch source pages just before sending, to catch sold-out,
+  # cancelled or changed events.
+  presend_refetch: true
+
 features:
   # Revenue
   paid_tiers: false

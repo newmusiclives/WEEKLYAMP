@@ -26,6 +26,8 @@ ARTISTS_DIR = DATA_DIR / "artists"
 SHEET_DIRS = (LOCALES_DIR, ARTISTS_DIR)
 
 STALE_AFTER_DAYS = 365
+# Events and festivals change faster than venues: dates move, lineups change.
+EVENT_STALE_AFTER_DAYS = 90
 
 
 def _locale_path(slug: str) -> Path:
@@ -313,8 +315,9 @@ def audit_draft(text: str, slug: str) -> list[AuditFinding]:
             ))
 
     # Staleness check: any entry verified more than STALE_AFTER_DAYS ago.
-    cutoff = date.today() - timedelta(days=STALE_AFTER_DAYS)
     for group in ("venues", "studios", "festivals", "scene_facts"):
+        days = EVENT_STALE_AFTER_DAYS if group == "festivals" else STALE_AFTER_DAYS
+        cutoff = date.today() - timedelta(days=days)
         for entry in sheet.get(group) or []:
             v = entry.get("verified_on")
             if isinstance(v, str):
@@ -324,7 +327,7 @@ def audit_draft(text: str, slug: str) -> list[AuditFinding]:
                     severity="warn",
                     kind="stale_entry",
                     name=entry.get("name") or entry.get("claim", "")[:60],
-                    detail=f"Last verified {v.isoformat()} — older than {STALE_AFTER_DAYS} days. Re-verify.",
+                    detail=f"Last verified {v.isoformat()} — older than {days} days. Re-verify.",
                 ))
 
     return findings

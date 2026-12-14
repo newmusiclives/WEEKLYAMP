@@ -320,14 +320,15 @@ def assemble_newsletter(
                     url = url.strip()
                     if url:
                         sources.append({"title": url, "url": url, "author": ""})
-            used_content = repo.get_unused_content(section_slug=slug, limit=5)
-            for rc in used_content:
-                if rc.get("url"):
-                    sources.append({
-                        "title": rc.get("title") or rc["url"],
-                        "url": rc["url"],
-                        "author": rc.get("author", ""),
-                    })
+            # Cite what the writer was actually given (content/factcheck.py
+            # saves it with the draft). This used to list research items that
+            # were still *unused*, i.e. not the ones the section was written from.
+            from weeklyamp.content.factcheck import cite_sources
+            seen_urls = {s["url"] for s in sources}
+            for src in cite_sources(repo, draft["id"]):
+                if src["url"] not in seen_urls:
+                    seen_urls.add(src["url"])
+                    sources.append(src)
 
             section_html = render_section(
                 display_name, content_html, headline=headline,
@@ -459,6 +460,17 @@ def assemble_newsletter(
             else:  # bottom
                 sections_html.append(entry)
             plain_parts.append(promo["plain"])
+
+    # "What we couldn't verify": claims taken out by the fact-check, stated
+    # rather than silently dropped (content/factcheck.py).
+    try:
+        from weeklyamp.content.factcheck import gaps_for_issue, gaps_html
+        gaps = gaps_for_issue(repo, issue_id)
+    except Exception:
+        gaps = []
+    if gaps:
+        sections_html.append({"html": render_section("WHAT WE COULDN'T VERIFY", gaps_html(gaps))})
+        plain_parts.append("=== WHAT WE COULDN'T VERIFY ===\n\n" + "\n".join(f"- {g['claim']}" for g in gaps))
 
     # Render full newsletter (using edition-specific template if available)
     from datetime import date as _date
