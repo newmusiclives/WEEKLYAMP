@@ -6,6 +6,7 @@ services:
     build: ../..
     restart: unless-stopped
     env_file: /opt/dispatch/dispatch.env
+    volumes: ["/opt/shared:/shared:ro"]   # the reserved names list
     environment:
       PORT: "8090"              # 8000 on the host belongs to Icecast
     ports:

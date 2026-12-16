@@ -2,6 +2,7 @@
 from __future__ import annotations
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
+from weeklyamp.core.reserved_names import name_problem, unreserved
 from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
@@ -24,6 +25,7 @@ async def artist_signup(request: Request, artist_name: str = Form(...), email: s
     # Create the newsletter
     import re
     slug = re.sub(r'[^a-z0-9]+', '-', artist_name.lower()).strip('-')
+    slug = unreserved(slug, "music")
     newsletter_id = repo.create_artist_newsletter(artist_name, slug, tagline=f"{genre} artist", template_style="minimal")
     # Also save to waitlist for tracking
     repo.create_artist_newsletter_waitlist(artist_name, email, website, genre=genre, fan_count=fan_count)
@@ -96,6 +98,8 @@ async def delete_link(link_id: int, request: Request):
 
 @router.post("/admin/artist-newsletters/create", response_class=HTMLResponse)
 async def create_newsletter(request: Request, artist_name: str = Form(...), slug: str = Form(...), brand_color: str = Form("#e8645a"), tagline: str = Form(""), template_style: str = Form("minimal")):
+    if problem := name_problem(slug):
+        return HTMLResponse(f'<div class="alert alert-danger">{problem}</div>')
     repo = get_repo()
     newsletter_id = repo.create_artist_newsletter(artist_name, slug, brand_color=brand_color, tagline=tagline, template_style=template_style)
     return HTMLResponse(f'<div class="alert alert-success">Newsletter created! <a href="/admin/artist-newsletters/{newsletter_id}">Open Dashboard</a></div>')

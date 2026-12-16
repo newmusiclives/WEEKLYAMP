@@ -8,6 +8,7 @@ import secrets
 from typing import Optional
 
 from weeklyamp.core.models import AppConfig
+from weeklyamp.core.reserved_names import unreserved
 from weeklyamp.db.repository import Repository
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,7 @@ class ProfileManager:
         slug = re.sub(r"-+", "-", slug).strip("-")
         if not slug:
             slug = "artist"
+        slug = unreserved(slug, "music")
 
         # Ensure uniqueness
         base_slug = slug

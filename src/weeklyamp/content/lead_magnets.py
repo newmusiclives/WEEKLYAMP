@@ -6,6 +6,8 @@ import re
 import unicodedata
 from typing import Optional
 
+from weeklyamp.core.reserved_names import name_problem, unreserved
+
 
 class LeadMagnetManager:
     """Manages lead magnets: create, list, gate downloads, auto-subscribe."""
@@ -34,7 +36,9 @@ class LeadMagnetManager:
     ) -> int:
         """Create a new lead magnet. Returns the new row ID."""
         if not slug:
-            slug = self.generate_slug(title)
+            slug = unreserved(self.generate_slug(title), "guide")
+        elif problem := name_problem(slug):
+            raise ValueError(problem)
         return self.repo.create_lead_magnet(
             title=title,
             slug=slug,
