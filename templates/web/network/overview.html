@@ -3,6 +3,7 @@
 {% block lead %}What goes out, what's waiting, and the switches that stop it.{% endblock %}
 {% block body %}
 <div class="nw-stats">{% for n, l in [(readers,'Readers'),(sent,'Emails sent in 7 days'),(ready,'Items ready'),(waiting,'Waiting for review')] %}<div><b>{{ n }}</b><span>{{ l }}</span></div>{% endfor %}</div>
+{% if growth_pauses %}<div class="alert alert-error"><strong>Growth paused for spam complaints:</strong> {% for p in growth_pauses %}{{ editions[p.edition].name if p.edition in editions else p.edition }}{% if not loop.last %}, {% endif %}{% endfor %}. Sign-up promos, referral prompts and embed widgets for {{ 'it are' if growth_pauses|length == 1 else 'them are' }} off. <a href="/admin/safety">Clear it on the Safety page</a>.</div>{% endif %}
 {% if missing %}<div class="alert alert-warning">Nothing can send yet. Still to set on the server: {{ missing|join(', ') }}.</div>{% endif %}
 <div class="card nw-card"><h3>Going out</h3><div class="nw-scroll"><table><thead><tr><th>Day</th><th>Edition</th><th>Issue</th><th></th></tr></thead><tbody>
 {% for w in week %}<tr><td>{{ long_date(w.date) }}</td><td>{{ w.ed.name }}{% if w.ed.slug in settings.paused_editions %} <span class="badge badge-rejected">paused</span>{% endif %}</td>

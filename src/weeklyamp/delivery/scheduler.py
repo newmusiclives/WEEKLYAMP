@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from weeklyamp.core.models import EmailConfig, SchedulerConfig
@@ -21,6 +21,12 @@ class SendScheduler:
 
     All operations are gated behind ``scheduler_config.enabled``.  When
     disabled, scheduling methods log a warning and return early.
+
+    ``scheduled_at`` comes from the admin form's datetime-local box, so it is
+    a wall-clock time with no zone. It is read in
+    ``scheduler_config.default_timezone`` and compared in Python: comparing
+    the stored text with SQLite's CURRENT_TIMESTAMP never matched on the day
+    itself ('T' sorts after ' '), and mixed local time with UTC.
     """
 
     def __init__(
@@ -28,10 +34,14 @@ class SendScheduler:
         repo: Repository,
         scheduler_config: SchedulerConfig,
         email_config: EmailConfig,
+        site_domain: str = "",
+        app_config=None,
     ) -> None:
         self.repo = repo
         self.scheduler_config = scheduler_config
         self.email_config = email_config
+        self.site_domain = site_domain or (getattr(app_config, "site_domain", "") if app_config is not None else "")
+        self.app_config = app_config
 
     # ------------------------------------------------------------------
     # Queue management
@@ -91,13 +101,10 @@ class SendScheduler:
         conn = self.repo._conn()
         try:
             conn.execute(
-                """UPDATE scheduled_sends
-                   SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
-                   WHERE id = ? AND status = 'pending'""",
+                "UPDATE scheduled_sends SET status = 'cancelled' WHERE id = ? AND status = 'pending'",
                 (scheduled_id,),
             )
             conn.commit()
-            # Check if a row was actually updated
             row = conn.execute(
                 "SELECT status FROM scheduled_sends WHERE id = ?", (scheduled_id,),
             ).fetchone()
@@ -116,18 +123,46 @@ class SendScheduler:
     # Query helpers
     # ------------------------------------------------------------------
 
-    def get_pending_sends(self) -> list[dict]:
+    def due_at(self, value) -> Optional[datetime]:
+        """When a row is due, in UTC. Accepts the form's text or a database datetime."""
+        if value is None or value == "":
+            return None
+        if isinstance(value, datetime):
+            when = value
+        else:
+            text = str(value).strip().replace("Z", "+00:00")
+            try:
+                when = datetime.fromisoformat(text)
+            except ValueError:
+                try:
+                    when = datetime.fromisoformat(text[:19])
+                except ValueError:
+                    logger.warning("Scheduled send has an unreadable time: %r", value)
+                    return None
+        if when.tzinfo is None:
+            try:
+                from zoneinfo import ZoneInfo
+                when = when.replace(tzinfo=ZoneInfo(self.scheduler_config.default_timezone or "UTC"))
+            except Exception:
+                when = when.replace(tzinfo=timezone.utc)
+        return when.astimezone(timezone.utc)
+
+    def get_pending_sends(self, now: Optional[datetime] = None) -> list[dict]:
         """Return all pending sends whose ``scheduled_at`` is in the past."""
+        now = now or datetime.now(timezone.utc)
         conn = self.repo._conn()
         try:
             rows = conn.execute(
-                """SELECT * FROM scheduled_sends
-                   WHERE status = 'pending' AND scheduled_at <= CURRENT_TIMESTAMP
-                   ORDER BY scheduled_at""",
+                "SELECT * FROM scheduled_sends WHERE status = 'pending' ORDER BY scheduled_at",
             ).fetchall()
         finally:
             conn.close()
-        return [dict(r) for r in rows]
+        due = []
+        for r in rows:
+            when = self.due_at(r["scheduled_at"])
+            if when is not None and when <= now:
+                due.append(dict(r))
+        return due
 
     def get_upcoming_sends(self, limit: int = 10) -> list[dict]:
         """Return the next *limit* scheduled sends (pending, future or past)."""
@@ -148,15 +183,63 @@ class SendScheduler:
     # Processing
     # ------------------------------------------------------------------
 
-    def process_pending(self) -> list[int]:
+    def _claim(self, send_id: int) -> bool:
+        """Move a row from pending to processing. False if another run got it first."""
+        conn = self.repo._conn()
+        try:
+            cur = conn.execute(
+                "UPDATE scheduled_sends SET status = 'processing' WHERE id = ? AND status = 'pending'",
+                (send_id,),
+            )
+            conn.commit()
+            return (cur.rowcount or 0) > 0
+        finally:
+            conn.close()
+
+    def _finish(self, send_id: int, status: str, error: str = "") -> None:
+        conn = self.repo._conn()
+        try:
+            if status == "sent":
+                conn.execute(
+                    "UPDATE scheduled_sends SET status = 'sent', sent_at = CURRENT_TIMESTAMP, error_message = ? WHERE id = ?",
+                    (error[:1000], send_id),
+                )
+            else:
+                conn.execute(
+                    "UPDATE scheduled_sends SET status = ?, error_message = ? WHERE id = ?",
+                    (status, error[:1000], send_id),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def _blockers(self, issue_id: int, subject: str, assembled: dict, recipients: list[dict]) -> list[str]:
+        """The same stops the Publish button has: the fact-check hard stop,
+        the preflight blockers, and (when switched on) the safety checks."""
+        from weeklyamp.content import factcheck as fc
+        from weeklyamp.delivery.preflight import run_preflight
+        reasons: list[str] = []
+        fact = fc.issue_gate(self.repo, issue_id, self.app_config)
+        if fact:
+            reasons.append("the fact-check found problems: " + " | ".join(fact[:6]))
+        pre = run_preflight(subject=subject, html_body=assembled.get("html_content", "") or "",
+                            plain_text=assembled.get("plain_text", "") or "", recipients=recipients)
+        reasons += pre["blockers"]
+        if self.app_config is not None:
+            from weeklyamp.delivery import safety
+            reasons += safety.gate_old_issue(self.repo, self.app_config, issue_id)
+        return reasons
+
+    def process_pending(self, now: Optional[datetime] = None) -> list[int]:
         """Check for due sends and execute them.
 
         For each due send:
-        1. Mark status as ``'processing'``.
+        1. Claim it (pending -> processing), so two runs never send it twice.
         2. Retrieve the assembled HTML for the issue.
         3. Get subscriber list for the edition.
-        4. Send via :class:`SMTPSender`.
-        5. Mark as ``'sent'`` on success or ``'failed'`` on error.
+        4. Stop if the fact-check, preflight or safety checks say no.
+        5. Send via :class:`SMTPSender`, with working unsubscribe links.
+        6. Mark ``'sent'`` if anyone got it, otherwise ``'failed'`` with the reason.
 
         Returns:
             List of processed scheduled-send IDs.
@@ -164,7 +247,7 @@ class SendScheduler:
         if not self.scheduler_config.enabled:
             return []
 
-        pending = self.get_pending_sends()
+        pending = self.get_pending_sends(now)
         if not pending:
             return []
 
@@ -177,90 +260,60 @@ class SendScheduler:
         for send in pending:
             send_id = send["id"]
             issue_id = send["issue_id"]
-            edition_slug = send.get("edition_slug", "")
-            subject = send.get("subject", "")
+            edition_slug = send.get("edition_slug", "") or ""
+            subject = send.get("subject", "") or ""
 
-            # Mark as processing
-            conn = self.repo._conn()
-            try:
-                conn.execute(
-                    """UPDATE scheduled_sends
-                       SET status = 'processing', updated_at = CURRENT_TIMESTAMP
-                       WHERE id = ?""",
-                    (send_id,),
-                )
-                conn.commit()
-            finally:
-                conn.close()
+            if not self._claim(send_id):
+                continue
 
             try:
-                # Get assembled HTML
                 assembled = self.repo.get_assembled(issue_id)
                 if not assembled:
                     raise ValueError(f"No assembled content for issue {issue_id}")
 
-                html_body = assembled.get("html_content", "")
-                plain_text = assembled.get("plain_text", "")
-
-                # Get subscribers for this edition
                 if edition_slug:
                     recipients = self.repo.get_subscribers_for_edition(edition_slug)
                 else:
                     recipients = self.repo.get_subscribers("active")
 
-                if not recipients:
-                    logger.warning(
-                        "No recipients for scheduled send %s (issue %s)",
-                        send_id, issue_id,
-                    )
+                blockers = self._blockers(issue_id, subject, assembled, recipients)
+                if blockers:
+                    raise ValueError("Not sent: " + "; ".join(blockers))
 
-                # Send via SMTP
                 result = sender.send_bulk(
                     recipients=recipients,
                     subject=subject,
-                    html_body=html_body,
-                    plain_text=plain_text,
+                    html_body=assembled.get("html_content", "") or "",
+                    plain_text=assembled.get("plain_text", "") or "",
+                    site_domain=self.site_domain,
                 )
+                summary = f"sent {result['sent']}, failed {result['failed']}"
+                if result["sent"] > 0:
+                    self._finish(send_id, "sent", summary if result["failed"] else "")
+                    self.repo.update_issue_status(issue_id, "published")
+                else:
+                    errors = "; ".join(result.get("errors", [])[:3])
+                    self._finish(send_id, "failed", f"Nobody received it ({summary}). {errors}".strip())
+                logger.info("Scheduled send %s complete: %s", send_id, summary)
+                self._report(send_id, issue_id, edition_slug, result)
 
-                # Mark as sent
-                conn = self.repo._conn()
-                try:
-                    conn.execute(
-                        """UPDATE scheduled_sends
-                           SET status = 'sent',
-                               sent_at = CURRENT_TIMESTAMP,
-                               result_json = ?,
-                               updated_at = CURRENT_TIMESTAMP
-                           WHERE id = ?""",
-                        (
-                            f'{{"sent":{result["sent"]},"failed":{result["failed"]}}}',
-                            send_id,
-                        ),
-                    )
-                    conn.commit()
-                finally:
-                    conn.close()
-
-                logger.info(
-                    "Scheduled send %s complete: sent=%d failed=%d",
-                    send_id, result["sent"], result["failed"],
-                )
-
-            except Exception:
+            except Exception as exc:
                 logger.exception("Scheduled send %s failed", send_id)
-                conn = self.repo._conn()
-                try:
-                    conn.execute(
-                        """UPDATE scheduled_sends
-                           SET status = 'failed', updated_at = CURRENT_TIMESTAMP
-                           WHERE id = ?""",
-                        (send_id,),
-                    )
-                    conn.commit()
-                finally:
-                    conn.close()
+                self._finish(send_id, "failed", str(exc))
+                self._report(send_id, issue_id, edition_slug, {"sent": 0, "failed": 0, "errors": [str(exc)]})
 
             processed.append(send_id)
 
         logger.info("Processed %d scheduled sends", len(processed))
         return processed
+
+    def _report(self, send_id: int, issue_id: int, edition_slug: str, result: dict) -> None:
+        """Tell the safety module (alerts and the send log); never let it break a send."""
+        if self.app_config is None:
+            return
+        try:
+            from weeklyamp.delivery import safety
+            safety.record_old_send(self.repo, self.app_config, path="scheduled", issue_id=issue_id,
+                                   edition=edition_slug, result=result, provider="smtp")
+        except Exception:
+            logger.exception("Safety report failed for scheduled send %s", send_id)

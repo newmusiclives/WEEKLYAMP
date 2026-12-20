@@ -59,7 +59,7 @@ def _scheduled_sends():
         if not cfg.scheduler.enabled:
             return
         repo = get_repo()
-        sched = SendScheduler(repo, cfg.scheduler, cfg.email)
+        sched = SendScheduler(repo, cfg.scheduler, cfg.email, app_config=cfg)
         sched.process_pending()
     except Exception:
         logger.exception("scheduled_sends failed")
@@ -199,6 +199,22 @@ def _network(job: str):
         logger.exception("network %s job failed", job)
 
 
+def _safety_monitor():
+    """Every fifteen minutes: late sends, spikes, the complaint pause and the
+    AI budget. Each part does nothing while its flag is off."""
+    try:
+        from weeklyamp.delivery import safety
+        from weeklyamp.web.deps import get_config, get_repo
+        repo = get_repo()
+        if not safety.any_on(repo):
+            return
+        result = safety.monitor(repo, get_config())
+        if any(result.values()):
+            logger.info("safety monitor: %s", result)
+    except Exception:
+        logger.exception("safety monitor failed")
+
+
 def _marketing_prospect_scan():
     """Weekly: AI identifies new sponsor prospects."""
     try:
@@ -335,6 +351,9 @@ def start_scheduler():
     # The DISPATCH network. Both do nothing until their feature flags are on.
     _scheduler.add_job(_network, "cron", minute="*/10", args=["send"], id="network_send", name="Send network issues and letters")
     _scheduler.add_job(_network, "cron", hour=9, args=["daily"], id="network_daily", name="Venue feeds, quiet readers, unsigned issues")
+
+    # Running it safely: alerts, the complaint pause, the AI budget. Off until their flags are on.
+    _scheduler.add_job(_safety_monitor, "cron", minute="*/15", id="safety_monitor", name="Safety alerts and complaint pause")
 
     # Marketing automation (only runs when agents.default_autonomy == "autonomous")
     _scheduler.add_job(_marketing_prospect_scan, "cron", day_of_week="mon", hour=9, id="marketing_prospect_scan", name="AI prospect identification")

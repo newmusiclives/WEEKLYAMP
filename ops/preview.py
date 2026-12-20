@@ -303,6 +303,7 @@ def build(repo, config):
                 rd.clicked(repo, {**s, "opened_at": "x"}, item, "read")
     print(f"{len(people)} sample readers, {sent} pretend sends")
     extras(repo, config)
+    safety_samples(repo)
 
 
 def extras(repo, config):
@@ -351,6 +352,22 @@ def paid_perks(repo, people, band):
             ("What show changed your life?",))
     r, _ = perks.add_reply(repo, q, "A sample reply. A small room, a borrowed coat, and a song I still sing in the car.", first_name="Sample reader", place="Sampleville")
     perks.pick_reply(repo, r, "Sample data: no real reader", (MONDAY + timedelta(days=EDITIONS["magazine"].weekday)).isoformat())
+
+
+
+def safety_samples(repo):
+    """The Safety page with sample settings, one sample alert and one sample pause.
+    Switched on after the pretend sends, so building the preview never checks a link."""
+    from weeklyamp.delivery import safety
+    for f in safety.FLAGS:
+        repo.set_feature_flag(f, True)
+    ff.invalidate_cache()
+    safety.save_settings(repo, {"test_list": "sample-phone@example.com\nsample-desktop@example.com\nsample-dark-mode@example.com"})
+    run(repo, "INSERT INTO safety_alerts (kind, dedupe_key, title, message, email_status, text_status, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("spike", "sample", "Sample alert: a spike in unsubscribes", "Sample only. 14 unsubscribes in the last 24 hours; a usual day this past week had 2.0.",
+         "not sent: no alert email addresses on the Safety page", "not sent: no alert phone numbers on the Safety page", safety.stamp()))
+    safety.pause_edition(repo, "venue", "Sample only: a pretend rise in spam complaints, to show what a pause looks like. Clear it on this page.",
+                         by="sample")
 
 
 def serve(config):

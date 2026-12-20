@@ -937,6 +937,8 @@ def create_app() -> FastAPI:
     # Accuracy guardrails: stats and the corrections log (owner only)
     from weeklyamp.web.routes import accuracy as accuracy_routes
     app.include_router(accuracy_routes.router, prefix="/admin/accuracy")
+    from weeklyamp.web.routes import safety_admin as safety_routes
+    app.include_router(safety_routes.router, prefix="/admin/safety")
     # A team member's own account page (their password)
     app.include_router(users_routes.account_router, prefix="/team")
     # v30+ city edition licensing

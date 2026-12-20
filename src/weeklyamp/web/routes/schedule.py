@@ -481,8 +481,10 @@ async def create_scheduled_send(
     config = get_config()
     repo = get_repo()
     from weeklyamp.delivery.scheduler import SendScheduler
-    scheduler = SendScheduler(repo, config.scheduler, config.email)
-    scheduler.schedule_send(issue_id, edition_slug, subject, scheduled_at)
+    scheduler = SendScheduler(repo, config.scheduler, config.email, app_config=config)
+    if not scheduler.schedule_send(issue_id, edition_slug, subject, scheduled_at):
+        return HTMLResponse('<div class="alert alert-warning">Not scheduled. Scheduled sends are switched off '
+                            '(scheduler.enabled in the settings).</div>')
     return HTMLResponse('<div class="alert alert-success">Scheduled send created successfully.</div>')
 
 
@@ -491,6 +493,7 @@ async def cancel_scheduled_send(send_id: int, request: Request):
     config = get_config()
     repo = get_repo()
     from weeklyamp.delivery.scheduler import SendScheduler
-    scheduler = SendScheduler(repo, config.scheduler, config.email)
-    scheduler.cancel_send(send_id)
+    scheduler = SendScheduler(repo, config.scheduler, config.email, app_config=config)
+    if not scheduler.cancel_send(send_id):
+        return HTMLResponse('<div class="alert alert-warning">That send couldn\'t be cancelled. It may already have gone.</div>')
     return HTMLResponse('<div class="alert alert-success">Send cancelled.</div>')
