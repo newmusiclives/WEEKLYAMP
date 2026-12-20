@@ -8,6 +8,8 @@
     <p>{% if issue %}Issue #{{ issue.issue_number }} — Assemble and send{% else %}No current issue{% endif %}</p>
 </div>
 
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
 {% if not issue %}
 <div class="empty-state">
     <div class="icon">&#9993;</div>
@@ -90,7 +92,7 @@
         <button class="btn btn-success"
                 hx-post="/publish/push"
                 hx-target="#publish-alerts"
-                hx-confirm="Send newsletter to all subscribers?"
+                hx-confirm="Send this issue to its edition's subscribers?"
                 hx-indicator="#push-spinner"
                 {% if not has_email %}disabled{% endif %}>
             <span class="spinner htmx-indicator" id="push-spinner"></span>
@@ -102,6 +104,11 @@
     <p style="color:var(--yellow);font-size:13px">Note: Only {{ approved }} of {{ total }} sections are approved. Unapproved sections will be excluded.</p>
     {% endif %}
 </div>
+
+{% if checks_on and assembled %}
+{% set kind = 'issue' %}{% set ref_id = issue.id %}{% set back = '/publish/' %}
+{% include "partials/safety_checks.html" %}
+{% endif %}
 
 <!-- Preview -->
 {% if assembled %}

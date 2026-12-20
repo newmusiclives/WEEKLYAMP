@@ -105,6 +105,11 @@ features:
   venue_billing: false
   resend_non_openers: false
   subscriber_import: false
+  # Running it safely (docs/BUILD.md): every one starts off
+  send_checks: false
+  send_alerts: false
+  complaint_pause: false
+  ai_budget: false
   # Integrations
   spotify: false
   webhooks_inbound: false

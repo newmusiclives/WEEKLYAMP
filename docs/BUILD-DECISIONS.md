@@ -90,3 +90,29 @@ Every admin page was opened and every visible button pressed on a copy, on both 
 - A new Postgres database was missing 48 tables, so a rebuild from nothing would have failed.
 - Free guides with no file asked for an email and then gave nothing. They are hidden until they have a file. Downloading one no longer signs anybody up unless they tick the box.
 - Migration v63 adds three columns: the venue's name, and two for notifications.
+
+## Running it safely (December 20, 2026)
+
+Built behind four new flags, all off. With them off nothing changes. The two "Not built yet" lines above about link checks, the test list, alerts, the complaint pause and the AI budget are now built:
+
+- `send_checks`: before a send, links, images, the unsubscribe link, sponsor copy and claims are checked. A failure stops the send (Publish, scheduled sends and network issues) until it is fixed or an admin overrides it with a reason. Overrides are kept on the Safety page and in the security log. The test list sends one copy to every address on it.
+- `send_alerts`: failed sends, GoHighLevel and AI errors, sends that are late, and spikes in bounces, complaints or unsubscribes go by email and text to the people listed on the Safety page. Until email or GHL keys are set, each alert shows in Notifications and says why it wasn't sent.
+- `complaint_pause`: when an edition's complaint rate is over the line and higher than the week before, its sign-up promo block, referral prompt and embed widget pause until an admin clears it with a note.
+- `ai_budget`: a budget per issue on the Cost Dashboard, a warning at 80%, and GoHighLevel sending costs at $0.675 per 1,000.
+- Migration v64 adds four tables (`send_checks`, `safety_alerts`, `growth_pauses`, `send_log`). The migration says how to reverse it.
+
+Chosen while building (change any of these):
+
+- A site that answers 401, 403 or 429 is counted as working: those sites turn away link checkers, and the page is there.
+- Our own pages and the per-reader links are not checked; outside links in a network issue are read from its items and sponsors, since the email wraps them in tracking links.
+- A network issue is checked when it is signed, and again if its last check is more than 12 hours old when it is due. An issue on the Publish page is checked again if it changed or the last check is more than 30 minutes old.
+- Defaults on the Safety page: a send is late after 60 minutes; a spike is three times a usual day and at least five; growth pauses at 0.1% complaints over seven days with at least three complaints.
+- Alerts and the complaint pause run every 15 minutes from the background workers, so they need `WEEKLYAMP_WORKERS_ENABLED`.
+
+Fixed on the older sending path (not behind a flag, because they are bugs):
+
+- Scheduled sends never worked: the runner wrote to two columns the table doesn't have, so every run stopped before sending. Cancel failed the same way, and the page said it had worked.
+- A scheduled time typed in the form was never due on its own day (SQLite compared the text with a different format). Times are now read in `scheduler.default_timezone`.
+- Scheduled emails had a dead unsubscribe link and no one-click unsubscribe header.
+- Scheduled sends skipped the fact-check hard stop and the preflight checks, marked a send that reached nobody as sent, and could be sent twice by two runs at once.
+- The SMTP push on the Publish page sent every issue to every active subscriber. It now sends to the issue's edition; an issue with no edition still goes to everyone.

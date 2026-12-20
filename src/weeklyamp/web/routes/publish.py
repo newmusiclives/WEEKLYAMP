@@ -17,7 +17,7 @@ router = APIRouter()
 
 
 @router.get("/", response_class=HTMLResponse)
-async def publish_page():
+async def publish_page(request: Request):
     cfg = get_config()
     repo = get_repo()
     issue = repo.get_current_issue()
@@ -39,7 +39,18 @@ async def publish_page():
     else:
         total = len(repo.get_active_sections())
 
+    from weeklyamp.core.feature_flags import FeatureFlag as _F, enabled as _on
+    checks_on = _on(_F.SEND_CHECKS, repo=repo)
+    checks = None
+    if checks_on and issue:
+        from weeklyamp.delivery import safety
+        checks = safety.latest(repo, "issue", issue["id"])
     return render("publish.html",
+        msg=request.query_params.get("msg", ""),
+        err=request.query_params.get("err", ""),
+        csrf_token=request.cookies.get("_csrf", ""),
+        checks_on=checks_on,
+        checks=checks,
         issue=issue,
         assembled=assembled,
         has_ghl=has_ghl,
@@ -112,7 +123,15 @@ def _push_via_ghl(cfg, repo, issue, assembled):
             preview_text=assembled.get("preheader_text", "") or "",
         )
     except Exception as exc:
+        from weeklyamp.delivery import safety
+        safety.record_old_send(repo, cfg, path="publish", issue_id=issue["id"], edition=edition_slug,
+                               result={"sent": 0, "failed": 0, "errors": [str(exc)]}, provider="ghl")
         return render("partials/alert.html", message=f"GHL send failed: {exc}", level="error")
+    from weeklyamp.delivery import safety
+    if safety.any_on(repo):
+        # GHL sends a campaign to a tag, so the count is the edition's active readers.
+        safety.record_old_send(repo, cfg, path="publish", issue_id=issue["id"], edition=edition_slug, provider="ghl",
+                               result={"sent": repo.get_subscriber_count([edition_slug] if edition_slug else None), "failed": 0})
     repo.update_assembled_ghl(assembled["id"], f"ghl-{result['campaign_id']}")
     repo.update_issue_status(issue["id"], "published")
     return render("partials/alert.html",
@@ -142,6 +161,16 @@ async def push():
                         + " | ".join(reasons[:12]) + " — fix them on the Review page, then re-assemble.",
                 level="error")
 
+    # Safety checks (send_checks flag): links, images, unsubscribe link,
+    # sponsor copy and claims. A failure stops the send unless overridden.
+    from weeklyamp.delivery import safety
+    held = safety.gate_old_issue(repo, cfg, issue["id"])
+    if held:
+        return render("partials/alert.html",
+            message="Not sent: the safety checks failed. " + " | ".join(held[:8])
+                    + " — fix them and re-assemble, or override on this page with a reason.",
+            level="error")
+
     if cfg.ghl.send_email:
         return _push_via_ghl(cfg, repo, issue, assembled)
 
@@ -159,8 +188,10 @@ async def push():
     else:
         subject = f"{cfg.newsletter.name} #{issue['issue_number']}"
 
-    # Get recipients: all active subscribers (or filtered by edition tag via GHL)
-    recipients = repo.get_subscribers("active")
+    # Recipients: the issue's own edition. Sending every active subscriber
+    # every edition's issue was a bug; issues with no edition still go to all.
+    recipients = (repo.get_subscribers_for_edition(edition_slug) if edition_slug
+                  else repo.get_subscribers("active"))
 
     # Pre-send checklist — block on hard violations, surface warnings.
     from weeklyamp.delivery.preflight import run_preflight
@@ -212,6 +243,8 @@ async def push():
             site_domain=cfg.site_domain,
             personalize=personalizer,
         )
+        safety.record_old_send(repo, cfg, path="publish", issue_id=issue["id"], edition=edition_slug,
+                               result=result, provider="smtp")
         repo.update_assembled_ghl(assembled["id"], f"smtp-{issue['id']}")
         if result["sent"] > 0:
             repo.update_issue_status(issue["id"], "published")
@@ -220,6 +253,8 @@ async def push():
             msg += f" ({result['failed']} failed)"
         return render("partials/alert.html", message=msg, level="success")
     except Exception as exc:
+        safety.record_old_send(repo, cfg, path="publish", issue_id=issue["id"], edition=edition_slug,
+                               result={"sent": 0, "failed": 0, "errors": [str(exc)]}, provider="smtp")
         return render("partials/alert.html", message=f"Send failed: {exc}", level="error")
 
 

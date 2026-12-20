@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Safety — TrueFans DISPATCH{% endblock %}
+{% block nav_safety %}active{% endblock %}
+{% block head %}<style>
+.safety-card{padding:1.25rem;margin-bottom:1.25rem}.safety-card h3{margin-top:0}.safety-table{width:100%;font-size:14px}.safety-table td,.safety-table th{vertical-align:top;padding:6px 8px 6px 0;text-align:left}
+.safety-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 1rem;align-items:end}.safety-inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}.safety-inline label{margin:0}
+.safety-paused{font-size:15px}
+</style>{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2>Safety</h2>
+    <p>Checks before a send, the test list, alerts, and growth pauses for spam complaints.</p>
+</div>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+
+{% if on.complaint_pause and pauses %}
+<div class="alert alert-error safety-paused">
+    <strong>Growth paused for spam complaints:</strong>
+    {% for p in pauses %}{{ editions[p.edition].name if p.edition in editions else p.edition }}{% if not loop.last %}, {% endif %}{% endfor %}.
+    Their sign-up promos, referral prompts and embed widgets are off until you clear them below.
+</div>
+{% endif %}
+
+<div class="card safety-card">
+    <h3>Switched on</h3>
+    <table class="safety-table"><tbody>
+    {% for f, is_on in on.items() %}<tr><td>{{ flag_names[f] }}</td><td><span class="badge {{ 'badge-approved' if is_on else 'badge-info' }}">{{ 'on' if is_on else 'off' }}</span></td></tr>{% endfor %}
+    </tbody></table>
+    <p><a href="/admin/feature-flags">Change these on Feature Flags</a></p>
+</div>
+
+<form method="post" action="/admin/safety/settings" class="card safety-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h3>Test list</h3>
+    <p class="text-muted">"Send to the test list" on the Publish page and on each network issue sends one copy to every address here. Check it on a phone, a desktop and in dark mode.</p>
+    <div class="form-group"><label for="test_list">Test addresses, one per line</label>
+        <textarea id="test_list" name="test_list" rows="4">{{ s.test_list }}</textarea></div>
+
+    <h3>Who gets alerts</h3>
+    <p class="text-muted">Email goes through GoHighLevel or SMTP, whichever is set up. Texts go through GoHighLevel. If neither is set up, the alert still shows in Notifications and says why it wasn't sent.</p>
+    <div class="form-group"><label for="alert_emails">Email addresses, one per line</label>
+        <textarea id="alert_emails" name="alert_emails" rows="3">{{ s.alert_emails }}</textarea></div>
+    <div class="form-group"><label for="alert_phones">Mobile numbers for texts, with the country code (+1...)</label>
+        <textarea id="alert_phones" name="alert_phones" rows="2">{{ s.alert_phones }}</textarea></div>
+
+    <h3>When to alert and pause</h3>
+    <div class="safety-grid">
+        <div class="form-group"><label for="late_minutes">A send is late after (minutes)</label><input id="late_minutes" name="late_minutes" value="{{ s.late_minutes }}"></div>
+        <div class="form-group"><label for="spike_factor">A spike is a day this many times a usual day</label><input id="spike_factor" name="spike_factor" value="{{ s.spike_factor }}"></div>
+        <div class="form-group"><label for="spike_min">and at least this many</label><input id="spike_min" name="spike_min" value="{{ s.spike_min }}"></div>
+        <div class="form-group"><label for="complaint_rate">Pause growth at this complaint rate (% of deliveries, 7 days)</label><input id="complaint_rate" name="complaint_rate" value="{{ s.complaint_rate }}"></div>
+        <div class="form-group"><label for="complaint_min">and at least this many complaints</label><input id="complaint_min" name="complaint_min" value="{{ s.complaint_min }}"></div>
+    </div>
+    <p class="text-muted">A pause starts only when the rate is over the line and higher than the week before.</p>
+    <button class="btn btn-primary">Save</button>
+</form>
+
+{% if on.complaint_pause %}
+<div class="card safety-card">
+    <h3>Growth pauses</h3>
+    {% if pauses %}
+    <table class="safety-table"><thead><tr><th>Edition</th><th>Why</th><th>Since</th><th>Clear it</th></tr></thead><tbody>
+    {% for p in pauses %}
+    <tr><td><strong>{{ editions[p.edition].name if p.edition in editions else p.edition }}</strong></td><td>{{ p.reason }}</td><td>{{ p.paused_at }} UTC<br><span class="text-muted">{{ p.paused_by }}</span></td>
+        <td><form method="post" action="/admin/safety/pause" class="safety-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="do" value="clear"><input type="hidden" name="pause_id" value="{{ p.id }}"><input name="note" minlength="5" required placeholder="What was fixed"><button class="btn btn-secondary btn-sm">Clear</button></form></td></tr>
+    {% endfor %}</tbody></table>
+    {% else %}<p>No edition is paused.</p>{% endif %}
+
+    <h4>Complaints this week</h4>
+    <table class="safety-table"><thead><tr><th>Edition</th><th>Complaints</th><th>Deliveries</th><th>Rate</th><th>Week before</th></tr></thead><tbody>
+    {% for slug, v in rates.items() %}<tr><td>{{ editions[slug].name }}</td><td>{{ v.now_c }}</td><td>{{ v.now_d }}</td><td>{{ '%.2f'|format(v.rate) }}%</td><td>{{ '%.2f'|format(v.prev_rate) }}%</td></tr>{% endfor %}
+    </tbody></table>
+
+    <form method="post" action="/admin/safety/pause" class="safety-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="do" value="pause">
+        <label for="pause-edition">Pause one by hand</label>
+        <select id="pause-edition" name="edition">{% for slug, e in editions.items() %}<option value="{{ slug }}">{{ e.name }}</option>{% endfor %}</select>
+        <input name="reason" placeholder="Why (optional)">
+        <button class="btn btn-secondary btn-sm">Pause its growth channels</button>
+    </form>
+    {% if past_pauses %}<h4>Cleared</h4><ul>{% for p in past_pauses %}<li>{{ editions[p.edition].name if p.edition in editions else p.edition }}: paused {{ p.paused_at }}, cleared {{ p.cleared_at }} by {{ p.cleared_by }}. {{ p.cleared_note }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+
+<div class="card safety-card">
+    <h3>Alerts</h3>
+    {% if not on.send_alerts %}<p class="text-muted">Alerts by email and text are off.</p>{% endif %}
+    {% if alerts %}
+    <table class="safety-table"><thead><tr><th>When (UTC)</th><th>What</th><th>Email</th><th>Text</th></tr></thead><tbody>
+    {% for a in alerts %}<tr><td>{{ a.sent_at }}</td><td><strong>{{ a.title }}</strong><br><span class="text-muted">{{ a.message }}</span></td><td>{{ a.email_status or '—' }}</td><td>{{ a.text_status or '—' }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p>None yet.</p>{% endif %}
+</div>
+
+{% if on.send_checks %}
+<div class="card safety-card">
+    <h3>Overrides</h3>
+    <p class="text-muted">Every time someone sent past a failed check, and why.</p>
+    {% if overrides %}
+    <table class="safety-table"><thead><tr><th>When (UTC)</th><th>Send</th><th>Who</th><th>Reason</th></tr></thead><tbody>
+    {% for o in overrides %}<tr><td>{{ o.override_at }}</td><td>{% if o.kind == 'network' %}<a href="/admin/network/issues/{{ o.ref_id }}">Network issue {{ o.ref_id }}</a>{% else %}Issue {{ o.ref_id }}{% endif %}</td><td>{{ o.override_by }}</td><td>{{ o.override_reason }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p>None.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

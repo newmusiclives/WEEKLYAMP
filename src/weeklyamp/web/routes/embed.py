@@ -32,6 +32,10 @@ async def embed_subscribe(
 ):
     """Return embeddable subscribe form HTML (standalone, no base.html)."""
     cfg = get_config()
+    from weeklyamp.delivery.safety import growth_paused
+    if edition and growth_paused(get_repo(), edition):
+        # Spam complaints are up for this edition: its widget waits until an admin clears it.
+        return HTMLResponse('<p style="font-family:sans-serif;font-size:14px">Sign-ups for this edition are paused for now.</p>')
     html_code = generate_embed_code(
         site_domain=cfg.site_domain,
         edition_slug=edition,

@@ -50,6 +50,49 @@
     {% endfor %}
 </div>
 
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+{% if budget_on %}
+<div class="cd-card" style="margin-bottom:24px;">
+    <h3>AI budget per issue</h3>
+    <form method="post" action="/admin/safety/settings" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="back" value="/admin/cost-dashboard">
+        <label for="ai_budget" style="margin:0;">Budget per issue, in dollars</label>
+        <input id="ai_budget" name="ai_budget" value="{{ '%.2f'|format(budget.amount) if budget.amount else '' }}" placeholder="Not set" style="max-width:120px;">
+        <button class="btn btn-secondary btn-sm">Save</button>
+        <span class="cd-meta" style="margin:0;">You get an alert when an issue reaches 80% of it.</span>
+    </form>
+    {% if budget.issues %}
+    <table style="width:100%;font-size:13px;border-collapse:collapse;">
+        <thead><tr style="text-align:left;color:var(--text-dim);"><th>Issue</th><th>Edition</th><th>Tokens</th><th>AI cost</th><th>Of budget</th><th>GHL emails</th><th>GHL cost</th></tr></thead>
+        <tbody>
+        {% for r in budget.issues %}
+        <tr style="border-top:1px dashed var(--border);">
+            <td>#{{ r.issue_number }}</td><td>{{ r.edition or '—' }}</td><td>{{ r.tokens }}</td><td>${{ '%.3f'|format(r.ai_cost) }}</td>
+            <td>{% if r.pct is none %}—{% else %}<span class="cd-tag {{ 'modeled' if r.pct >= 80 else 'measured' }}">{{ '%.0f'|format(r.pct) }}%{% if r.pct >= 100 %} over{% elif r.pct >= 80 %} near{% endif %}</span>{% endif %}</td>
+            <td>{{ r.ghl_sent }}</td><td>${{ '%.2f'|format(r.ghl_cost) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="cd-meta">AI cost is measured from the token log at the blended rate below. Only work tied to an issue is counted.</p>
+    {% else %}
+    <p class="cd-meta">No issue has logged AI work yet.</p>
+    {% endif %}
+    <h3 style="margin-top:20px;">Sending costs, {{ budget.ghl.month }}</h3>
+    {% if budget.ghl.by_provider %}
+    <table style="width:100%;font-size:13px;">
+        {% for p in budget.ghl.by_provider %}<tr><td>{{ 'GoHighLevel' if p.provider == 'ghl' else p.provider|upper }}</td><td style="text-align:right">{{ p.sent }} sent{% if p.failed %}, {{ p.failed }} failed{% endif %}</td></tr>{% endfor %}
+        <tr><td><strong>GoHighLevel cost at ${{ '%.3f'|format(budget.ghl.rate) }} per 1,000</strong></td><td style="text-align:right"><strong>${{ '%.2f'|format(budget.ghl.ghl_cost) }}</strong></td></tr>
+    </table>
+    {% else %}
+    <p class="cd-meta">No sends logged this month. Sends are logged from when this switch went on.</p>
+    {% endif %}
+    <p class="cd-meta">Set <code>WEEKLYAMP_COST_GHL_PER_1K</code> if GoHighLevel's LC Email price changes.</p>
+</div>
+{% endif %}
+
 <div class="cd-assumptions">
     <h3 style="margin-top:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);">Pricing assumptions</h3>
     <table>

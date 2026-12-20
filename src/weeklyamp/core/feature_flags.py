@@ -79,6 +79,12 @@ class FeatureFlag:
     RESEND_NON_OPENERS = "resend_non_openers"
     SUBSCRIBER_IMPORT = "subscriber_import"
 
+    # Running it safely (docs/BUILD.md, "Running it safely"). All start off.
+    SEND_CHECKS = "send_checks"
+    SEND_ALERTS = "send_alerts"
+    COMPLAINT_PAUSE = "complaint_pause"
+    AI_BUDGET = "ai_budget"
+
     # Integrations
     SPOTIFY = "spotify"
     WEBHOOKS_INBOUND = "webhooks_inbound"
@@ -135,6 +141,10 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.VENUE_BILLING: ("Venue billing", "Upgrade", "The monthly Venue What's On fee"),
     FeatureFlag.RESEND_NON_OPENERS: ("Resend to non-openers", "Upgrade", "The existing resend page. Off for now: repeat sends raise spam complaints"),
     FeatureFlag.SUBSCRIBER_IMPORT: ("Subscriber import", "Upgrade", "The existing CSV import page. Off for now: lists join through opt-in forms"),
+    FeatureFlag.SEND_CHECKS: ("Pre-send checks", "Safety", "Checks links, images, the unsubscribe link, sponsor copy and claims before a send, and keeps a test list"),
+    FeatureFlag.SEND_ALERTS: ("Alerts by email and text", "Safety", "Failed sends, API errors, late sends, and spikes in bounces, complaints or unsubscribes"),
+    FeatureFlag.COMPLAINT_PAUSE: ("Complaint pause", "Safety", "A rising spam-complaint rate pauses that edition's sign-up promos, referral prompts and embed widgets"),
+    FeatureFlag.AI_BUDGET: ("AI budget per issue", "Safety", "An AI budget per issue on the Cost Dashboard, a warning at 80%, and GHL sending costs"),
     FeatureFlag.SPOTIFY: ("Spotify integration", "Integrations", "Pull artist data from Spotify"),
     FeatureFlag.WEBHOOKS_INBOUND: ("Inbound webhooks", "Integrations", "Accept webhook POSTs from external systems"),
     FeatureFlag.API_V2: ("Public API v2", "Integrations", "API-key-authenticated JSON API"),

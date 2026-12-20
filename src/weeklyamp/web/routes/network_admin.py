@@ -71,7 +71,9 @@ async def overview(request: Request):
             if e.weekday == d.weekday():
                 week.append({"ed": e, "date": d.isoformat(),
                              "issue": one(repo, "SELECT * FROM network_issues WHERE edition = ? AND issue_date = ?", (e.slug, d.isoformat()))})
+    from weeklyamp.delivery.safety import active_pauses
     return page(request, "overview", settings=get_settings(repo), week=week, cities=cities.all_cities(repo),
+                growth_pauses=active_pauses(repo) if enabled(F.COMPLAINT_PAUSE, repo=repo) else [],
                 waiting=n("SELECT COUNT(*) AS n FROM pool_items WHERE status = 'review'"),
                 ready=n("SELECT COUNT(*) AS n FROM pool_items WHERE status IN ('approved', 'live')"),
                 readers=n("SELECT COUNT(*) AS n FROM reader_profiles p JOIN subscribers s ON s.id = p.subscriber_id WHERE s.status = 'active'"),
@@ -236,7 +238,11 @@ async def issue_page(request: Request, issue_id: int):
     picks = sending.candidates(repo, i)
     lead = next((p for p in picks if p["id"] == i["lead_item_id"]), None)
     clip = f"{lead['title']}\n\n{lead['summary_short']}\n\nRead it: {config.site_domain.rstrip('/')}/read/story/{lead['id']}?from=social" if lead else ""
+    checks_on = enabled(F.SEND_CHECKS, repo=repo)
+    if checks_on:
+        from weeklyamp.delivery import safety
     return page(request, "issue", issue=i, ed=EDITIONS[i["edition"]], picks=picks, problems=sending.issue_problems(repo, i) if i["status"] != "approved" else [],
+                checks_on=checks_on, checks=safety.latest(repo, "network", issue_id) if checks_on else None,
                 settings=get_settings(repo), has_preview=bool(sending.web_issue(repo, config, i)), cities=cities.all_cities(repo), clip=clip)
 
 
@@ -277,6 +283,11 @@ async def issue_save(request: Request, issue_id: int):
         (str(form.get("subject") or "").strip()[:150], str(form.get("intro") or "").strip()[:3000], int(lead) if lead.isdigit() else 0, issue_id))
     if do == "approve":
         bad = sending.approve_issue(repo, issue_id, str(form.get("signed_by") or ""))
+        if not bad and enabled(F.SEND_CHECKS, repo=repo):
+            from weeklyamp.delivery import safety
+            row = safety.check_network_issue(repo, get_config(), _get_issue(repo, issue_id))
+            if not row["passed"]:
+                return go(here, "Signed, but its checks failed. It won't send until they pass or you override them below.")
         return go(here, "" if bad else "Signed. It sends on its day, in each reader's morning or evening.", " ".join(bad))
     return go(here, "Saved.")
 

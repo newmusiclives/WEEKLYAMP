@@ -306,6 +306,11 @@
                 <a href="/admin/accuracy/" class="{% block nav_accuracy %}{% endblock %}">
                     <span class="icon">&#9989;</span> Accuracy
                 </a>
+                {% if ff("send_checks") or ff("send_alerts") or ff("complaint_pause") or ff("ai_budget") %}
+                <a href="/admin/safety" class="{% block nav_safety %}{% endblock %}">
+                    <span class="icon">&#128680;</span> Safety
+                </a>
+                {% endif %}
                 <a href="/admin/users/" class="{% block nav_users %}{% endblock %}">
                     <span class="icon">&#128101;</span> Team Members
                 </a>

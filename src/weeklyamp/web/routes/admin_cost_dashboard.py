@@ -36,9 +36,21 @@ async def cost_dashboard(request: Request) -> Response:
         return redirect
 
     config = get_config()
-    rows = per_edition_costs(get_repo(), config)
+    repo = get_repo()
+    rows = per_edition_costs(repo, config)
+    from weeklyamp.core.feature_flags import FeatureFlag, enabled
+    budget_on = enabled(FeatureFlag.AI_BUDGET, repo=repo)
+    budget = None
+    if budget_on:
+        from weeklyamp.delivery import safety
+        budget = {"amount": safety.ai_budget(repo), "issues": safety.issue_costs(repo, config), "ghl": safety.ghl_costs(repo)}
     return HTMLResponse(render(
         "admin_cost_dashboard.html",
+        budget_on=budget_on,
+        budget=budget,
+        csrf_token=request.cookies.get("_csrf", ""),
+        msg=request.query_params.get("msg", ""),
+        err=request.query_params.get("err", ""),
         rows=rows,
         pricing=pricing(),
         blended_rate=blended_per_1k(config),

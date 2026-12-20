@@ -1,0 +1,35 @@
+<style>
+.safety-card{padding:1.25rem;margin-bottom:1.25rem}.safety-table{width:100%;font-size:14px}.safety-table td,.safety-table th{vertical-align:top;padding:6px 8px 6px 0}
+.safety-problems{margin:6px 0 0 18px;font-size:13px;color:var(--text-dim)}.safety-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.safety-override{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}.safety-override label{flex-basis:100%;margin:0}.safety-override input{flex:1;min-width:240px}
+</style>
+{# Pre-send checks for one send. Needs: kind ('issue' or 'network'), ref_id, back, checks (or None). #}
+<div class="card safety-card" id="safety-checks">
+    <div class="card-header"><span class="card-title">Checks before sending</span>
+        {% if checks %}<span class="badge {{ 'badge-approved' if checks.passed else ('badge-pending' if checks.override_at else 'badge-rejected') }}">{{ 'passed' if checks.passed else ('overridden' if checks.override_at else 'failed') }}</span>{% endif %}
+    </div>
+    {% if not checks %}
+    <p class="text-muted">Not run yet. They run by themselves before the send, and a failure stops it.</p>
+    {% else %}
+    <p class="text-muted">Last run {{ checks.checked_at }} UTC.</p>
+    <table class="safety-table"><tbody>
+    {% for r in checks.results %}
+    <tr><td><strong>{{ r.name }}</strong></td><td><span class="badge {{ 'badge-approved' if r.ok else 'badge-rejected' }}">{{ 'ok' if r.ok else 'failed' }}</span></td><td>{{ r.detail }}
+        {% if r.problems %}<ul class="safety-problems">{% for p in r.problems[:12] %}<li>{{ p }}</li>{% endfor %}{% if r.problems|length > 12 %}<li>and {{ r.problems|length - 12 }} more</li>{% endif %}</ul>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% if checks.override_at %}<p class="alert alert-warning">Overridden by {{ checks.override_by }} on {{ checks.override_at }} UTC: {{ checks.override_reason }}</p>{% endif %}
+    {% endif %}
+    <div class="safety-actions">
+        <form method="post" action="/admin/safety/check">{% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="ref" value="{{ ref_id }}"><input type="hidden" name="back" value="{{ back }}"><button class="btn btn-secondary">{{ 'Run checks again' if checks else 'Run checks' }}</button></form>
+        <form method="post" action="/admin/safety/test">{% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="ref" value="{{ ref_id }}"><input type="hidden" name="back" value="{{ back }}"><button class="btn btn-secondary">Send to the test list</button></form>
+        <a href="/admin/safety">Test list and alerts</a>
+    </div>
+    {% if checks and not checks.passed and not checks.override_at %}
+    <form method="post" action="/admin/safety/override" class="safety-override">{% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="ref" value="{{ ref_id }}"><input type="hidden" name="back" value="{{ back }}">
+        <label for="override-reason">Send anyway? Say why. The reason is kept.</label>
+        <input id="override-reason" name="reason" minlength="10" maxlength="1000" required placeholder="For example: the venue's site is down today; the link is right.">
+        <button class="btn btn-danger">Override</button>
+    </form>
+    {% endif %}
+</div>

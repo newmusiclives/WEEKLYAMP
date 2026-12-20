@@ -127,16 +127,22 @@ def generate_draft_with_usage(
     returned model name is the one actually called, so cost telemetry
     attributes tokens to the right price tier.
     """
-    if config.ai.provider == AIProvider.ANTHROPIC:
-        return _generate_anthropic(
-            prompt, config, max_tokens_override, system_prompt, model_override
-        )
-    elif config.ai.provider == AIProvider.OPENAI:
-        return _generate_openai(
-            prompt, config, max_tokens_override, system_prompt, model_override
-        )
-    else:
-        raise ValueError(f"Unknown AI provider: {config.ai.provider}")
+    try:
+        if config.ai.provider == AIProvider.ANTHROPIC:
+            return _generate_anthropic(
+                prompt, config, max_tokens_override, system_prompt, model_override
+            )
+        elif config.ai.provider == AIProvider.OPENAI:
+            return _generate_openai(
+                prompt, config, max_tokens_override, system_prompt, model_override
+            )
+        else:
+            raise ValueError(f"Unknown AI provider: {config.ai.provider}")
+    except Exception as exc:
+        # An alert when send_alerts is on; never changes what the caller sees.
+        from weeklyamp.delivery.safety import api_error
+        api_error("AI writer", str(exc), config=config)
+        raise
 
 
 def _generate_anthropic(

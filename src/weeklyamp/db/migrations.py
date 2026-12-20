@@ -2411,6 +2411,64 @@ ALTER TABLE notifications ADD COLUMN entity_id INTEGER NOT NULL DEFAULT 0;
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (63);
 """,
+    64: """
+-- v64: safety checks before a send, alerts, spam-complaint pauses and the send
+-- log the cost dashboard reads. Four new tables, nothing changed. To reverse:
+--   DROP TABLE send_checks; DROP TABLE safety_alerts; DROP TABLE growth_pauses;
+--   DROP TABLE send_log; DELETE FROM schema_version WHERE version = 64;
+CREATE TABLE IF NOT EXISTS send_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT '',
+    ref_id INTEGER NOT NULL DEFAULT 0,
+    passed INTEGER NOT NULL DEFAULT 0,
+    results_json TEXT NOT NULL DEFAULT '[]',
+    content_hash TEXT NOT NULL DEFAULT '',
+    checked_at TEXT NOT NULL DEFAULT '',
+    override_by TEXT NOT NULL DEFAULT '',
+    override_reason TEXT NOT NULL DEFAULT '',
+    override_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_send_checks_ref ON send_checks(kind, ref_id);
+CREATE TABLE IF NOT EXISTS safety_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT '',
+    dedupe_key TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    email_status TEXT NOT NULL DEFAULT '',
+    text_status TEXT NOT NULL DEFAULT '',
+    sent_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_safety_alerts_key ON safety_alerts(dedupe_key, sent_at);
+CREATE TABLE IF NOT EXISTS growth_pauses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    edition TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    paused_by TEXT NOT NULL DEFAULT '',
+    paused_at TEXT NOT NULL DEFAULT '',
+    cleared_by TEXT NOT NULL DEFAULT '',
+    cleared_note TEXT NOT NULL DEFAULT '',
+    cleared_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_growth_pauses_edition ON growth_pauses(edition, cleared_at);
+CREATE TABLE IF NOT EXISTS send_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    path TEXT NOT NULL DEFAULT '',
+    provider TEXT NOT NULL DEFAULT '',
+    issue_id INTEGER NOT NULL DEFAULT 0,
+    edition TEXT NOT NULL DEFAULT '',
+    sent INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    logged_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_send_log_logged ON send_log(logged_at);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (64);
+""",
 }
 
 

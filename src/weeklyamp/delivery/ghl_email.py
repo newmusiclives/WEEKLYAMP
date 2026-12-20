@@ -79,8 +79,10 @@ def push_subscriber(repo, ghl: GHLConfig, subscriber_id: int) -> Optional[str]:
         if contact_id and contact_id != sub.get("ghl_contact_id"):
             repo.update_subscriber_ghl_id(subscriber_id, contact_id)
         return contact_id or None
-    except Exception:
+    except Exception as exc:
         logger.exception("GHL push failed for subscriber %s", subscriber_id)
+        from weeklyamp.delivery.safety import api_error
+        api_error("GoHighLevel", f"contact update failed: {exc}", repo=repo)
         return None
     finally:
         client.close()
@@ -104,8 +106,10 @@ def drop_subscriber_tags(repo, ghl: GHLConfig, unsubscribe_token: str) -> bool:
     try:
         client.remove_tags(contact_id, list(ghl.edition_tags.values()))
         return True
-    except Exception:
+    except Exception as exc:
         logger.exception("GHL tag removal failed for contact %s", contact_id)
+        from weeklyamp.delivery.safety import api_error
+        api_error("GoHighLevel", f"tag removal failed: {exc}", repo=repo)
         return False
     finally:
         client.close()

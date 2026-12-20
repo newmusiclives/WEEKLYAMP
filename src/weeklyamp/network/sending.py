@@ -186,7 +186,8 @@ def build_message(repo, config, send, reader: dict, *, issues: dict, placements:
               "AND s.corrected = 0 AND p.type = 'show' AND p.status = 'cancelled' AND p.event_start > ?",
         (reader["id"], now.replace(tzinfo=None).isoformat()))]
     referral = None
-    if on[F.REFERRALS] and config.referrals.enabled and reader["id"]:
+    from weeklyamp.delivery.safety import growth_paused
+    if on[F.REFERRALS] and config.referrals.enabled and reader["id"] and not growth_paused(repo, send.slot.edition):
         from weeklyamp.content.referrals import ReferralManager
         code = ReferralManager(repo, config.referrals).get_or_create_code(reader["id"])
         if code:
@@ -221,6 +222,11 @@ def run_due(repo, config, now: Optional[datetime] = None, adapter: Optional[Adap
     items = pool.live_items(repo, now)
     span = ((now - timedelta(days=9)).date().isoformat(), (now + timedelta(days=9)).date().isoformat())
     issues, letters = load_issues(repo, *span), load_letters(repo, on)
+    if enabled(F.SEND_CHECKS, repo=repo):
+        # Issues that could go out this run must pass their checks (or be overridden).
+        from weeklyamp.delivery.safety import network_issue_ok
+        near = ((now - timedelta(days=1)).date().isoformat(), (now + timedelta(days=1)).date().isoformat())
+        issues = {k: v for k, v in issues.items() if not (near[0] <= k[1] <= near[1]) or network_issue_ok(repo, config, v, now)}
     if not issues and not letters:
         return {"sent": 0, "failed": 0, "skipped": "no approved issues"}
     exposure = artist_exposure(repo, now)
@@ -248,6 +254,9 @@ def run_due(repo, config, now: Optional[datetime] = None, adapter: Optional[Adap
                                  "They will be tried again; pause sending if it continues.", "error", "system", "/admin/network")
         logger.error("DISPATCH network: %d of %d sends failed", result["failed"], result["sent"] + result["failed"])
         rd.log_event(repo, "alert", value=f"{result['failed']} sends failed through {adapter.name}", now=now)
+    if result["sent"] or result["failed"]:
+        from weeklyamp.delivery.safety import record_network_run
+        record_network_run(repo, config, result, adapter.name, now)
     return result
 
 

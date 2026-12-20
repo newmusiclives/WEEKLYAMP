@@ -439,7 +439,8 @@ def assemble_newsletter(
     # routed by edition. Licensee/city editions inherit it automatically
     # since they flow through this same assembly path.
     promo_cfg = getattr(config, "promo", None)
-    if promo_cfg is not None:
+    from weeklyamp.delivery.safety import growth_paused
+    if promo_cfg is not None and not growth_paused(repo, edition_slug):   # paused for spam complaints
         import os
         from weeklyamp.content.promo import build_promo_block, effective_promo_config
         # Overlay any runtime admin edits (copy/routing/targets) stored in
