@@ -36,7 +36,7 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.75rem">
                 <strong style="font-size:1em">{{ t.name }}</strong>
                 {% set badge = type_badges.get(t.template_type, ('&#128196;', '#666')) %}
-                <span style="background:{{ badge[1] }};color:#fff;padding:2px 8px;border-radius:4px;font-size:0.75em;white-space:nowrap">{{ badge[0]|safe }} {{ t.template_type | replace('_', ' ') | title }}</span>
+                <span style="background:{{ badge[1]|ink }};color:#fff;padding:2px 8px;border-radius:4px;font-size:0.75em;white-space:nowrap">{{ badge[0]|safe }} {{ t.template_type | replace('_', ' ') | title }}</span>
             </div>
             {% if t.subject %}
             <div style="font-size:0.85em;color:var(--text-dim);margin-bottom:0.5rem"><strong>Subject:</strong> {{ t.subject }}</div>

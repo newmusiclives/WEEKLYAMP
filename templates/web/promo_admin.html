@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Promo Block — TrueFans DISPATCH{% endblock %}
+{% block nav_promo %}active{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -9,13 +10,13 @@
 </div>
 
 {% if saved %}
-<div class="alert alert-success" role="status" style="background:#1d3b2a;border:1px solid #2a6b3f;color:#c8f0d6;padding:12px 16px;border-radius:8px;margin-bottom:16px;max-width:820px;">
+<div class="alert alert-success" role="status" style="max-width:820px;">
     Saved. Changes apply to the next assembled edition.
 </div>
 {% endif %}
 
 {% if env_forced %}
-<div class="alert" role="status" style="background:#3b331d;border:1px solid #6b5a2a;color:#f0e6c8;padding:12px 16px;border-radius:8px;margin-bottom:16px;max-width:820px;">
+<div class="alert alert-warning" role="status" style="max-width:820px;">
     <strong>WEEKLYAMP_PROMO_ENABLED</strong> is set — the block is force-enabled by env and the "Enabled" toggle below is overridden.
 </div>
 {% endif %}
@@ -33,7 +34,7 @@
         </label>
         <div style="margin-bottom:12px;">
             <label for="position" style="display:block;margin-bottom:6px;font-weight:600;">Position</label>
-            <select name="position" id="position" style="padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">
+            <select name="position" id="position">
                 {% for p in ["top", "mid", "bottom"] %}
                 <option value="{{ p }}" {% if cfg.position == p %}selected{% endif %}>{{ p }}</option>
                 {% endfor %}
@@ -41,7 +42,7 @@
         </div>
         <div>
             <label for="default_target" style="display:block;margin-bottom:6px;font-weight:600;">Default target (unmapped editions)</label>
-            <select name="default_target" id="default_target" style="padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">
+            <select name="default_target" id="default_target">
                 {% for k in target_keys %}
                 <option value="{{ k }}" {% if cfg.default_target == k %}selected{% endif %}>{{ k }}</option>
                 {% endfor %}
@@ -55,7 +56,7 @@
         {% for ed in route_editions %}
         <div style="margin-bottom:12px;">
             <label for="route_{{ ed }}" style="display:inline-block;width:120px;font-weight:600;text-transform:capitalize;">{{ ed }}</label>
-            <select name="route_{{ ed }}" id="route_{{ ed }}" style="padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">
+            <select name="route_{{ ed }}" id="route_{{ ed }}">
                 {% for k in target_keys %}
                 <option value="{{ k }}" {% if cfg.routing.get(ed) == k %}selected{% endif %}>{{ k }}</option>
                 {% endfor %}
@@ -67,32 +68,32 @@
     {% for key, t in targets %}
     <div class="card" style="margin-bottom:20px;padding:20px;">
         <h3 style="margin-top:0;text-transform:uppercase;">{{ key }} target
-            {% if not t.url %}<span style="font-size:12px;color:#c88;font-weight:normal;">— no URL set (skipped / falls back)</span>{% endif %}
+            {% if not t.url %}<span style="font-size:12px;color:var(--red);font-weight:normal;">— no URL set (skipped / falls back)</span>{% endif %}
         </h3>
         <div style="margin-bottom:12px;">
             <label style="display:block;margin-bottom:4px;font-weight:600;">Eyebrow label</label>
-            <input type="text" name="{{ key }}_label" value="{{ t.label }}" style="width:100%;padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">
+            <input type="text" name="{{ key }}_label" value="{{ t.label }}" style="width:100%;">
         </div>
         <div style="margin-bottom:12px;">
             <label style="display:block;margin-bottom:4px;font-weight:600;">Headline</label>
-            <input type="text" name="{{ key }}_headline" value="{{ t.headline }}" style="width:100%;padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">
+            <input type="text" name="{{ key }}_headline" value="{{ t.headline }}" style="width:100%;">
         </div>
         <div style="margin-bottom:12px;">
             <label style="display:block;margin-bottom:4px;font-weight:600;">Body</label>
-            <textarea name="{{ key }}_body" rows="3" style="width:100%;padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">{{ t.body_html }}</textarea>
+            <textarea name="{{ key }}_body" rows="3" style="width:100%;">{{ t.body_html }}</textarea>
         </div>
         <div style="margin-bottom:12px;">
             <label style="display:block;margin-bottom:4px;font-weight:600;">CTA text</label>
-            <input type="text" name="{{ key }}_cta" value="{{ t.cta_text }}" style="width:100%;padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">
+            <input type="text" name="{{ key }}_cta" value="{{ t.cta_text }}" style="width:100%;">
         </div>
         <div>
             <label style="display:block;margin-bottom:4px;font-weight:600;">Destination URL</label>
-            <input type="url" name="{{ key }}_url" value="{{ t.url }}" placeholder="https://…" style="width:100%;padding:8px;border-radius:6px;background:#1a1a1a;color:var(--text-dim);border:1px solid var(--border);">
+            <input type="url" name="{{ key }}_url" value="{{ t.url }}" placeholder="https://…" style="width:100%;">
         </div>
     </div>
     {% endfor %}
 
-    <button type="submit" class="btn btn-primary" style="padding:10px 24px;background:#b09a3a;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer;">Save promo settings</button>
+    <button type="submit" class="btn btn-primary">Save promo settings</button>
 </form>
 
 <div class="card" style="max-width:820px;margin-top:28px;padding:20px;">

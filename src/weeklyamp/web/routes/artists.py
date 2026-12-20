@@ -150,7 +150,7 @@ async def approve_profile(profile_id: int):
     for p in profiles:
         p["follower_count"] = repo.get_artist_follower_count(p["id"])
     submissions = repo.get_submissions(review_state="approved")
-    return render("admin_artists.html", profiles=profiles, submissions=submissions, _partial="table")
+    return render("partials/admin_artists_table.html", profiles=profiles)
 
 
 @router.post("/admin/artists/{profile_id}/publish", response_class=HTMLResponse)
@@ -163,7 +163,7 @@ async def publish_profile(profile_id: int):
     for p in profiles:
         p["follower_count"] = repo.get_artist_follower_count(p["id"])
     submissions = repo.get_submissions(review_state="approved")
-    return render("admin_artists.html", profiles=profiles, submissions=submissions, _partial="table")
+    return render("partials/admin_artists_table.html", profiles=profiles)
 
 
 @router.post(
@@ -186,4 +186,4 @@ async def create_from_submission(profile_id: int, submission_id: int):
     for p in profiles:
         p["follower_count"] = repo.get_artist_follower_count(p["id"])
     submissions = repo.get_submissions(review_state="approved")
-    return render("admin_artists.html", profiles=profiles, submissions=submissions, _partial="table")
+    return render("partials/admin_artists_table.html", profiles=profiles)

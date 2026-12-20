@@ -19,7 +19,7 @@
     /* Show panel when matching radio is checked */
     {% for slug in tab_order %}{% set ed = editions | selectattr('slug', 'equalto', slug) | first %}{% if ed %}
     .stabs #stab-{{ ed.slug }}:checked ~ .stab-panel-{{ ed.slug }} { display: block; }
-    .stabs #stab-{{ ed.slug }}:checked ~ .stab-labels label[for="stab-{{ ed.slug }}"] { color: {{ ed.color }}; border-bottom-color: {{ ed.color }}; }
+    .stabs #stab-{{ ed.slug }}:checked ~ .stab-labels label[for="stab-{{ ed.slug }}"] { color: {{ ed.color|ink }}; border-bottom-color: {{ ed.color }}; }
     {% endif %}{% endfor %}
     .stabs #stab-shared:checked ~ .stab-panel-shared { display: block; }
     .stabs #stab-shared:checked ~ .stab-labels label[for="stab-shared"] { color: var(--text, #111); border-bottom-color: var(--text-muted, var(--border)); }
@@ -51,7 +51,7 @@
     <div class="stab-panel stab-panel-{{ ed.slug }}">
         <div style="padding:8px 16px 0">
             <div style="display:flex;align-items:center;gap:10px;padding:8px 0">
-                <span style="width:10px;height:10px;border-radius:50%;background:{{ ed.color }};display:inline-block"></span>
+                <span style="width:10px;height:10px;border-radius:50%;background:{{ ed.color|ink }};display:inline-block"></span>
                 <strong>{{ ed.name }}</strong>
                 <span style="color:var(--text-muted);font-size:13px">— {{ ed.audience }}</span>
                 <span style="color:var(--text-dim);font-size:12px;margin-left:auto">{{ grouped[ed.slug] | length }} sections</span>

@@ -58,11 +58,16 @@ async def trivia_create(
     question_text: str = Form(...),
     options: str = Form(...),
     correct_index: int = Form(-1),
-    target_issue_id: int = Form(...),
+    target_issue_id: str = Form(""),
     explanation: str = Form(""),
 ):
-    """Create a new trivia question or poll."""
+    """Create a new trivia question or poll.
+
+    The issue is optional: with no issue built yet the list is empty, and the
+    form used to fail with a raw "field required" error.
+    """
     manager, repo, cfg = _get_manager()
+    target_issue_id = int(target_issue_id) if target_issue_id.strip().isdigit() else None
     option_list = [o.strip() for o in options.split(",") if o.strip()]
 
     try:

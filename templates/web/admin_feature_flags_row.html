@@ -12,7 +12,7 @@
     <form hx-post="/admin/feature-flags/toggle"
           hx-target="#ff-row-{{ flag.key }}"
           hx-swap="outerHTML"
-          hx-trigger="change from:find input">
+          hx-trigger="change">
         <input type="hidden" name="key" value="{{ flag.key }}">
         <label class="ff-toggle">
             <input type="checkbox" name="enabled_value" value="on" {% if flag.enabled %}checked{% endif %}>

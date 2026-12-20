@@ -94,8 +94,30 @@ def _avatar_color(name: str) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
+def _ink(color: str, need: float = 4.5) -> str:
+    """The same hue, darkened until white text on it (or it as text on white) reads.
+
+    Edition colours like amber and teal are bright; used as text on paper or
+    behind white letters they fall well under the contrast a reader needs.
+    Anything that isn't a #rrggbb colour comes back unchanged.
+    """
+    m = _re.fullmatch(r"#?([0-9a-fA-F]{6})", (color or "").strip())
+    if not m:
+        return color
+    rgb = [int(m[1][i:i + 2], 16) for i in (0, 2, 4)]
+
+    def lum(c):
+        f = [(v / 255) / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]
+
+    while 1.05 / (lum(rgb) + 0.05) < need and max(rgb) > 0:
+        rgb = [int(v * 0.92) for v in rgb]
+    return "#%02x%02x%02x" % tuple(rgb)
+
+
 _env.filters["initials"] = _initials
-_env.filters["avatar_color"] = _avatar_color
+_env.filters["avatar_color"] = lambda name: _ink(_avatar_color(name))
+_env.filters["ink"] = _ink
 
 
 def get_config() -> AppConfig:

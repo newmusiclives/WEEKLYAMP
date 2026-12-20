@@ -4,113 +4,96 @@
 {% block nav_lead_magnets %}active{% endblock %}
 
 {% block content %}
-<div style="padding: 24px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-        <h1 style="font-size: 1.5rem; font-weight: 700;">Lead Magnets</h1>
-        <a href="/resources" target="_blank" style="color: var(--accent); font-size: 0.85rem; text-decoration: none;">View public page &rarr;</a>
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;">
+    <div>
+        <h2>Lead Magnets</h2>
+        <p>Free guides readers get for signing up. A guide stays off the public page until it has a file.</p>
     </div>
+    <a href="/resources" target="_blank" rel="noopener">View public page &rarr;</a>
+</div>
 
-    {% if message %}
-    <div style="padding: 12px 16px; border-radius: 8px; margin-bottom: 20px;
-        background: {% if level == 'success' %}rgba(16,185,129,0.1){% elif level == 'error' %}rgba(239,68,68,0.1){% else %}rgba(124,92,252,0.1){% endif %};
-        color: {% if level == 'success' %}var(--green){% elif level == 'error' %}var(--red){% else %}var(--accent){% endif %};
-        border: 1px solid {% if level == 'success' %}rgba(16,185,129,0.3){% elif level == 'error' %}rgba(239,68,68,0.3){% else %}rgba(124,92,252,0.3){% endif %};">
-        {{ message }}
-    </div>
-    {% endif %}
+{% if message %}
+<div class="alert alert-{{ level if level in ('success', 'error') else 'info' }}">{{ message }}</div>
+{% endif %}
 
-    <!-- Create Form -->
-    <details style="margin-bottom: 32px;">
-        <summary style="cursor: pointer; font-weight: 600; color: var(--accent); font-size: 0.95rem; padding: 12px 0;">
-            + Create New Lead Magnet
-        </summary>
+<div class="card">
+    <details>
+        <summary style="cursor:pointer;font-weight:600;color:var(--accent);">+ Create a lead magnet</summary>
         <form method="POST" action="/admin/lead-magnets/create"
-              hx-post="/admin/lead-magnets/create" hx-target="body" hx-swap="innerHTML"
-              style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-top: 12px;">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                <div>
-                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Title *</label>
-                    <input type="text" name="title" required style="width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0a0a12; color: var(--text); font-size: 0.9rem;">
+              hx-post="/admin/lead-magnets/create" hx-target="body" hx-swap="innerHTML" style="margin-top:16px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;">
+                <div class="form-group">
+                    <label>Title *</label>
+                    <input type="text" name="title" required>
                 </div>
-                <div>
-                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Slug (auto-generated if empty)</label>
-                    <input type="text" name="slug" style="width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0a0a12; color: var(--text); font-size: 0.9rem;" placeholder="my-free-guide">
+                <div class="form-group">
+                    <label>Slug (made from the title if empty)</label>
+                    <input type="text" name="slug" placeholder="my-free-guide">
                 </div>
-                <div style="grid-column: span 2;">
-                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Description</label>
-                    <textarea name="description" rows="3" style="width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0a0a12; color: var(--text); font-size: 0.9rem; resize: vertical;"></textarea>
+                <div class="form-group" style="grid-column:1 / -1;">
+                    <label>Description</label>
+                    <textarea name="description" rows="3"></textarea>
                 </div>
-                <div>
-                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Edition</label>
-                    <select name="edition_slug" style="width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0a0a12; color: var(--text); font-size: 0.9rem;">
+                <div class="form-group">
+                    <label>Edition</label>
+                    <select name="edition_slug">
                         <option value="">All editions</option>
                         {% for ed in editions %}
                         <option value="{{ ed.slug }}">{{ ed.name if ed.name else ed.slug }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div>
-                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">File URL *</label>
-                    <input type="url" name="file_url" required style="width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0a0a12; color: var(--text); font-size: 0.9rem;" placeholder="https://...">
+                <div class="form-group">
+                    <label>File URL *</label>
+                    <input type="url" name="file_url" required placeholder="https://...">
                 </div>
-                <div style="grid-column: span 2;">
-                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">Cover Image URL</label>
-                    <input type="url" name="cover_image_url" style="width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0a0a12; color: var(--text); font-size: 0.9rem;" placeholder="https://...">
+                <div class="form-group" style="grid-column:1 / -1;">
+                    <label>Cover image URL</label>
+                    <input type="url" name="cover_image_url" placeholder="https://...">
                 </div>
             </div>
-            <button type="submit" style="margin-top: 16px; padding: 10px 24px; border-radius: 8px; border: none; background: var(--accent); color: #fff; font-weight: 700; font-size: 0.9rem; cursor: pointer;">
-                Create Lead Magnet
-            </button>
+            <button type="submit" class="btn btn-primary">Create lead magnet</button>
         </form>
     </details>
+</div>
 
-    <!-- Magnets Table -->
+<div class="card">
     {% if magnets %}
-    <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+    <div class="table-wrap">
+        <table>
             <thead>
-                <tr style="border-bottom: 2px solid var(--border);">
-                    <th style="padding: 10px 12px; text-align: left; font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em;">Title</th>
-                    <th style="padding: 10px 12px; text-align: left; font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem;">Slug</th>
-                    <th style="padding: 10px 12px; text-align: left; font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem;">Edition</th>
-                    <th style="padding: 10px 12px; text-align: center; font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem;">Downloads</th>
-                    <th style="padding: 10px 12px; text-align: center; font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem;">Active</th>
-                    <th style="padding: 10px 12px; text-align: left; font-weight: 600; color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem;">Actions</th>
+                <tr>
+                    <th>Title</th>
+                    <th>Slug</th>
+                    <th>Edition</th>
+                    <th style="text-align:center;">Downloads</th>
+                    <th style="text-align:center;">Active</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for m in magnets %}
-                <tr style="border-bottom: 1px solid var(--border);">
-                    <td style="padding: 12px;">
+                <tr>
+                    <td>
                         <strong>{{ m.title }}</strong>
                         {% if m.description %}
-                        <br><span style="color: var(--text-muted); font-size: 0.8rem;">{{ m.description[:80] }}{% if m.description|length > 80 %}...{% endif %}</span>
+                        <br><span style="color:var(--text-dim);font-size:13px;">{{ m.description[:80] }}{% if m.description|length > 80 %}...{% endif %}</span>
                         {% endif %}
                     </td>
-                    <td style="padding: 12px; font-family: monospace; font-size: 0.8rem; color: var(--text-muted);">{{ m.slug }}</td>
-                    <td style="padding: 12px;">
-                        {% if m.edition_slug %}
-                        <span style="display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
-                            {% if m.edition_slug == 'fan' %}background: var(--accent-soft); color: var(--accent);
-                            {% elif m.edition_slug == 'artist' %}background: var(--accent-soft); color: var(--accent);
-                            {% elif m.edition_slug == 'industry' %}background: var(--gold-soft); color: var(--gold-text);
-                            {% else %}background: var(--bg-card-hover); color: var(--text-muted);{% endif %}">
-                            {{ m.edition_slug }}
-                        </span>
+                    <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-dim);">{{ m.slug }}</td>
+                    <td>
+                        {% if m.edition_slug %}<span class="badge badge-core">{{ m.edition_slug }}</span>{% else %}<span style="color:var(--text-dim);">All</span>{% endif %}
+                    </td>
+                    <td style="text-align:center;font-weight:700;">{{ m.download_count or 0 }}</td>
+                    <td style="text-align:center;">
+                        {% if m.is_active %}<span class="badge badge-active">Yes</span>{% else %}<span class="badge badge-inactive">No</span>{% endif %}
+                    </td>
+                    <td style="white-space:nowrap;">
+                        {% if m.file_url %}
+                        <a href="/resources/{{ m.slug }}" target="_blank" rel="noopener">View &rarr;</a>
                         {% else %}
-                        <span style="color: var(--text-muted);">All</span>
+                        <span style="color:var(--text-dim);font-size:12px;" title="Readers can't see a guide until it has a file">No file yet</span>
                         {% endif %}
-                    </td>
-                    <td style="padding: 12px; text-align: center; font-weight: 700;">{{ m.download_count or 0 }}</td>
-                    <td style="padding: 12px; text-align: center;">
-                        {% if m.is_active %}
-                        <span style="color: var(--green); font-weight: 600;">Yes</span>
-                        {% else %}
-                        <span style="color: var(--red); font-weight: 600;">No</span>
-                        {% endif %}
-                    </td>
-                    <td style="padding: 12px;">
-                        <a href="/resources/{{ m.slug }}" target="_blank" style="color: var(--accent); font-size: 0.85rem; text-decoration: none;">View &rarr;</a>
                     </td>
                 </tr>
                 {% endfor %}
@@ -118,9 +101,9 @@
         </table>
     </div>
     {% else %}
-    <div style="text-align: center; padding: 60px 20px; color: var(--text-muted);">
-        <p style="font-size: 1.1rem;">No lead magnets yet.</p>
-        <p style="margin-top: 8px; font-size: 0.9rem;">Create your first one above to start building your email list.</p>
+    <div class="empty-state">
+        <h3>No lead magnets yet</h3>
+        <p>Create your first one above to start building your email list.</p>
     </div>
     {% endif %}
 </div>

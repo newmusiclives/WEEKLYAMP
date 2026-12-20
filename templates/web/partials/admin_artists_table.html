@@ -1,0 +1,79 @@
+{# The artist table; also sent alone when Approve / Publish / Create swap it in place. #}
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr>
+            <th>Artist</th>
+            <th>Slug</th>
+            <th>Genres</th>
+            <th>Approved</th>
+            <th>Published</th>
+            <th>Followers</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% if profiles %}
+        {% for p in profiles %}
+        <tr>
+            <td style="font-weight:600;">
+                {{ p.artist_name }}
+            </td>
+            <td>
+                <code style="font-size:12px;background:var(--bg-card-hover);padding:2px 8px;border-radius:4px;">{{ p.slug }}</code>
+            </td>
+            <td style="color:var(--text-dim);font-size:13px;">{{ p.genres or '—' }}</td>
+            <td>
+                {% if p.is_approved %}
+                <span class="badge badge-active">Yes</span>
+                {% else %}
+                <span style="color:var(--text-dim);">No</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if p.is_published %}
+                <span class="badge badge-active">Yes</span>
+                {% else %}
+                <span style="color:var(--text-dim);">No</span>
+                {% endif %}
+            </td>
+            <td style="color:var(--accent);font-weight:600;">{{ p.follower_count }}</td>
+            <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    {% if not p.is_approved %}
+                    <button
+                        hx-post="/admin/artists/{{ p.id }}/approve"
+                        hx-target="#artists-table-wrapper"
+                        hx-swap="innerHTML"
+                        class="btn btn-sm btn-primary">
+                        Approve
+                    </button>
+                    {% endif %}
+                    {% if p.is_approved and not p.is_published %}
+                    <button
+                        hx-post="/admin/artists/{{ p.id }}/publish"
+                        hx-target="#artists-table-wrapper"
+                        hx-swap="innerHTML"
+                        class="btn btn-sm btn-secondary">
+                        Publish
+                    </button>
+                    {% endif %}
+                    {% if p.is_published %}
+                    <a href="/artists/{{ p.slug }}" target="_blank" class="btn btn-sm btn-ghost">
+                        View
+                    </a>
+                    {% endif %}
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr>
+            <td colspan="7" style="padding:40px 16px;text-align:center;color:var(--text-dim);">
+                No artist profiles yet. Create one from an approved submission above.
+            </td>
+        </tr>
+        {% endif %}
+    </tbody>
+</table>
+</div>

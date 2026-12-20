@@ -30,7 +30,7 @@
             <!-- Main Sponsor row -->
             {% if row.main_sponsor %}
             <div style="border:1px solid {{ g.edition.color }};border-radius:6px;padding:8px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;background:var(--bg-card)">
-                <span style="background:{{ g.edition.color }};color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:3px;text-transform:uppercase;flex-shrink:0">Sponsor</span>
+                <span style="background:{{ g.edition.color|ink }};color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:3px;text-transform:uppercase;flex-shrink:0">Sponsor</span>
                 {% if row.main_sponsor.logo_url %}
                 <img src="{{ row.main_sponsor.logo_url }}" alt="" style="height:20px;max-width:60px;object-fit:contain;flex-shrink:0">
                 {% endif %}

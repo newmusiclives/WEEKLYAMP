@@ -181,3 +181,22 @@ Fixed on the older sending path (not behind a flag, because they are bugs):
 - Scheduled emails had a dead unsubscribe link and no one-click unsubscribe header.
 - Scheduled sends skipped the fact-check hard stop and the preflight checks, marked a send that reached nobody as sent, and could be sent twice by two runs at once.
 - The SMTP push on the Publish page sent every issue to every active subscriber. It now sends to the issue's edition; an issue with no edition still goes to everyone.
+
+## Side menu review (December 20, 2026)
+
+Every side-menu page, and the pages and tabs reached from them, was opened in Chrome at desktop and phone width with every flag on and every flag off, and its buttons pressed on a copy. Fixed:
+
+- Feature Flags switches did nothing when clicked: the page listened for a change on the hidden field instead of the switch.
+- On a phone, a wide table stretched 32 admin pages past the screen edge. Tables now scroll inside their card.
+- Contests, Lead Magnets, Reader Content, Sponsor Inquiries, Embed Widgets, Artist Profiles, the Setup Wizard, Change Password, Daily Action, Promo Block and Feature Flags still had the old look (dark boxes, purple and gold buttons, small headings). They now use the new design. The Setup Wizard's buttons had invisible labels.
+- Approve and Publish on Artist Profiles put a second copy of the whole admin inside the table.
+- Living Editions lit up Publish in the menu; pages with no menu item of their own (such as two-factor setup) lit up nothing.
+- Trivia & Polls had an invisible menu icon. Promo Block had no menu link at all; it is now under Marketing.
+- Pricing & Tiers, Community Forum and Marketplace are public pages: they now open in a new tab, marked with an arrow.
+- New trivia with no issue built yet, and a scheduled send with no issue picked, showed raw error text.
+- Lead Magnets offered "View" links that went to a missing page for guides with no file.
+- The media kit carried a made-up audience breakdown, said three editions and left out Venue. It now shows only real figures, the same ones as the Advertise page.
+- Amber and teal edition colours used as text were too faint to read; they are darkened where used as text.
+- The old samples (/sample/fan, artist, industry, corrales, tucson) had poll buttons the security policy blocked and invented vote counts. The buttons now work and say a sample doesn't count answers; the counts are gone.
+
+Not pressed, because they send email, call an outside service or change the login: AI writing and research, scraping, GoHighLevel and Spotify, test sends, win-back and resend campaigns, file import, password, two-factor. `tests/test_side_menu.py` checks every menu link opens with flags on and off, and that switched-off features are hidden.

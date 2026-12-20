@@ -80,7 +80,7 @@
                 {% endif %}
                 {% if ff("trivia") %}
                 <a href="/trivia/" class="{% block nav_trivia %}{% endblock %}">
-                    <span class="icon">&#10068;</span> Trivia & Polls
+                    <span class="icon">&#10067;</span> Trivia & Polls
                 </a>
                 {% endif %}
                 {% if ff("events") %}
@@ -208,8 +208,8 @@
                 </a>
                 {% endif %}
                 {% if ff("paid_tiers") %}
-                <a href="/pricing/" class="{% block nav_pricing %}{% endblock %}">
-                    <span class="icon">&#127991;</span> Pricing & Tiers
+                <a href="/pricing/" target="_blank" rel="noopener" title="Opens the public page in a new tab" class="{% block nav_pricing %}{% endblock %}">
+                    <span class="icon">&#127991;</span> Pricing & Tiers <span class="nav-ext" aria-hidden="true">&#8599;</span>
                 </a>
                 {% endif %}
                 {% if ff("referrals") %}
@@ -255,6 +255,9 @@
                 </a>
                 <a href="/admin/marketing/automation" class="{% block nav_automation %}{% endblock %}">
                     <span class="icon">&#9881;</span> Automation
+                </a>
+                <a href="/admin/promo/" class="{% block nav_promo %}{% endblock %}">
+                    <span class="icon">&#128227;</span> Promo Block
                 </a>
 
                 </details>
@@ -305,8 +308,8 @@
                     <span class="icon">&#128190;</span> Backup & Export
                 </a>
                 {% if ff("community") %}
-                <a href="/community/" class="{% block nav_community %}{% endblock %}">
-                    <span class="icon">&#128483;</span> Community Forum
+                <a href="/community/" target="_blank" rel="noopener" title="Opens the public page in a new tab" class="{% block nav_community %}{% endblock %}">
+                    <span class="icon">&#128483;</span> Community Forum <span class="nav-ext" aria-hidden="true">&#8599;</span>
                 </a>
                 {% endif %}
                 <a href="/admin/setup/" class="{% block nav_setup %}{% endblock %}">
@@ -316,8 +319,8 @@
                     <span class="icon">&#128273;</span> Developer API
                 </a>
                 {% if ff("marketplace") %}
-                <a href="/marketplace/" class="{% block nav_marketplace %}{% endblock %}">
-                    <span class="icon">&#128722;</span> Marketplace
+                <a href="/marketplace/" target="_blank" rel="noopener" title="Opens the public page in a new tab" class="{% block nav_marketplace %}{% endblock %}">
+                    <span class="icon">&#128722;</span> Marketplace <span class="nav-ext" aria-hidden="true">&#8599;</span>
                 </a>
                 {% endif %}
 

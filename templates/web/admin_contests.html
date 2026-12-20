@@ -3,162 +3,119 @@
 {% block nav_contests %}active{% endblock %}
 
 {% block content %}
-<div style="padding:32px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
-        <div>
-            <h2 style="font-size:24px;font-weight:700;">Contests & Giveaways</h2>
-            <p style="color:var(--text-muted);font-size:14px;margin-top:4px;">
-                Create and manage newsletter contests
-                {% if not enabled %}<span style="color:var(--red);font-weight:600;"> (DISABLED)</span>{% endif %}
-            </p>
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;">
+    <div>
+        <h2>Contests &amp; Giveaways</h2>
+        <p>Create and manage newsletter contests{% if not enabled %} <span class="badge badge-inactive">Switched off</span>{% endif %}</p>
+    </div>
+    <a href="/contests" target="_blank" rel="noopener">View public page &rarr;</a>
+</div>
+
+{% if message %}
+<div class="alert alert-{{ 'success' if level == 'success' else 'error' }}">{{ message }}</div>
+{% endif %}
+
+<div class="card">
+    <h3 style="margin-bottom:16px;">Create a contest</h3>
+    <form method="POST" action="/admin/contests/create" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;">
+        <div class="form-group" style="grid-column:1 / -1;">
+            <label>Title</label>
+            <input type="text" name="title" required>
         </div>
-        <a href="/contests" target="_blank" style="color:var(--accent);text-decoration:none;font-size:13px;">
-            View Public Page &rarr;
-        </a>
-    </div>
-
-    {% if message %}
-    <div style="padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:14px;
-        {% if level == 'success' %}background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3);
-        {% else %}background:rgba(239,68,68,0.15);color:var(--red);border:1px solid rgba(239,68,68,0.3);{% endif %}">
-        {{ message }}
-    </div>
-    {% endif %}
-
-    <!-- Create Contest Form -->
-    <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:24px;">
-        <h3 style="font-size:16px;font-weight:600;margin-bottom:16px;">Create New Contest</h3>
-        <form method="POST" action="/admin/contests/create" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-            <div style="grid-column:span 2;">
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Title</label>
-                <input type="text" name="title" required
-                       style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;">
-            </div>
-            <div style="grid-column:span 2;">
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Description</label>
-                <textarea name="description" rows="2"
-                          style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;resize:vertical;"></textarea>
-            </div>
-            <div>
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Prize</label>
-                <input type="text" name="prize"
-                       style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;">
-            </div>
-            <div>
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Type</label>
-                <select name="contest_type"
-                        style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;">
-                    <option value="share">Share</option>
-                    <option value="referral">Referral</option>
-                    <option value="vote">Vote</option>
-                    <option value="submit">Submit</option>
-                </select>
-            </div>
-            <div>
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Edition</label>
-                <select name="edition_slug"
-                        style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;">
-                    <option value="">All editions</option>
-                    {% for ed in editions %}
-                    <option value="{{ ed.slug }}">{{ ed.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Entry Requirement</label>
-                <input type="text" name="entry_requirement" placeholder="e.g. Subscribe to newsletter"
-                       style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;">
-            </div>
-            <div>
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">Start Date</label>
-                <input type="date" name="start_date"
-                       style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;">
-            </div>
-            <div>
-                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:var(--text-muted);">End Date</label>
-                <input type="date" name="end_date"
-                       style="width:100%;padding:8px 12px;background:var(--bg-card-hover);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:14px;">
-            </div>
-            <div style="grid-column:span 2;">
-                <button type="submit"
-                        style="padding:10px 24px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;">
-                    Create Contest
-                </button>
-            </div>
-        </form>
-    </div>
-
-    <!-- Contests Table -->
-    <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;overflow:hidden;">
-        <table style="width:100%;border-collapse:collapse;font-size:14px;">
-            <thead>
-                <tr style="border-bottom:1px solid var(--border);">
-                    <th style="text-align:left;padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;">Title</th>
-                    <th style="text-align:left;padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;">Type</th>
-                    <th style="text-align:center;padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;">Entries</th>
-                    <th style="text-align:center;padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;">Status</th>
-                    <th style="text-align:center;padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;">Winner</th>
-                    <th style="text-align:right;padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for c in contests %}
-                <tr style="border-bottom:1px solid var(--border);">
-                    <td style="padding:12px 16px;">
-                        <div style="font-weight:600;">{{ c.title }}</div>
-                        {% if c.prize_description %}
-                        <div style="font-size:12px;color:var(--gold-text);">{{ c.prize_description }}</div>
-                        {% endif %}
-                    </td>
-                    <td style="padding:12px 16px;color:var(--text-muted);">{{ c.contest_type }}</td>
-                    <td style="padding:12px 16px;text-align:center;font-weight:600;">{{ c.entry_count }}</td>
-                    <td style="padding:12px 16px;text-align:center;">
-                        <span style="display:inline-block;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;
-                            {% if c.status == 'active' %}background:rgba(16,185,129,0.15);color:var(--green);
-                            {% elif c.status == 'awarded' %}background:var(--gold-soft);color:var(--gold-text);
-                            {% else %}background:rgba(156,163,175,0.15);color:var(--text-muted);{% endif %}">
-                            {{ c.status|title }}
-                        </span>
-                    </td>
-                    <td style="padding:12px 16px;text-align:center;color:var(--gold-text);">
-                        {{ c.winner_name or '—' }}
-                    </td>
-                    <td style="padding:12px 16px;text-align:right;">
-                        {% if c.status == 'active' %}
-                        <form method="POST" action="/admin/contests/{{ c.id }}/close" style="display:inline;">
-                            <button type="submit"
-                                    style="padding:4px 12px;background:rgba(239,68,68,0.15);color:var(--red);border:1px solid rgba(239,68,68,0.3);border-radius:4px;font-size:12px;cursor:pointer;">
-                                Close
-                            </button>
-                        </form>
-                        <form method="POST" action="/admin/contests/{{ c.id }}/pick-winner" style="display:inline;margin-left:4px;">
-                            <button type="submit"
-                                    style="padding:4px 12px;background:var(--gold-soft);color:var(--gold-text);border:1px solid var(--gold);border-radius:4px;font-size:12px;cursor:pointer;">
-                                Pick Winner
-                            </button>
-                        </form>
-                        {% elif c.status == 'closed' %}
-                        <form method="POST" action="/admin/contests/{{ c.id }}/pick-winner" style="display:inline;">
-                            <button type="submit"
-                                    style="padding:4px 12px;background:var(--gold-soft);color:var(--gold-text);border:1px solid var(--gold);border-radius:4px;font-size:12px;cursor:pointer;">
-                                Pick Winner
-                            </button>
-                        </form>
-                        {% else %}
-                        <span style="color:var(--text-muted);font-size:12px;">Done</span>
-                        {% endif %}
-                    </td>
-                </tr>
+        <div class="form-group" style="grid-column:1 / -1;">
+            <label>Description</label>
+            <textarea name="description" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+            <label>Prize</label>
+            <input type="text" name="prize">
+        </div>
+        <div class="form-group">
+            <label>Type</label>
+            <select name="contest_type">
+                <option value="share">Share</option>
+                <option value="referral">Referral</option>
+                <option value="vote">Vote</option>
+                <option value="submit">Submit</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Edition</label>
+            <select name="edition_slug">
+                <option value="">All editions</option>
+                {% for ed in editions %}
+                <option value="{{ ed.slug }}">{{ ed.name }}</option>
                 {% endfor %}
-                {% if not contests %}
-                <tr>
-                    <td colspan="6" style="padding:24px;text-align:center;color:var(--text-muted);">
-                        No contests yet. Create one above.
-                    </td>
-                </tr>
-                {% endif %}
-            </tbody>
-        </table>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Entry requirement</label>
+            <input type="text" name="entry_requirement" placeholder="e.g. Subscribe to newsletter">
+        </div>
+        <div class="form-group">
+            <label>Start date</label>
+            <input type="date" name="start_date">
+        </div>
+        <div class="form-group">
+            <label>End date</label>
+            <input type="date" name="end_date">
+        </div>
+        <div style="grid-column:1 / -1;">
+            <button type="submit" class="btn btn-primary">Create contest</button>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom:12px;">Contests</h3>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th style="text-align:center;">Entries</th>
+                <th style="text-align:center;">Status</th>
+                <th style="text-align:center;">Winner</th>
+                <th style="text-align:right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in contests %}
+            <tr>
+                <td>
+                    <div style="font-weight:600;">{{ c.title }}</div>
+                    {% if c.prize_description %}
+                    <div style="font-size:12px;color:var(--gold-text);">{{ c.prize_description }}</div>
+                    {% endif %}
+                </td>
+                <td style="color:var(--text-dim);">{{ c.contest_type }}</td>
+                <td style="text-align:center;font-weight:600;">{{ c.entry_count }}</td>
+                <td style="text-align:center;">
+                    <span class="badge {% if c.status == 'active' %}badge-active{% elif c.status == 'awarded' %}badge-complete{% else %}badge-inactive{% endif %}">{{ c.status|title }}</span>
+                </td>
+                <td style="text-align:center;">{{ c.winner_name or '—' }}</td>
+                <td style="text-align:right;white-space:nowrap;">
+                    {% if c.status == 'active' %}
+                    <form method="POST" action="/admin/contests/{{ c.id }}/close" style="display:inline;">
+                        <button type="submit" class="btn btn-sm btn-ghost">Close</button>
+                    </form>
+                    {% endif %}
+                    {% if c.status in ('active', 'closed') %}
+                    <form method="POST" action="/admin/contests/{{ c.id }}/pick-winner" style="display:inline;margin-left:4px;">
+                        <button type="submit" class="btn btn-sm btn-secondary">Pick winner</button>
+                    </form>
+                    {% else %}
+                    <span style="color:var(--text-dim);font-size:12px;">Done</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            {% if not contests %}
+            <tr><td colspan="6" style="padding:24px;text-align:center;color:var(--text-dim);">No contests yet. Create one above.</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
     </div>
 </div>
 {% endblock %}

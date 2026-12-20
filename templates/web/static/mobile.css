@@ -24,6 +24,9 @@
         grid-template-columns: 1fr !important;
     }
 
+    /* Grid cells may shrink below their content, so a long label can't widen the page. */
+    [style*="grid-template-columns"] > * { min-width: 0; }
+
     /* ---- Admin layout ---- */
     .main {
         margin-left: 0 !important;

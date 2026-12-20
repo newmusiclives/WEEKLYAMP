@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Living Editions{% endblock %}
-{% block nav_publish %}active{% endblock %}
+{% block nav_live_editions %}active{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -40,7 +40,7 @@
                 <td style="font-size:13px;color:var(--text-dim);">{{ ((ed.published_at or '')|string)[:10] if ed.published_at else '-' }}</td>
                 <td>
                     {% if ed.web_updates_count and ed.web_updates_count > 0 %}
-                    <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:4px;background:rgba(176,154,58,0.15);border:1px solid rgba(176,154,58,0.3);color:#b09a3a;">
+                    <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:4px;background:rgba(176,154,58,0.15);border:1px solid rgba(176,154,58,0.3);color:var(--gold-text);">
                         {{ ed.web_updates_count }} update{{ 's' if ed.web_updates_count != 1 else '' }}
                     </span>
                     {% else %}

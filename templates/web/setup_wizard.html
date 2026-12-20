@@ -8,11 +8,6 @@
     .wizard-header {
         margin-bottom: 32px;
     }
-    .wizard-header h1 {
-        font-size: 28px;
-        font-weight: 800;
-        margin-bottom: 8px;
-    }
     .wizard-progress-info {
         display: flex;
         align-items: center;
@@ -38,7 +33,7 @@
     .wizard-progress-fill {
         height: 100%;
         border-radius: 100px;
-        background: linear-gradient(135deg, #34d399, #059669);
+        background: var(--accent);
         transition: width 0.5s ease;
     }
 
@@ -68,11 +63,8 @@
         gap: 20px;
         transition: all 0.2s;
     }
-    .wizard-step:hover {
-        border-color: rgba(255,255,255,0.12);
-    }
     .wizard-step.complete {
-        border-color: rgba(52, 211, 153, 0.2);
+        border-color: var(--accent-soft);
     }
 
     .step-number {
@@ -92,8 +84,8 @@
         color: var(--text-secondary);
     }
     .wizard-step.complete .step-number {
-        background: #059669;
-        border-color: #059669;
+        background: var(--accent);
+        border-color: var(--accent);
         color: #fff;
     }
 
@@ -130,39 +122,12 @@
         letter-spacing: 0.3px;
     }
     .step-badge.complete {
-        background: rgba(52, 211, 153, 0.12);
-        color: #34d399;
+        background: var(--accent-soft);
+        color: var(--accent);
     }
     .step-badge.pending {
-        background: rgba(156, 163, 175, 0.12);
-        color: var(--text-muted);
-    }
-
-    .step-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 8px 20px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 600;
-        text-decoration: none;
-        transition: all 0.2s;
-        border: 1px solid var(--border-color);
-        color: var(--text-primary);
-        background: transparent;
-    }
-    .step-btn:hover {
-        background: var(--bg-card-hover);
-        border-color: rgba(255,255,255,0.2);
-    }
-    .step-btn.primary {
-        background: var(--accent-color, var(--accent));
-        border-color: var(--accent-color, var(--accent));
-        color: #fff;
-    }
-    .step-btn.primary:hover {
-        filter: brightness(1.1);
+        background: var(--bg-input);
+        color: var(--text-dim);
     }
 
     .wizard-footer {
@@ -199,8 +164,8 @@
     }
 </style>
 
-<div class="wizard-header">
-    <h1>Getting Started</h1>
+<div class="wizard-header page-header">
+    <h2>Getting Started</h2>
     <div class="wizard-progress-info">
         <span class="wizard-progress-text"><strong>{{ completed }}</strong> of <strong>{{ total }}</strong> steps complete ({{ ((completed / total) * 100) | int }}%)</span>
         <div class="wizard-progress-bar">
@@ -232,9 +197,9 @@
                 {% endif %}
             </span>
             {% if step.status == 'complete' %}
-                <a href="{{ step.action_url }}" class="step-btn">{{ step.action_label }}</a>
+                <a href="{{ step.action_url }}" class="btn btn-sm btn-ghost">{{ step.action_label }}</a>
             {% else %}
-                <a href="{{ step.action_url }}" class="step-btn primary">{{ step.action_label }}</a>
+                <a href="{{ step.action_url }}" class="btn btn-sm btn-primary">{{ step.action_label }}</a>
             {% endif %}
         </div>
     </div>

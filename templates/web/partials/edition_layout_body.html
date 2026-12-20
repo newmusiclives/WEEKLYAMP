@@ -29,12 +29,12 @@
     <div class="card" style="border-top:3px solid {{ layout.edition.color }};margin-bottom:0">
         <div class="card-header" style="padding-bottom:4px">
             <span class="card-title" style="font-size:16px">{{ dd.day_title }}</span>
-            <span class="badge" style="background:{{ layout.edition.color }};color:#fff;font-size:11px">{{ dd.section_count }} sections</span>
+            <span class="badge" style="background:{{ layout.edition.color|ink }};color:#fff;font-size:11px">{{ dd.section_count }} sections</span>
         </div>
 
         <!-- INTRO -->
-        <div style="padding:8px 10px;background:{{ layout.edition.color }}10;border:1px dashed {{ layout.edition.color }};border-radius:6px;margin-bottom:6px;font-size:11px">
-            <strong style="color:{{ layout.edition.color }}">WELCOME INTRO</strong>
+        <div style="padding:8px 10px;background:{{ layout.edition.color|ink }}10;border:1px dashed {{ layout.edition.color }};border-radius:6px;margin-bottom:6px;font-size:11px">
+            <strong style="color:{{ layout.edition.color|ink }}">WELCOME INTRO</strong>
             <span style="color:var(--text-dim);margin-left:4px">AI-generated</span>
         </div>
 
@@ -42,9 +42,9 @@
         {% for item in dd.sections_list %}
         {% if item.type == 'divider' %}
         <div style="display:flex;align-items:center;gap:4px;padding:3px 0;margin:2px 0">
-            <div style="flex:1;height:2px;background:{{ layout.edition.color }}50"></div>
+            <div style="flex:1;height:2px;background:{{ layout.edition.color|ink }}50"></div>
             <span style="font-size:9px;color:var(--text-dim)">AD BREAK</span>
-            <div style="flex:1;height:2px;background:{{ layout.edition.color }}50"></div>
+            <div style="flex:1;height:2px;background:{{ layout.edition.color|ink }}50"></div>
             <button class="btn btn-danger btn-sm" style="font-size:9px;padding:0 4px;line-height:14px"
                     hx-post="/schedule/layout/{{ layout.edition.slug }}/{{ dd.day }}/remove-section/{{ item.slug }}"
                     hx-target="#edition-layout-body" hx-swap="outerHTML">x</button>
@@ -73,7 +73,7 @@
             <form style="display:inline" hx-post="/schedule/layout/{{ layout.edition.slug }}/{{ dd.day }}/move-to/{{ item.slug }}"
                   hx-target="#edition-layout-body" hx-swap="outerHTML">
                 <input type="hidden" name="to_day" value="{{ other_day }}">
-                <button type="submit" class="btn btn-sm" style="font-size:8px;padding:1px 4px;background:{{ layout.edition.color }}20;border:1px solid {{ layout.edition.color }};color:{{ layout.edition.color }}"
+                <button type="submit" class="btn btn-sm" style="font-size:8px;padding:1px 4px;background:{{ layout.edition.color|ink }}20;border:1px solid {{ layout.edition.color }};color:{{ layout.edition.color|ink }}"
                         title="Move to {{ other_day | title }}">&#8594; {{ other_day[:3] | title }}</button>
             </form>
             {% endif %}
@@ -98,7 +98,7 @@
 
         <!-- PS CLOSING -->
         <div style="padding:8px 10px;background:#f9fafb;border:1px dashed {{ layout.edition.color }};border-radius:6px;margin-top:6px;font-size:11px">
-            <strong style="color:{{ layout.edition.color }}">PS — Paul Saunders</strong>
+            <strong style="color:{{ layout.edition.color|ink }}">PS — Paul Saunders</strong>
             <span style="color:var(--text-dim);margin-left:4px">AI-generated</span>
         </div>
 
@@ -129,7 +129,7 @@
     <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:12px;font-size:13px">
         {% for dd in layout.days %}
         <div>
-            <strong style="color:{{ layout.edition.color }}">{{ dd.day_title }}:</strong>
+            <strong style="color:{{ layout.edition.color|ink }}">{{ dd.day_title }}:</strong>
             {{ dd.section_count }} sections + Intro + PS
             = {{ dd.section_count + 2 }} pieces
             {% if dd.section_count < 4 %}<span style="color:#ef4444"> (needs more!)</span>{% endif %}

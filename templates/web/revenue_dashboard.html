@@ -24,12 +24,12 @@
         </div>
         <div style="padding:1.25rem 1.5rem;border-right:1px solid var(--border,var(--border));">
             <div style="font-size:.72em;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);">Monthly cost</div>
-            <div style="font-size:2rem;font-weight:700;color:#f0ad4e;margin-top:.35rem;line-height:1;">${{ "%.0f"|format(costs.total_monthly) }}</div>
+            <div style="font-size:2rem;font-weight:700;color:var(--gold-text);margin-top:.35rem;line-height:1;">${{ "%.0f"|format(costs.total_monthly) }}</div>
             <div style="font-size:.8em;color:var(--text-dim);margin-top:.4rem;">{{ costs.issues_per_month }} issues/mo · ${{ "%.2f"|format(cost_per_issue) }} per issue</div>
         </div>
         <div style="padding:1.25rem 1.5rem;background:rgba({% if net_monthly_dollars >= 0 %}45,138,45{% else %}187,0,0{% endif %},0.08);">
             <div style="font-size:.72em;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);">Net margin</div>
-            <div style="font-size:2rem;font-weight:700;color:{{ net_color }};margin-top:.35rem;line-height:1;">{% if net_monthly_dollars < 0 %}−{% endif %}${{ "%.0f"|format(net_monthly_dollars|abs) }}</div>
+            <div style="font-size:2rem;font-weight:700;color:{{ net_color|ink }};margin-top:.35rem;line-height:1;">{% if net_monthly_dollars < 0 %}−{% endif %}${{ "%.0f"|format(net_monthly_dollars|abs) }}</div>
             <div style="font-size:.8em;color:var(--text-dim);margin-top:.4rem;">
                 {% if margin_pct is not none %}{{ margin_pct }}% margin{% else %}No MRR yet{% endif %}
                 {% if net_monthly_dollars < 0 %}· {{ summary.tier.active_subs }} subs to break-even{% endif %}
@@ -95,12 +95,12 @@
     </div>
     <div class="card" style="text-align:center;padding:1.5rem">
         <div style="font-size:0.85em;color:var(--text-dim);margin-bottom:0.5rem">Sponsor Pipeline</div>
-        <div style="font-size:2rem;font-weight:700;color:#f0ad4e">${{ "%.2f"|format(summary.sponsor.pipeline_cents / 100) }}</div>
+        <div style="font-size:2rem;font-weight:700;color:var(--gold-text)">${{ "%.2f"|format(summary.sponsor.pipeline_cents / 100) }}</div>
         <div style="font-size:0.8em;color:var(--text-dim);margin-top:0.25rem">Booked / Confirmed / Invoiced</div>
     </div>
     <div class="card" style="text-align:center;padding:1.5rem">
         <div style="font-size:0.85em;color:var(--text-dim);margin-bottom:0.5rem">Affiliate Clicks</div>
-        <div style="font-size:2rem;font-weight:700;color:#5bc0de">{{ summary.affiliate.total_clicks }}</div>
+        <div style="font-size:2rem;font-weight:700;color:var(--cyan)">{{ summary.affiliate.total_clicks }}</div>
         <div style="font-size:0.8em;color:var(--text-dim);margin-top:0.25rem">${{ "%.2f"|format(summary.affiliate.total_revenue / 100) }} revenue</div>
     </div>
     <div class="card" style="text-align:center;padding:1.5rem">

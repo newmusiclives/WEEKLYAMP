@@ -12,7 +12,7 @@
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:2rem">
     <div class="card" style="text-align:center;padding:1.5rem;grid-column:span 2">
         <div style="font-size:0.85em;color:var(--text-dim);margin-bottom:0.5rem">Net Promoter Score</div>
-        <div style="font-size:3.5rem;font-weight:800;color:{% if nps.score > 50 %}#5cb85c{% elif nps.score > 0 %}#f0ad4e{% else %}#d9534f{% endif %};line-height:1">
+        <div style="font-size:3.5rem;font-weight:800;color:{% if nps.score > 50 %}var(--accent){% elif nps.score > 0 %}var(--gold-text){% else %}var(--red){% endif %};line-height:1">
             {{ nps.score }}
         </div>
         <div style="font-size:0.8em;color:var(--text-dim);margin-top:0.5rem">{{ nps.total_responses }} responses</div>
@@ -22,11 +22,11 @@
                 <div style="font-size:0.75em;color:var(--text-dim)">Promoters</div>
             </div>
             <div>
-                <div style="font-size:1.25rem;font-weight:700;color:#f0ad4e">{{ nps.passives }}</div>
+                <div style="font-size:1.25rem;font-weight:700;color:var(--gold-text)">{{ nps.passives }}</div>
                 <div style="font-size:0.75em;color:var(--text-dim)">Passives</div>
             </div>
             <div>
-                <div style="font-size:1.25rem;font-weight:700;color:#d9534f">{{ nps.detractors }}</div>
+                <div style="font-size:1.25rem;font-weight:700;color:var(--red)">{{ nps.detractors }}</div>
                 <div style="font-size:0.75em;color:var(--text-dim)">Detractors</div>
             </div>
         </div>
