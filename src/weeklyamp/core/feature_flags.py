@@ -78,6 +78,12 @@ class FeatureFlag:
     VENUE_BILLING = "venue_billing"
     RESEND_NON_OPENERS = "resend_non_openers"
     SUBSCRIBER_IMPORT = "subscriber_import"
+    # Reports by email, free guides, welcome words, reuse (BUILD.md growth, reuse, analytics)
+    NETWORK_REPORTS = "network_reports"
+    FREE_GUIDES = "free_guides"
+    WELCOME_WORDS = "welcome_words"
+    REUSE_OUTPUTS = "reuse_outputs"
+    BACKSTORY_PODCAST = "backstory_podcast"
 
     # Integrations
     SPOTIFY = "spotify"
@@ -135,6 +141,11 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.VENUE_BILLING: ("Venue billing", "Upgrade", "The monthly Venue What's On fee"),
     FeatureFlag.RESEND_NON_OPENERS: ("Resend to non-openers", "Upgrade", "The existing resend page. Off for now: repeat sends raise spam complaints"),
     FeatureFlag.SUBSCRIBER_IMPORT: ("Subscriber import", "Upgrade", "The existing CSV import page. Off for now: lists join through opt-in forms"),
+    FeatureFlag.NETWORK_REPORTS: ("Report emails", "Upgrade", "Weekly sponsor and edition health reports, and monthly artist and venue reports, by email"),
+    FeatureFlag.FREE_GUIDES: ("Free guides", "Upgrade", "One free guide per edition: show calendar, prompt kit, Who's Booking, show-night checklist, fan guide"),
+    FeatureFlag.WELCOME_WORDS: ("Welcome words", "Upgrade", "Ready-written welcome emails for each edition, loaded into the Welcome Sequence on request"),
+    FeatureFlag.REUSE_OUTPUTS: ("Reuse outputs", "Upgrade", "Video scripts, quote cards, RADIO segments, quarterly collections and the yearly book"),
+    FeatureFlag.BACKSTORY_PODCAST: ("BACKSTORY podcast notes", "Upgrade", "Weekly episode notes for TrueFans BACKSTORY, from featured artist stories"),
     FeatureFlag.SPOTIFY: ("Spotify integration", "Integrations", "Pull artist data from Spotify"),
     FeatureFlag.WEBHOOKS_INBOUND: ("Inbound webhooks", "Integrations", "Accept webhook POSTs from external systems"),
     FeatureFlag.API_V2: ("Public API v2", "Integrations", "API-key-authenticated JSON API"),
@@ -169,6 +180,8 @@ FLAG_DEPENDENCIES: dict[str, tuple[str, ...]] = {
     FeatureFlag.INTERACTIVE_BLOCKS: (FeatureFlag.NEW_SCHEDULE,),
     # Ticket fees are charged on event registrations.
     FeatureFlag.TICKET_FEE: (FeatureFlag.EVENTS,),
+    # Podcast notes are one of the reuse outputs.
+    FeatureFlag.BACKSTORY_PODCAST: (FeatureFlag.REUSE_OUTPUTS,),
 }
 
 

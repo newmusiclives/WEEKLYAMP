@@ -70,8 +70,8 @@ class WelcomeManager:
         conn = self.repo._conn()
         cur = conn.execute(
             """INSERT INTO welcome_sequence_steps
-                   (edition_slug, step_number, delay_hours, subject, html_content, plain_text)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+                   (edition_slug, step_number, delay_hours, subject, html_content, plain_text, is_active)
+               VALUES (?, ?, ?, ?, ?, ?, 1)""",
             (edition_slug, step_number, delay_hours, subject, html_content, plain_text),
         )
         conn.commit()

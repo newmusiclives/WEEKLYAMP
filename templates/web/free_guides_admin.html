@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Free Guides | TrueFans DISPATCH{% endblock %}
+{% block nav_free_guides %}active{% endblock %}
+{% block content %}
+<div class="page-header"><h2>Free Guides</h2><p>One free guide for each edition. Read each one before you offer it. Adding a guide puts it in Lead Magnets, behind the usual sign-up box.</p></div>
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+<div class="alert alert-warning">The evergreen guides were written with AI help and haven't been read by an editor yet. They hold practical advice only: no figures, names or quotes. The calendar and Who's Booking are built from the pool each time someone opens them, and say so when there's little to show.</div>
+{% for key, g in guides.items() %}<div class="card" style="margin-bottom:1rem"><h3>{{ g.title }}</h3>
+<p>{{ g.blurb }}</p><p class="text-muted">For {{ editions[g.edition].name if g.edition in editions else g.edition }} · {{ 'built from real data when opened' if g.kind == 'generated' else 'evergreen' }}</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn btn-secondary btn-sm" target="_blank" href="{{ url(key) }}">Read it</a>
+{% if url(key) in have %}<span class="badge badge-approved">In Lead Magnets: /resources/{{ have[url(key)].slug }}</span>{% else %}<form method="post" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="key" value="{{ key }}"><button class="btn btn-primary btn-sm">Add to Lead Magnets</button></form>{% endif %}</div></div>{% endfor %}
+{% if collections %}<div class="card"><h3>Approved quarterly collections</h3>{% for o in collections %}<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><strong>{{ o.title }}</strong> <span class="text-muted">{{ o.period }}</span><a class="btn btn-secondary btn-sm" target="_blank" href="{{ url('collection/' ~ o.id) }}">Read it</a>{% if url('collection/' ~ o.id) in have %}<span class="badge badge-approved">In Lead Magnets</span>{% else %}<form method="post" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="key" value="collection-{{ o.id }}"><button class="btn btn-primary btn-sm">Add to Lead Magnets</button></form>{% endif %}</div>{% endfor %}</div>{% endif %}
+{% endblock %}

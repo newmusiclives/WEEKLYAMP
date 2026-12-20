@@ -1,0 +1,26 @@
+{% extends "network/_base.html" %}
+{% block nav_network %}{% endblock %}{% block nav_reuse %}active{% endblock %}
+{% block heading %}{{ kinds[o.kind] }}{% endblock %}
+{% block lead %}{{ o.title }}{% endblock %}
+{% block body %}
+<p><a href="/admin/network/reuse">&larr; All reuse</a></p>
+<div class="card nw-card"><div class="nw-row"><span class="badge {{ 'badge-approved' if o.check_status == 'passed' else 'badge-info' }}">check: {{ o.check_status or 'not checked' }}</span><span class="badge badge-info">{{ o.status }}{% if o.approved_by %} by {{ o.approved_by }}{% endif %}</span>{% if o.ai_assisted %}<span class="badge badge-info">AI-assisted</span>{% else %}{% if o.kind not in ('collection', 'book', 'quote_card') %}<span class="badge badge-info">built from the story text</span>{% endif %}{% endif %}{% if item %}<a href="/admin/network/item/{{ item.id }}">The story</a>{% endif %}</div>
+{% if o.checks.notes %}<ul>{% for n in o.checks.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}</div>
+{% if o.kind in ('collection', 'book') %}
+<div class="card nw-card"><h3>Stories</h3><p class="nw-why">Only stories that passed the check, or that a person confirmed by hand, are printed.{% if o.kind == 'book' %} Artist features need the artist's okay for books.{% endif %}</p>
+<table><tbody>{% for sid, s in o.checks.stories.items() %}<tr><td><strong>{{ s.title }}</strong> <span class="badge {{ 'badge-approved' if s.status in ('passed','confirmed') else 'badge-info' }}">{{ s.status }}</span>{% if s.notes %}<ul class="nw-why">{% for n in s.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+{% if s.status == 'blocked' and o.status != 'approved' %}<form method="post" class="nw-row"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="do" value="confirm"><input type="hidden" name="item_id" value="{{ sid }}"><input name="by" placeholder="Your name" required style="max-width:160px"><input name="how" placeholder="How you checked it" required style="max-width:320px"><button class="btn btn-secondary btn-sm">Confirm by hand</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table>
+<p><a class="btn btn-secondary" target="_blank" href="/admin/network/reuse/{{ o.id }}/print">Open the printable copy ({{ stories|length }} stor{{ 'y' if stories|length == 1 else 'ies' }})</a>{% if o.kind == 'collection' and o.status == 'approved' and guides_on %} <a class="btn btn-secondary" href="/admin/free-guides">Offer it as a free guide</a>{% endif %}</p></div>
+{% else %}
+{% if o.kind == 'quote_card' %}<div class="card nw-card"><h3>The card</h3><img src="/admin/network/reuse/{{ o.id }}/card.svg" alt="Quote card: {{ o.body }}" style="max-width:360px;width:100%;border:1px solid var(--border)"><p><a class="btn btn-secondary btn-sm" download href="/admin/network/reuse/{{ o.id }}/card.svg">Download</a></p></div>{% endif %}
+<form method="post" class="card nw-card"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="do" value="save">
+{% if o.kind == 'quote_card' %}<div class="form-group"><label>Quote (must be word for word from the story)</label><select name="body">{% for c in choices %}<option {% if c == o.body %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div><div class="form-group"><label>Who said it, and the source</label><input name="attribution" value="{{ o.attribution }}"></div>
+{% else %}<div class="form-group"><label>Words</label><textarea name="body" rows="16" {% if o.status == 'approved' %}readonly{% endif %}>{{ o.body }}</textarea></div>{% endif %}
+{% if o.status != 'approved' %}<button class="btn btn-secondary">Save and check again</button>{% endif %}</form>
+{% endif %}
+<div class="card nw-card nw-row">
+{% if o.status != 'approved' %}<form method="post" class="nw-row" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="do" value="recheck">{% if o.kind in ('collection','book','podcast') %}<label style="text-transform:none;letter-spacing:0;margin:0"><input type="checkbox" name="no_fetch" value="1" style="width:auto"> saved text only</label>{% endif %}<button class="btn btn-secondary">Run the accuracy check again</button></form>
+<form method="post" class="nw-row" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="do" value="approve"><input name="by" placeholder="Approved by" required style="max-width:180px"><button class="btn btn-primary">Approve</button></form>
+{% else %}<form method="post" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="do" value="unapprove"><button class="btn btn-secondary">Back to draft</button></form>{% endif %}
+</div>
+{% endblock %}

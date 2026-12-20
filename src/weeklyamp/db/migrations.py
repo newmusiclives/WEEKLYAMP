@@ -2411,6 +2411,58 @@ ALTER TABLE notifications ADD COLUMN entity_id INTEGER NOT NULL DEFAULT 0;
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (63);
 """,
+    66: """
+-- v66: report emails, reuse outputs and artists' okays for reuse. New tables
+-- only, so nothing existing changes. To reverse:
+--   DROP TABLE report_mail_log; DROP TABLE reuse_outputs; DROP TABLE artist_reuse_okays;
+--   DELETE FROM schema_version WHERE version = 66;
+CREATE TABLE IF NOT EXISTS report_mail_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    ref TEXT NOT NULL DEFAULT '',
+    period TEXT NOT NULL DEFAULT '',
+    recipient TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    sent_by TEXT NOT NULL DEFAULT 'schedule',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_report_mail_log ON report_mail_log(kind, ref, period);
+CREATE TABLE IF NOT EXISTS reuse_outputs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    issue_id INTEGER NOT NULL DEFAULT 0,
+    item_id INTEGER NOT NULL DEFAULT 0,
+    item_ids TEXT NOT NULL DEFAULT '',
+    period TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    attribution TEXT NOT NULL DEFAULT '',
+    ai_assisted INTEGER NOT NULL DEFAULT 0,
+    check_status TEXT NOT NULL DEFAULT '',
+    checks_json TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft',
+    approved_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_reuse_outputs ON reuse_outputs(kind, issue_id);
+CREATE TABLE IF NOT EXISTS artist_reuse_okays (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    artist_ref TEXT NOT NULL,
+    artist_name TEXT NOT NULL DEFAULT '',
+    covers TEXT NOT NULL DEFAULT 'books',
+    given_by TEXT NOT NULL DEFAULT '',
+    how TEXT NOT NULL DEFAULT '',
+    recorded_by TEXT NOT NULL DEFAULT '',
+    revoked_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_artist_reuse_okays ON artist_reuse_okays(artist_ref);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (66);
+""",
 }
 
 

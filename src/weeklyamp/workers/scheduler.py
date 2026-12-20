@@ -186,6 +186,10 @@ def _network(job: str):
         repo, cfg = get_repo(), get_config()
         if job == "daily":
             logger.info("network daily: %s", sending.daily(repo, cfg))
+            from weeklyamp.network import report_mail
+            reported = report_mail.run_scheduled(repo, cfg)        # nothing unless network_reports is on
+            if reported:
+                logger.info("network reports: %s", reported)
             return
         sending.welcome(repo, cfg)
         result = sending.run_due(repo, cfg)

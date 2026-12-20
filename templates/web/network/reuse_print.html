@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>{{ o.title }}</title>
+<style>body{font:17px/1.65 Georgia,serif;color:#15140F;max-width:680px;margin:40px auto;padding:0 20px}h1{font:800 44px/1.05 'Arial Narrow',Impact,sans-serif}h2{font:800 28px/1.1 'Arial Narrow',Impact,sans-serif;margin-top:3rem;page-break-before:always}h2:first-of-type{page-break-before:auto}.meta,.src{font:14px/1.5 Helvetica,Arial,sans-serif;color:#5A594F}.src li{word-break:break-all}.draft{background:#FCEBC4;padding:8px 12px;font:600 14px Helvetica,Arial,sans-serif}</style></head>
+<body>{% if o.status != 'approved' %}<p class="draft">Draft: not approved yet.</p>{% endif %}
+<h1>{{ o.title }}</h1><p class="meta">TrueFans DISPATCH{% if o.period %} · {{ o.period }}{% endif %} · {{ stories|length }} stor{{ 'y' if stories|length == 1 else 'ies' }}. Each one was checked again against its sources before it went in. Written with AI help and approved by people.</p>
+{% for s in stories %}<h2>{{ s.title }}</h2>{% if s.artist_names %}<p class="meta">{{ s.artist_names }}</p>{% endif %}
+{% for para in story_text(s).split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}
+{% set src = source_lines(s) %}{% if src %}<div class="src"><strong>Sources</strong><ul>{% for x in src %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+<p class="meta">Online: {{ site }}/read/story/{{ s.id }}</p>{% endfor %}
+</body></html>

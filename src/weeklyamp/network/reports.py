@@ -59,29 +59,50 @@ def local_share(repo, city: str, days: int = 7, now=None) -> dict:
     return {"total": total, "local": local, "pct": _pct(local, total)}
 
 
-def sponsor_report(repo, placement: dict) -> dict:
-    """Counts of sends, so one reader opening twice is one open."""
-    d = one(repo, "SELECT COUNT(*) AS n FROM network_events WHERE event = 'sponsor delivered' AND placement_id = ?", (placement["id"],))["n"]
+def _window(col: str, since: str, until: str) -> tuple[str, tuple]:
+    """An optional time window on a created_at column, as SQL and parameters."""
+    sql, params = "", ()
+    if since:
+        sql, params = sql + f" AND {col} >= ?", params + (since,)
+    if until:
+        sql, params = sql + f" AND {col} < ?", params + (until,)
+    return sql, params
+
+
+def sponsor_report(repo, placement: dict, since: str = "", until: str = "") -> dict:
+    """Counts of sends, so one reader opening twice is one open. With since/until
+    (UTC stamps), only sponsor sends delivered in that window."""
+    w, wp = _window("e.created_at", since, until)
+    d = one(repo, "SELECT COUNT(*) AS n FROM network_events e WHERE e.event = 'sponsor delivered' AND e.placement_id = ?" + w,
+            (placement["id"], *wp))["n"]
     o = one(repo, "SELECT COUNT(*) AS n FROM network_events e JOIN network_sends s ON s.id = e.send_id "
-                  "WHERE e.event = 'sponsor delivered' AND e.placement_id = ? AND s.opened_at != ''", (placement["id"],))["n"]
-    c = one(repo, "SELECT COUNT(DISTINCT send_id) AS n FROM network_events WHERE event = 'sponsor clicked' AND placement_id = ?", (placement["id"],))["n"]
+                  "WHERE e.event = 'sponsor delivered' AND e.placement_id = ? AND s.opened_at != ''" + w, (placement["id"], *wp))["n"]
+    c = one(repo, "SELECT COUNT(DISTINCT e.send_id) AS n FROM network_events e WHERE e.event = 'sponsor clicked' AND e.placement_id = ?" + w,
+            (placement["id"], *wp))["n"]
     return {"delivered": d, "opened": o, "clicked": c, "open_pct": _pct(o, d), "click_pct": _pct(c, d)}
 
 
-def letter_report(repo, letter: dict) -> dict:
+def letter_report(repo, letter: dict, since: str = "", until: str = "") -> dict:
+    """An artist's or venue's own numbers. With since/until (UTC stamps), the
+    activity counts cover only that window; subscribers and followers are totals."""
     name = f"letter:{letter['kind']}:{letter['ref']}"
+    w, wp = _window("e.created_at", since, until)
     n = lambda sql, *p: one(repo, sql, p)["n"]      # noqa: E731
-    d = n("SELECT COUNT(*) AS n FROM network_events WHERE event = 'delivered' AND value = ?", name)
+    d = n("SELECT COUNT(*) AS n FROM network_events e WHERE e.event = 'delivered' AND e.value = ?" + w, name, *wp)
     o = n("SELECT COUNT(*) AS n FROM network_events e JOIN network_sends s ON s.id = e.send_id "
-          "WHERE e.event = 'delivered' AND e.value = ? AND s.opened_at != ''", name)
+          "WHERE e.event = 'delivered' AND e.value = ? AND s.opened_at != ''" + w, name, *wp)
     col = "artist_ids" if letter["kind"] == "artist" else "venue_id"
     clicks = sum(r["n"] for r in rows(
         repo, f"SELECT i.{col} AS refs, COUNT(*) AS n FROM network_events e JOIN pool_items i ON i.id = e.item_id "
-              f"WHERE e.event = 'clicked' AND i.{col} LIKE ? GROUP BY i.{col}", (f"%{letter['ref']}%",))
+              f"WHERE e.event = 'clicked' AND i.{col} LIKE ?{w} GROUP BY i.{col}", (f"%{letter['ref']}%", *wp))
         if letter["ref"] in r["refs"].split(","))
     return {"subscribers": len(letter_readers(repo, letter)), "delivered": d, "open_pct": _pct(o, d), "clicks": clicks,
             "followers": n("SELECT COUNT(*) AS n FROM reader_follows WHERE kind = ? AND ref = ?", letter["kind"], letter["ref"]),
-            "brought": n("SELECT COUNT(*) AS n FROM network_events WHERE event = 'signed up' AND value = ?", f"{letter['kind']}:{letter['ref']}")}
+            "brought": n("SELECT COUNT(*) AS n FROM network_events e WHERE e.event = 'signed up' AND e.value = ?" + w,
+                         f"{letter['kind']}:{letter['ref']}", *wp),
+            # readers who tapped "follow" on this artist or venue inside a DISPATCH edition
+            "via_editions": n("SELECT COUNT(*) AS n FROM network_events e WHERE e.event = 'followed' AND e.value = ?" + w,
+                              f"{letter['kind']}:{letter['ref']}", *wp)}
 
 
 def letter_readers(repo, letter: dict) -> list[dict]:
