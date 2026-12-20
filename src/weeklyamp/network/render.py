@@ -147,7 +147,7 @@ def blocks_for(repo, edition: str) -> tuple[list[dict], list[dict]]:
     # A quiz states a fact, so it needs the link that proves it. Older ones have none and wait for one.
     active = [p for p in active if p["question_type"] != "trivia" or "http" in (p["explanation"] or "")]
     chosen: list[dict] = []
-    if want == 2:                                     # the Magazine: one quiz, one poll
+    if want >= 2:                                     # one quiz, one poll
         for kind in ("trivia", "poll"):
             chosen += [p for p in active if p["question_type"] == kind][:1]
     else:
@@ -240,7 +240,19 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
                or f"{parts[0]['name']}: {long_date(send.when)}")
     if letter:
         subject = lead["title"] if lead else f"News from {letter['name']}"
+    # Quiz, middle sponsor, last issue's answers, poll and a note from TrueFans sit between
+    # the stories, one after each, in this order. What doesn't fit goes after the last story.
+    from weeklyamp.network.sponsors import FROM_TRUEFANS
+    quiz = [q for q in questions if q["question_type"] == "trivia"][:1]
+    breaks = [{"kind": "question", "q": q} for q in quiz]
+    if ads.get("mid"):
+        breaks.append({"kind": "ad", "ad": ads["mid"]})
+    breaks += [{"kind": "result", "r": r} for r in results]
+    breaks += [{"kind": "question", "q": q} for q in questions if q not in quiz]
+    if ads:
+        breaks.append({"kind": "ad", "ad": {**FROM_TRUEFANS, "id": 0, "sponsor_name": "", "image_url": "", "label": "From TrueFans"}})
     ctx = dict(
+        breaks=breaks,
         subject=subject, parts=parts, letter=letter, edition=edition, issue=issue, lead=lead, reader=reader,
         when=long_date(send.when), minutes=max(1, round(words / 176)), ads=ads, questions=questions, results=results,
         folded=send.folded, corrections=corrections or [], site=site, token=token, city_name=city_name, city=city,

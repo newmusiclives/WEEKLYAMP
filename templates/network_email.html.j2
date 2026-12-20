@@ -47,11 +47,30 @@
 {%- endmacro -%}
 {%- macro adcard(ad) -%}
 <tr><td style="padding:28px 44px;background:#F6E8C3;" class="pad">
-{{ label('Sponsored by ' ~ ad.sponsor_name if ad.sponsor_name else 'From TrueFans', '#6B4E0C') }}
+{{ label('Sponsored by ' ~ ad.sponsor_name if ad.sponsor_name else (ad.label or 'From TrueFans'), '#6B4E0C') }}
 {% if ad.image_url %}<a href="{{ ad_link(ad) }}"><img src="{{ ad.image_url }}" alt="{{ ad.sponsor_name }}" width="552" style="display:block;width:100%;height:auto;margin:0 0 14px;"></a>{% endif %}
 {{ h(ad.headline, 24) }}{{ para(ad.body, '#3A3424', 16) }}
 <div style="margin-top:16px;">{{ btn(ad_link(ad), ad.button or 'Learn more') }}</div>
 </td></tr>
+{%- endmacro -%}
+{%- macro qblock(q) -%}
+<tr><td style="padding:30px 44px;background:{{ ink }};" class="pad">
+{{ label('Quiz' if q.question_type == 'trivia' else ('Poll' if q.options else 'Your turn'), '#E3B23C') }}{{ h(q.question_text, 28, bone) }}
+{% if q.options %}<div style="margin-top:16px;">{% for o in q.options %}<a href="{{ answer(q, loop.index0) }}" style="display:block;border:2px solid #4A483E;border-radius:10px;padding:13px 16px;margin:0 0 8px;font:600 16px/1.35 {{ t }};color:{{ bone }};text-decoration:none;">{{ o }}</a>{% endfor %}</div>
+<div style="font:400 14px/1.5 {{ t }};color:#A6A396;">One tap answers. {{ 'The answer' if q.question_type == 'trivia' else 'Results' }} in the next issue.</div>
+{% else %}{{ para('Hit reply and tell us. We may ask to print the best answers.', '#D8D5CA', 16) }}{% endif %}
+</td></tr>
+{%- endmacro -%}
+{%- macro rblock(r) -%}
+<tr><td style="padding:28px 44px;background:{{ bone }};" class="pad">{{ label('Last time we asked') }}{{ h(r.question_text, 24) }}
+{% for b in r.bars %}<div style="font:{{ '700' if b.right else '400' }} 15px/1.4 {{ t }};color:{{ ink }};margin-top:12px;">{{ b.text }}{{ ' (correct)' if b.right }} <span style="color:{{ mute }};">{{ b.pct }}%</span></div><div style="background:#DAD7CD;height:8px;margin-top:4px;"><div style="background:#17624A;height:8px;width:{{ b.pct }}%;"></div></div>{% endfor %}
+{% if r.explanation %}{{ para(r.explanation, size=15) }}{% endif %}</td></tr>
+{%- endmacro -%}
+{%- macro one(b) -%}
+{%- if b.kind == 'question' %}{{ qblock(b.q) }}{% elif b.kind == 'result' %}{{ rblock(b.r) }}{% else %}{{ adcard(b.ad) }}{% endif -%}
+{%- endmacro -%}
+{%- macro brk(ns) -%}
+{%- if ns.b < breaks|length %}{{ one(breaks[ns.b]) }}{% set ns.b = ns.b + 1 %}{% endif -%}
 {%- endmacro -%}
 {%- macro card(p, style, full=false) -%}
 {%- set i = p.item -%}
@@ -101,7 +120,12 @@
 {% if made_for and edition.slug == 'venue' %}<tr><td style="background:{{ ink }};padding:22px 44px 24px;" class="pad"><div style="font:600 15px/1.3 {{ t }};color:{{ accent }};margin:0 0 6px;">Made for</div>{{ h(made_for, 40, bone) }}</td></tr>{% endif %}
 {% endif %}
 
-{% if ads.top and ads.top.sponsor_name %}<tr><td style="padding:14px 44px;background:{{ bone }};font:400 15px/1.5 {{ t }};color:{{ ink }};" class="pad">Presented by <a href="{{ ad_link(ads.top) }}" style="color:{{ ink }};font-weight:700;">{{ ads.top.sponsor_name }}</a>. {{ ads.top.headline }}</td></tr>{% endif %}
+{% set ns = namespace(b=0) %}
+{% if ads.top and ads.top.sponsor_name %}<tr><td style="padding:18px 44px 20px;background:#F6E8C3;" class="pad"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+{% if ads.top.image_url %}<td width="84" valign="top" style="padding-right:16px;"><a href="{{ ad_link(ads.top) }}"><img src="{{ ads.top.image_url }}" alt="{{ ads.top.sponsor_name }}" width="72" style="display:block;width:72px;height:auto;"></a></td>{% endif %}
+<td valign="top">{{ label('Presented by ' ~ ads.top.sponsor_name, '#6B4E0C') }}<div style="font:700 18px/1.35 {{ t }};color:{{ ink }};">{{ ads.top.headline }}</div>{% if ads.top.body %}<div style="font:400 15px/1.5 {{ t }};color:#3A3424;margin-top:4px;">{{ ads.top.body }}</div>{% endif %}
+<div style="margin-top:10px;"><a href="{{ ad_link(ads.top) }}" style="font:700 15px/1.4 {{ t }};color:#6B4E0C;">{{ ads.top.button or 'Learn more' }} &rarr;</a></div></td>
+</tr></table></td></tr>{% endif %}
 {% for c in corrections %}<tr><td style="padding:16px 44px;background:#F5DEDA;font:400 16px/1.5 {{ t }};color:#5A1A11;" class="pad"><b>Correction:</b> {{ c.title }} ({{ show_when(c) }}) has been cancelled.</td></tr>{% endfor %}
 
 {% if suggest %}<tr><td style="padding:22px 44px;background:{{ bone }};font:400 16px/1.6 {{ t }};color:{{ ink }};" class="pad"><b>Follow an artist</b> and their news comes to you first: {% for s in suggest %}<a href="{{ s.url }}" style="color:#17624A;font-weight:700;">{{ s.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</td></tr>{% endif %}
@@ -118,19 +142,20 @@
 </td></tr>
 {% if issue.intro %}<tr><td style="padding:28px 44px;background:#17624A;" class="pad">{% for x in paragraphs(issue.intro) %}<p style="font:500 18px/1.55 {{ t }};color:#FFFFFF;margin:{{ '0' if loop.first else '12px 0 0' }};">{{ x }}</p>{% endfor %}{% if editor %}<p style="font:800 22px/1 {{ d }};color:#E3B23C;margin:18px 0 0;">{{ editor }}</p>{% endif %}</td></tr>{% endif %}
 <tr><td style="padding:22px 44px 34px;" class="pad">{{ story(i.body) }}{{ actions(i) }}{{ foot(i, true) }}</td></tr>
+{% if not part.letter %}{{ brk(ns) }}{% endif %}
 {% elif s.style == 'action' %}
 {% if part.issue.intro %}<tr><td style="padding:28px 44px 0;" class="pad">{{ para(part.issue.intro, size=18) }}</td></tr>{% endif %}
 <tr><td style="padding:30px 44px 6px;" class="pad">{{ h(s.title, 34) }}</td></tr>
 {% for p in s.picks %}<tr><td style="padding:18px 44px;" class="pad"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td width="64" valign="top" style="font:900 58px/.9 {{ d }};color:#17624A;">{{ loop.index }}</td>
 <td valign="top">{{ h(p.item.title, 25) }}<div style="font:700 14px/1.4 {{ t }};color:{{ mute }};margin-top:4px;">{{ p.item.effort_minutes }} minutes</div>{{ story(p.item.body or p.item.summary_short, 16) }}{{ actions(p.item) }}{{ foot(p.item, true) }}</td>
-</tr></table></td></tr>{% endfor %}
+</tr></table></td></tr>{% if not part.letter %}{{ brk(ns) }}{% endif %}{% endfor %}
 {% else %}
 {% if loop.first and part.issue and part.issue.intro %}<tr><td style="padding:28px 44px 0;" class="pad">{{ para(part.issue.intro, size=18) }}</td></tr>{% endif %}
 <tr><td style="padding:30px 44px 4px;" class="pad">{% if s.title %}{{ h(s.title, 34) }}<div style="height:4px;width:56px;background:{{ accent }};margin-top:12px;"></div>{% endif %}</td></tr>
-{% for p in s.picks %}<tr><td style="padding:{{ '9px' if s.style == 'line' else '18px' }} 44px;" class="pad">{{ card(p, s.style, s.full) }}</td></tr>{% endfor %}
+{% for p in s.picks %}<tr><td style="padding:{{ '9px' if s.style == 'line' else '18px' }} 44px;" class="pad">{{ card(p, s.style, s.full) }}</td></tr>{% if s.style != 'line' and not part.letter %}{{ brk(ns) }}{% endif %}{% endfor %}
+{% if s.style == 'line' and not part.letter %}{{ brk(ns) }}{% endif %}
 {% endif %}
-{% if loop.index == (1 if part.sections|length < 3 else 2) and part == parts[0] and ads.mid %}{{ adcard(ads.mid) }}{% endif %}
 {% endfor %}
 {% if part.question %}<tr><td style="padding:24px 44px;background:{{ bone }};" class="pad">{{ label(part.name ~ ' asks') }}{{ h(part.question, 24) }}{{ para('Hit reply and tell them.', mute, 15) }}</td></tr>{% endif %}
 {% if part.letter %}<tr><td style="padding:18px 44px 26px;font:400 15px/1.5 {{ t }};color:{{ mute }};" class="pad">More music {% if city_name %}from {{ city_name }}{% else %}and the people who make it{% endif %}: <a href="{{ site }}/{{ city.slug if city and city.state == 'live' else 'subscribe' }}?from={{ part.letter.kind }}&amp;ref={{ part.letter.ref }}" style="color:#17624A;font-weight:700;">read DISPATCH, free</a>.</td></tr>{% endif %}
@@ -139,15 +164,7 @@
 {% if folded %}<tr><td style="padding:30px 44px 4px;" class="pad">{{ h('From your follows', 34) }}<div style="height:4px;width:56px;background:{{ accent }};margin-top:12px;"></div></td></tr>
 {% for p in folded %}<tr><td style="padding:18px 44px;" class="pad">{{ card(p, 'card') }}</td></tr>{% endfor %}{% endif %}
 
-{% for q in questions %}<tr><td style="padding:30px 44px;background:{{ ink }};" class="pad">
-{{ label('Quiz' if q.question_type == 'trivia' else ('Poll' if q.options else 'Your turn'), '#E3B23C') }}{{ h(q.question_text, 28, bone) }}
-{% if q.options %}<div style="margin-top:16px;">{% for o in q.options %}<a href="{{ answer(q, loop.index0) }}" style="display:block;border:2px solid #4A483E;border-radius:10px;padding:13px 16px;margin:0 0 8px;font:600 16px/1.35 {{ t }};color:{{ bone }};text-decoration:none;">{{ o }}</a>{% endfor %}</div>
-<div style="font:400 14px/1.5 {{ t }};color:#A6A396;">One tap answers. {{ 'The answer' if q.question_type == 'trivia' else 'Results' }} in the next issue.</div>
-{% else %}{{ para('Hit reply and tell us. We may ask to print the best answers.', '#D8D5CA', 16) }}{% endif %}
-</td></tr>{% endfor %}
-{% for r in results %}<tr><td style="padding:28px 44px;background:{{ bone }};" class="pad">{{ label('Last time we asked') }}{{ h(r.question_text, 24) }}
-{% for b in r.bars %}<div style="font:{{ '700' if b.right else '400' }} 15px/1.4 {{ t }};color:{{ ink }};margin-top:12px;">{{ b.text }}{{ ' (correct)' if b.right }} <span style="color:{{ mute }};">{{ b.pct }}%</span></div><div style="background:#DAD7CD;height:8px;margin-top:4px;"><div style="background:#17624A;height:8px;width:{{ b.pct }}%;"></div></div>{% endfor %}
-{% if r.explanation %}{{ para(r.explanation, size=15) }}{% endif %}</td></tr>{% endfor %}
+{% for b in breaks[ns.b:] %}{{ one(b) }}{% endfor %}
 {% if ads.bottom %}{{ adcard(ads.bottom) }}{% endif %}
 {% if upgrade %}<tr><td style="padding:24px 44px;" class="pad">{{ h('Front Row: $5 a month', 24) }}{{ para('No ads, presale codes and guest-list draws. 92% goes to the artists we feature.', size=16) }}<div style="margin-top:14px;">{{ btn(site ~ '/d/upgrade/' ~ reader.unsubscribe_token ~ '/front_row', 'Join Front Row', '#17624A') }}</div></td></tr>{% endif %}
 

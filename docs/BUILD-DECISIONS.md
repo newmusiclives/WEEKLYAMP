@@ -68,6 +68,14 @@ Not built yet, checked against BUILD.md on December 20, 2026:
 - Reuse beyond the social post: video scripts, quote cards, RADIO segments, podcast and book collections.
 - The monthly prize draw for quiz streaks (the list of who qualifies is there), and printing readers' best replies.
 
+## Blocks and sponsors in every issue (Paul, December 20, 2026)
+
+- Every edition now carries a quiz, a poll, last issue's results and a note From TrueFans, set between the stories, not bunched at the end. This replaces the build doc's one block for This Weekend, The Setlist, Industry and Venue. They still need `interactive_blocks` on, which is off on the live site.
+- Order between stories: quiz, middle sponsor, last time we asked, poll, From TrueFans. Whatever doesn't fit goes after the last story.
+- The top sponsor is now a card with its own words and button, not one line.
+- Unsold slots: the middle goes to TrueFans CONNECT, worded for the edition's readers; the bottom asks for a sponsor and links to the advertise page.
+- The preview's sponsors: The Long Way Home at the top and TrueFans CONNECT in the middle of every edition, with the bottom left open. Prices there are samples.
+
 ## Full-length issues (December 20, 2026)
 
 - A story body can now carry headings, quotes, lists, links and a source list. The marks are explained beside the Body box.

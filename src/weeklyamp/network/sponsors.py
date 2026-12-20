@@ -11,15 +11,34 @@ POSITIONS = ("top", "mid", "bottom")
 TIERS = ("local", "regional", "national")
 OPERATOR_SHARE = {"local": 70, "regional": 30, "national": 30}   # percent
 
-# Shown when a slot is unsold. Only TrueFans' own pages.
-HOUSE = (
-    {"headline": "Support artists directly", "button": "Visit TrueFans CONNECT", "link": "https://truefansconnect.com",
-     "body": "TrueFans CONNECT lets fans donate to the artists they love, at shows and online."},
-    {"headline": "Put your brand beside the music", "button": "See sponsor options", "link": "/advertise",
-     "body": "One sponsor per category in every issue, with a live report of opens and clicks."},
-    {"headline": "Know someone who'd read this?", "button": "Send them the sign-up page", "link": "/subscribe",
-     "body": "DISPATCH is free. Every reader helps more artists get heard."},
-)
+# Shown when a slot is unsold. Only TrueFans' own pages. The middle slot goes to
+# TrueFans CONNECT, worded for each edition's readers; the bottom one asks for a sponsor.
+CONNECT = {
+    "fan": ("Support the artists you love, directly", "TrueFans CONNECT lets fans back the working artists they love, at shows and online, so more of every dollar reaches the artist.", "Join as a fan"),
+    "artist": ("Build your direct-to-fan channel", "TrueFans CONNECT gives independent artists the tools to take donations, sell music and merch, and keep in touch with fans, without a middleman's cut.", "Start your free trial"),
+    "industry": ("The artist-fan platform built for scale", "TrueFans CONNECT runs direct-to-fan support for independent artists: subscriptions, merch, tickets and the numbers behind them, in one place.", "Request a demo"),
+}
+CONNECT["magazine"] = CONNECT["fan"]
+CONNECT["venue"] = ("Turn tonight's crowd into the artist's fans", "TrueFans CONNECT gives every act on your stage a QR code that lets the room support them and follow them home.", "See how it works")
+SEEKING = {"headline": "This space is looking for a sponsor", "button": "See sponsor options", "link": "/advertise",
+           "body": "Put your business in front of readers who love music. One sponsor per category in each issue, with a live report of opens and clicks.",
+           "label": "Your name here"}
+FROM_TRUEFANS = {"headline": "Know someone who'd read this?", "button": "Send them the sign-up page", "link": "/subscribe",
+                 "body": "DISPATCH is free. Forward this to one friend who loves live music. Every new reader helps more artists get heard."}
+
+
+def house(position: str, edition: str) -> dict:
+    """The TrueFans ad for an unsold slot."""
+    if position == "mid":
+        c = CONNECT.get(edition, CONNECT["fan"])
+        ad = {"headline": c[0], "body": c[1], "button": c[2], "link": "https://truefansconnect.com", "label": "From TrueFans"}
+    else:
+        ad = dict(SEEKING)
+    return {**ad, "id": 0, "sponsor_name": "", "image_url": ""}
+
+
+# Kept for older callers.
+HOUSE = (house("mid", "fan"), SEEKING, FROM_TRUEFANS)
 
 
 def book(repo, **f) -> tuple[int, str]:
@@ -93,8 +112,8 @@ def choose(placements: list[dict], *, edition: str, city: str, paid: bool, lead:
             continue                                         # never beside a rival venue's lead story
         out[p["position"]] = p
         used.add(p["category"])
-    for n, position in enumerate(("mid", "bottom")):
-        out.setdefault(position, {**HOUSE[n], "id": 0, "sponsor_name": "", "image_url": ""})
+    for position in ("mid", "bottom"):
+        out.setdefault(position, house(position, edition))
     return out
 
 

@@ -144,6 +144,23 @@ def build(repo, config):
     run(repo, q, ("trivia", "Which inmate wrote the song Johnny Cash closed both Folsom shows with?", '["Hugh Cherry", "Glen Sherley", "Peter La Farge"]', 1, "Glen Sherley wrote Greystone Chapel. Source: https://en.wikipedia.org/wiki/At_Folsom_Prison", "magazine", "active"))
     run(repo, q, ("poll", "How did you find the last artist you paid to see?", '["A friend", "A support slot", "A playlist", "The venue"]', -1, "", "magazine", "active"))
     run(repo, q, ("poll", "What gets you out on a weeknight?", '["An early finish", "A cheap ticket", "A friend asking"]', -1, "", "magazine", "closed"))
+    # One quiz, one poll and last issue's poll for every edition. Each quiz answer has its source.
+    for ed, quiz, poll, closed in (
+        ("fan", ("trivia", "Since what year has Club Congress hosted live music in downtown Tucson?", '["1975", "1985", "1995"]', 1, "Since 1985. Source: https://hotelcongress.com/venues/club-congress/"),
+                ("How do you pick a show for the weekend?", '["A friend is going", "I know the band", "I trust the venue", "The ticket price"]'),
+                ("How far will you drive for a show?", '["Under 15 minutes", "Up to half an hour", "An hour or more"]')),
+        ("artist", ("trivia", "How many users does DistroKid say it has, in its answer to Universal's lawsuit?", '["400,000", "4 million", "40 million"]', 1, "4 million. Source: https://www.yahoo.com/entertainment/music/articles/distrokid-seeks-dismissal-universal-music-181559693.html"),
+                   ("Which job do you put off the longest?", '["Fixing my bios", "Emailing venues", "Posting", "Thanking fans"]'),
+                   ("Where do you play most often?", '["Bars and cafes", "Clubs", "House shows", "Festivals"]')),
+        ("industry", ("trivia", "In Pollstar's 2026 year-end numbers, how many tickets a show did the smallest venue group average?", '["158", "258", "358"]', 1, "258, the same as last year. Source: https://news.pollstar.com/2026/12/11/year-end-business-analysis-2026/"),
+                     ("Which number do you check first on an offer?", '["The guarantee", "The ticket price", "The capacity", "The last draw"]'),
+                     ("Will you book more small rooms next year?", '["More", "About the same", "Fewer"]')),
+        ("venue", ("trivia", "Under the federal rule in force since May 12, 2025, which price must stand out most in a show listing?", '["The face value", "The total price", "The lowest price"]', 1, "The total price, with every fee a buyer can't avoid. Source: https://www.govinfo.gov/content/pkg/FR-2025-01-10/html/2024-30293.htm"),
+                  ("Which deal do you offer a new act most often?", '["A guarantee", "A door split", "A versus deal"]'),
+                  ("Do you hold a license from all four performing rights organizations?", '["Yes, all four", "Some of them", "None yet", "Not sure"]'))):
+        run(repo, q, (*quiz, ed, "active"))
+        run(repo, q, ("poll", *poll, -1, "", ed, "active"))
+        run(repo, q, ("poll", *closed, -1, "", ed, "closed"))
 
     from weeklyamp.network.editions import save_settings
     save_settings(repo, {"sample_venue": "The Sandia Bar, Corrales", "limits": {"magazine": 8}})     # five of the Magazine's stories are long reads
@@ -163,16 +180,24 @@ def build(repo, config):
         rd.follow(repo, i, "artist", liked[k % 5])
         people.append(i)
         run(repo, "INSERT INTO trivia_poll_votes (trivia_poll_id, subscriber_id, selected_option_index) VALUES (3, ?, ?)", (i, (0, 0, 1, 2, 2, 2)[k % 6]))
+        for ed, pattern in (("fan", (0, 1, 1, 2, 1, 0)), ("artist", (0, 0, 2, 1, 3, 0)), ("industry", (1, 0, 0, 1, 2, 1)), ("venue", (1, 0, 2, 3, 1, 1))):
+            run(repo, "INSERT INTO trivia_poll_votes (trivia_poll_id, subscriber_id, selected_option_index) "
+                      "SELECT id, ?, ? FROM trivia_polls WHERE status = 'closed' AND edition_slug = ?", (i, pattern[k % 6], ed))
 
     first = MONDAY.isoformat()
-    for f in (dict(sponsor_name="Sample Guitar Shop", category="music shop", edition="magazine", position="top", cities="tucson", price_cents=15000, headline="Free setup with any new strings."),
-              dict(sponsor_name="Sample Guitar Shop", category="music shop", edition="fan", position="mid", cities="tucson", price_cents=10000, headline="Restring before the weekend", body="Bring it in by Friday noon. Pick it up before doors."),
-              dict(sponsor_name="Sample Drinks Co.", category="drinks", edition="magazine", position="mid", tier="national", price_cents=60000, headline="Something cold for the second set", body="A sample national sponsor. Runs in every city, and each operator gets a share.")):
-        i, why = sponsors.book(repo, starts_on=first, ends_on=(MONDAY + timedelta(days=13)).isoformat(), link="https://example.com", button="Take a look", **f)
-        assert i, why
-        run(repo, "UPDATE sponsor_placements SET staff_ok = 1, sponsor_ok = 1, operator_ok = 1 WHERE id = ?", (i,))
-    sponsors.book(repo, starts_on=first, ends_on=(MONDAY + timedelta(days=13)).isoformat(), link="https://example.com", sponsor_name="Sample Studio", category="studio", edition="artist",
-                  position="mid", cities="tucson", price_cents=8000, headline="Half-day rates for first recordings")
+    # Every edition: The Long Way Home at the top, TrueFans CONNECT in the middle, and the bottom
+    # left unsold so it shows the ad that looks for a sponsor. Prices are sample numbers.
+    from weeklyamp.network.sponsors import CONNECT
+    for ed in ("magazine", "fan", "artist", "industry", "venue"):
+        c = CONNECT[ed]
+        for f in (dict(sponsor_name="The Long Way Home", category="books", position="top", price_cents=20000, link="https://paulksaunders.com", button="Read a preview",
+                       headline="A book and an album, written together",
+                       body="Sixteen truths about building a music career that lasts, with sixteen songs by Storm & Star, one for each chapter."),
+                  dict(sponsor_name="TrueFans CONNECT", category="artist platform", position="mid", price_cents=30000, link="https://truefansconnect.com", button=c[2],
+                       headline=c[0], body=c[1])):
+            i, why = sponsors.book(repo, starts_on=first, ends_on=(MONDAY + timedelta(days=13)).isoformat(), edition=ed, tier="national", **f)
+            assert i, why
+            run(repo, "UPDATE sponsor_placements SET staff_ok = 1, sponsor_ok = 1, operator_ok = 1 WHERE id = ?", (i,))
 
     words = {
         "magazine": ("Hello, I'm Johnny Cash", "Streams prove a song was played. They don't prove anyone will think of you tomorrow.\n\nSo this week is about being remembered. We start with the man who told every room his name, long after every room knew it. Then we get practical: a seven-day plan, a test you can run with ten friends, and one book worth your pencil.\n\nIf you only do one thing this week: at your next show, talk to one person you don't know. Ask their name. Tell them yours. Write it down before you pack up."),
