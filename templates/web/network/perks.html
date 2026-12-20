@@ -1,0 +1,56 @@
+{% extends "network/_base.html" %}
+{% block nav_network %}{% endblock %}{% block nav_perks %}active{% endblock %}
+{% block heading %}Paid perks{% endblock %}
+{% block lead %}What Front Row and Industry Pro members get. Paying readers see no ads; that part runs by itself.{% endblock %}
+{% block body %}
+{% if not front_on and not pro_on %}<div class="alert alert-warning">Front Row and Industry Pro are both switched off, so readers see none of this. You can still set it up.</div>{% endif %}
+
+<h3>Front Row</h3>
+{% if not front_on %}<div class="alert alert-warning">Front Row is switched off. Codes, draws and voice notes are kept, and nobody sees them.</div>{% endif %}
+<div class="nw-stats"><div><b>{{ members }}</b><span>Front Row members now</span></div><div><b>{{ codes|selectattr('active')|list|length }}</b><span>Presale codes switched on</span></div><div><b>{{ notes|selectattr('status','equalto','live')|list|length }}</b><span>Voice notes live</span></div></div>
+
+<div class="card nw-card"><h3>Presale codes</h3><p class="nw-why">Members see a code in their issue and on their page until the presale ends. Artists and venues can add their own from their letter page.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="nw-grid">
+<div class="form-group"><label>Code</label><input name="code" required maxlength="40"></div>
+<div class="form-group"><label>Show in the pool</label><select name="item_id"><option value="">Not in the pool</option>{% for s in shows %}<option value="{{ s.id }}">{{ s.title }}, {{ show_when(s) }}</option>{% endfor %}</select></div>
+<div class="form-group"><label>Or the show's name</label><input name="show_title" maxlength="160"></div>
+<div class="form-group"><label>Presale starts (optional)</label><input type="datetime-local" name="starts_at"></div>
+<div class="form-group"><label>Presale ends</label><input type="datetime-local" name="ends_at"></div>
+<div class="form-group"><label>City, if only one</label><input name="city" maxlength="60"></div>
+<div class="form-group"><label>Ticket link</label><input type="url" name="link"></div>
+<div class="form-group"><label>A line about it</label><input name="note" maxlength="200"></div></div>
+<button class="btn btn-primary" name="do" value="code">Add code</button></form>
+{% if codes %}<div class="nw-scroll"><table><thead><tr><th>Code</th><th>Show</th><th>Ends</th><th>Added by</th><th></th></tr></thead><tbody>{% for c in codes %}<tr><td><code>{{ c.code }}</code></td><td>{{ c.show_title }}{% if c.city %}<div class="nw-why">{{ c.city }}</div>{% endif %}</td><td>{{ show_when({'event_start': c.ends_at}) }}</td><td>{{ c.added_by }}</td>
+<td><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ c.id }}"><button class="btn btn-secondary btn-sm" name="do" value="{{ 'code_off' if c.active else 'code_on' }}">{{ 'Switch off' if c.active else 'Switch on' }}</button></form></td></tr>{% endfor %}</tbody></table></div>{% endif %}</div>
+
+<div class="card nw-card"><h3>Monthly guest-list draw</h3><p class="nw-why">Every Front Row member is entered. The draw is random and can be checked: the seed and the list of entrants are kept. If the winner doesn't reply, draw again; they're left out of the second draw.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="kind" value="guest_list"><div class="nw-grid">
+<div class="form-group"><label>Month</label><input type="month" name="month" value="{{ month }}" required></div>
+<div class="form-group"><label>The prize: show, date, how many spots</label><input name="prize" required maxlength="200"></div>
+<div class="form-group"><label>Show in the pool (optional)</label><select name="item_id"><option value="">None</option>{% for s in shows %}<option value="{{ s.id }}">{{ s.title }}, {{ show_when(s) }}</option>{% endfor %}</select></div></div>
+<button class="btn btn-primary" name="do" value="draw">Draw a winner</button></form>
+{% with list=draws, back='perks' %}{% include "network/_draws.html" %}{% endwith %}</div>
+
+<div class="card nw-card"><h3>Voice notes from featured artists</h3><p class="nw-why">Members get a play link in their issue for three weeks. Artists upload their own from their letter page, and those wait here for a listen. MP3, M4A, OGG or WAV, up to {{ max_mb }}. Only real recordings from the artist: no made-up voices.</p>
+<form method="post" enctype="multipart/form-data" data-upload><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="nw-grid">
+<div class="form-group"><label>Artist</label><input name="artist_name" required maxlength="120"></div>
+<div class="form-group"><label>Title</label><input name="title" required maxlength="160"></div>
+<div class="form-group"><label>Audio file</label><input type="file" name="audio" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" required></div></div>
+<input type="hidden" name="do" value="voice"><button class="btn btn-primary">Upload</button></form>
+{% if notes %}<div class="nw-scroll"><table><thead><tr><th>Artist</th><th>Title</th><th>Listen</th><th>Status</th><th></th></tr></thead><tbody>{% for n in notes %}<tr><td>{{ n.artist_name }}<div class="nw-why">{{ n.added_by }}</div></td><td>{{ n.title }}<div class="nw-why">{{ (n.size_bytes / 1024)|round|int }} KB</div></td>
+<td><audio controls preload="none" src="/admin/network/perks/voice/{{ n.id }}/audio"></audio></td><td><span class="badge {{ 'badge-approved' if n.status == 'live' else 'badge-info' }}">{{ {'review':'waiting for a listen','live':'live','hidden':'hidden'}.get(n.status, n.status) }}</span></td>
+<td><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ n.id }}">{% if n.status != 'live' %}<button class="btn btn-primary btn-sm" name="do" value="voice_live">Make it live</button>{% endif %}{% if n.status != 'hidden' %}<button class="btn btn-secondary btn-sm" name="do" value="voice_hidden">Hide</button>{% endif %}</form></td></tr>{% endfor %}</tbody></table></div>{% endif %}</div>
+
+<h3>Industry Pro</h3>
+{% if not pro_on %}<div class="alert alert-warning">Industry Pro is switched off. Free readers get every Who's Booking item straight away, and draw data shows only here.</div>{% endif %}
+<div class="card nw-card"><h3>Who's Booking, early</h3>
+<form method="post" class="nw-row"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Free readers get a new item this many days after Industry Pro members</label><input type="number" name="pro_early_days" min="0" max="30" value="{{ early_days }}" style="width:6rem"><button class="btn btn-secondary btn-sm" name="do" value="settings">Save</button></form>
+{% if booking %}<div class="nw-scroll"><table><thead><tr><th>Item</th><th>Added</th><th>Free readers from</th></tr></thead><tbody>{% for i in booking %}<tr><td><a href="/admin/network/item/{{ i.id }}">{{ i.title }}</a></td><td>{{ (i.created_at|string)[:10] }}</td><td>{{ free_from(i, early_days) if pro_on else 'now' }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>No Who's Booking items in the pool. Add them as type "opportunity".</p>{% endif %}</div>
+
+<div class="card nw-card"><h3>Draw data</h3><p class="nw-why">{{ data.note }}</p>
+{% if data.rows %}<div class="nw-scroll"><table><thead><tr><th>Artist</th><th>City</th><th>Shows listed</th><th>Still to come</th><th>Readers following</th><th>Ticket clicks</th></tr></thead><tbody>
+{% for r in data.rows[:50] %}<tr><td>{{ r.name }}</td><td>{{ r.city_name }}</td><td>{{ r.shows }}</td><td>{{ r.upcoming }}</td><td>{{ r.followers }}</td><td>{{ r.clicks }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p>Nothing to count yet.</p>{% endif %}</div>
+<script src="/static/upload.js"></script>
+{% endblock %}

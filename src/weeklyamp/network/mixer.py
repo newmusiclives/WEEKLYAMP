@@ -7,7 +7,7 @@ send run, the admin preview and the tests all get the same answer.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from weeklyamp.network.editions import EDITIONS, item_limit
@@ -92,6 +92,11 @@ def blocked(item: dict, reader: dict, slot: Slot) -> str:
         return "not this weekend"
     if item["id"] in reader["seen"]:
         return "already sent"
+    hold = reader.get("pro_hold_days")         # set only while Industry Pro is on, for readers without it
+    if hold and not slot.letter and item["type"] == "opportunity":
+        cutoff = (slot.when.astimezone(timezone.utc) - timedelta(days=hold)).strftime("%Y-%m-%d %H:%M:%S")
+        if str(item.get("created_at") or "")[:19].replace("T", " ") > cutoff:
+            return "Industry Pro early access"
     if slot.letter:
         want = slot.letter["ref"]
         mine = want in item["artists"] if slot.letter["kind"] == "artist" else want == item["venue_id"]

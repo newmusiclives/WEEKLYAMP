@@ -226,6 +226,8 @@ def load_readers(repo, now: datetime, only: Optional[int] = None) -> list[dict]:
     for reader in by_id.values():
         if reader["home_edition"] not in reader["editions"] and reader["editions"]:
             reader["home_edition"] = reader["editions"][0]
+    from weeklyamp.network.perks import mark_readers
+    mark_readers(repo, list(by_id.values()))           # Industry Pro's early access; nothing while it's off
     return list(by_id.values())
 
 

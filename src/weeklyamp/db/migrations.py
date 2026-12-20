@@ -2411,6 +2411,82 @@ ALTER TABLE notifications ADD COLUMN entity_id INTEGER NOT NULL DEFAULT 0;
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (63);
 """,
+    65: """
+-- v65: what the paid tiers promise (presale codes, draws, voice notes) and the
+-- readers' replies a Magazine prints. New tables only, so nothing existing
+-- changes. Voice notes are kept in the database (BYTEA on Postgres) because the
+-- web container has no lasting disk. To reverse:
+--   DROP TABLE presale_codes; DROP TABLE perk_draws; DROP TABLE voice_notes;
+--   DROP TABLE reader_replies; DELETE FROM schema_version WHERE version = 65;
+CREATE TABLE IF NOT EXISTS presale_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL DEFAULT '',
+    show_title TEXT NOT NULL DEFAULT '',
+    item_id INTEGER NOT NULL DEFAULT 0,
+    artist_ref TEXT NOT NULL DEFAULT '',
+    venue_ref TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    link TEXT NOT NULL DEFAULT '',
+    starts_at TEXT NOT NULL DEFAULT '',
+    ends_at TEXT NOT NULL DEFAULT '',
+    added_by TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_presale_codes_live ON presale_codes(active, ends_at);
+CREATE TABLE IF NOT EXISTS perk_draws (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT '',
+    month TEXT NOT NULL DEFAULT '',
+    draw_round INTEGER NOT NULL DEFAULT 1,
+    prize TEXT NOT NULL DEFAULT '',
+    item_id INTEGER NOT NULL DEFAULT 0,
+    seed TEXT NOT NULL DEFAULT '',
+    entrants TEXT NOT NULL DEFAULT '',
+    entrant_count INTEGER NOT NULL DEFAULT 0,
+    winner_id INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'drawn',
+    claim_token TEXT NOT NULL DEFAULT '',
+    notified_at TEXT NOT NULL DEFAULT '',
+    claimed_at TEXT NOT NULL DEFAULT '',
+    print_on TEXT NOT NULL DEFAULT '',
+    drawn_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    UNIQUE(kind, month, draw_round)
+);
+CREATE INDEX IF NOT EXISTS idx_perk_draws_claim ON perk_draws(claim_token);
+CREATE TABLE IF NOT EXISTS voice_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    artist_ref TEXT NOT NULL DEFAULT '',
+    artist_name TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    mime TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    audio BLOB,
+    status TEXT NOT NULL DEFAULT 'review',
+    added_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_voice_notes_artist ON voice_notes(artist_ref, status);
+CREATE TABLE IF NOT EXISTS reader_replies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_id INTEGER NOT NULL DEFAULT 0,
+    subscriber_id INTEGER NOT NULL DEFAULT 0,
+    first_name TEXT NOT NULL DEFAULT '',
+    place TEXT NOT NULL DEFAULT '',
+    reply TEXT NOT NULL DEFAULT '',
+    permission INTEGER NOT NULL DEFAULT 0,
+    permission_note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new',
+    print_on TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_reader_replies_print ON reader_replies(status, print_on);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (65);
+""",
 }
 
 
@@ -2595,6 +2671,9 @@ CREATE INDEX IF NOT EXISTS idx_send_times_hour ON subscriber_send_times(preferre
 
 INSERT INTO schema_version (version) VALUES (49) ON CONFLICT DO NOTHING;
 """
+
+# v65: voice notes hold their audio as BYTEA on Postgres.
+PG_MIGRATIONS[65] = PG_MIGRATIONS[65].replace("audio BLOB,", "audio BYTEA,")
 
 PG_MIGRATIONS[58] = """
 -- v58: AMP issue kinds (see the SQLite migration)

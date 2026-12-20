@@ -1,0 +1,11 @@
+{# A list of draws with their actions. Needs: list, back ('perks' or 'questions'), csrf_token, month_name. #}
+{% if list %}<div class="nw-scroll"><table><thead><tr><th>Month</th><th>Prize</th><th>Entrants</th><th>Winner</th><th>Status</th><th></th></tr></thead><tbody>
+{% for d in list %}<tr><td>{{ month_name(d.month) }}{% if d.draw_round > 1 %}<div class="nw-why">Draw {{ d.draw_round }}</div>{% endif %}</td><td>{{ d.prize }}{% if d.print_on %}<div class="nw-why">Names run in the Magazine on {{ d.print_on }}</div>{% endif %}</td>
+<td>{{ d.entrant_count }}</td><td>{{ d.winner_name or '(no first name)' }}<div class="nw-why">{{ d.winner_email }}</div></td>
+<td><span class="badge {{ 'badge-approved' if d.status == 'claimed' else 'badge-info' }}">{{ d.status }}</span>{% if d.notified_at %}<div class="nw-why">Told {{ (d.notified_at|string)[:10] }}</div>{% endif %}
+<details><summary class="nw-why">Check it</summary><div class="nw-why">Seed {{ d.seed }}. Winner = entrant number sha256(seed:entrant ids) mod {{ d.entrant_count }}, counting from 0. {{ 'Checks out.' if d.fair else 'Does not check out.' }}</div></details></td>
+<td>{% if d.status in ('drawn', 'notified') %}<form method="post" action="/admin/network/perks" class="nw-row"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="back" value="{{ back }}">
+{% if d.status == 'drawn' %}<button class="btn btn-primary btn-sm" name="do" value="notify">Email the winner</button><button class="btn btn-secondary btn-sm" name="do" value="notified">I told them myself</button>{% endif %}
+<button class="btn btn-secondary btn-sm" name="do" value="claimed">They replied</button><button class="btn btn-secondary btn-sm" name="do" value="redraw">No reply: draw again</button></form>
+{% if d.kind == 'quiz_streak' %}<form method="post" action="/admin/network/perks" class="nw-row"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ d.id }}"><input type="hidden" name="back" value="{{ back }}"><input type="date" name="print_on" value="{{ d.print_on }}"><button class="btn btn-secondary btn-sm" name="do" value="print_on">Change the issue</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p>No draws yet.</p>{% endif %}

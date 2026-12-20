@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claim your prize | TrueFans DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero"><div class="wrap narrow stack-lg"><h1>{{ 'You won the draw' if d.status in ('drawn','notified') else 'The draw for ' ~ month }}</h1>
+{% if d.status in ('drawn','notified') %}<p class="lede">{{ 'The Front Row guest-list draw' if d.kind == 'guest_list' else 'The quiz streak draw' }} for {{ month }}. The prize: {{ d.prize }}</p>
+<form method="post"><button class="btn primary lg">Claim it</button></form><p class="fine muted">We'll write with the details.</p>
+{% elif d.status == 'claimed' %}<p class="lede">It's claimed. We'll write with the details.</p>
+{% else %}<p class="lede">This one has closed and was drawn again. There's another draw next month.</p>{% endif %}</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FLAG_METADATA, FeatureFlag as F, enabled
-from weeklyamp.network import billing, cities, pool, readers as rd, reports, sending, sponsors
+from weeklyamp.network import billing, cities, perks, pool, readers as rd, reports, sending, sponsors
 from weeklyamp.network.editions import DEFAULTS, EDITIONS, GENRES, SCOPES, TYPES, get_settings, one, rows, run, save_settings, visible
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import get_actor
@@ -30,7 +30,9 @@ DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 
 def page(request: Request, tab: str, **ctx) -> HTMLResponse:
     from weeklyamp.network.render import _when, long_date
-    return HTMLResponse(render(f"network/{tab}.html", tab=tab, csrf_token=request.cookies.get("_csrf", ""), editions=visible(),
+    repo = get_repo()
+    return HTMLResponse(render(f"network/{tab}.html", tab=tab, csrf_token=request.cookies.get("_csrf", ""), editions=visible(repo),
+                               perks_tab=enabled(F.PAID_FRONT_ROW, repo=repo) or enabled(F.PAID_INDUSTRY_PRO, repo=repo),
                                msg=request.query_params.get("msg", ""), err=request.query_params.get("err", ""), show_when=_when, days=DAYS,
                                long_date=lambda d: long_date(datetime.fromisoformat(d)), **ctx))
 
@@ -316,12 +318,29 @@ async def questions(request: Request):
     found = rows(repo, "SELECT q.*, (SELECT COUNT(*) FROM trivia_poll_votes v WHERE v.trivia_poll_id = q.id) AS votes FROM trivia_polls q ORDER BY q.id DESC LIMIT 60")
     for q in found:
         q["options"] = json.loads(q["options_json"] or "[]")
-    return page(request, "questions", questions=found, on=enabled(F.INTERACTIVE_BLOCKS, repo=repo), streaks=reports.streaks(repo, date.today().strftime("%Y-%m")))
+    return page(request, "questions", questions=found, on=enabled(F.INTERACTIVE_BLOCKS, repo=repo), streaks=reports.streaks(repo, date.today().strftime("%Y-%m")),
+                open_qs=perks.open_questions(repo), replies=perks.replies(repo), next_mag=perks.next_magazine(),
+                streak_draws=perks.draws(repo, "quiz_streak"), last_month=perks.last_month(), month_name=perks.month_name,
+                last_streaks=reports.streaks(repo, perks.last_month()))
 
 
 @router.post("/questions")
 async def question_save(request: Request):
     repo, form = get_repo(), await request.form()
+    do = form.get("do", "")
+    if do == "reply":
+        qid = str(form.get("question_id") or "")
+        _, bad = perks.add_reply(repo, int(qid) if qid.isdigit() else 0, str(form.get("reply") or ""),
+                                 first_name=str(form.get("first_name") or ""), place=str(form.get("place") or ""),
+                                 email=str(form.get("email") or ""))
+        return go("/admin/network/questions#replies", "" if bad else "Saved. Pick it once the reader has said yes to printing it.", bad)
+    if do in ("pick_reply", "drop_reply"):
+        rid = int(str(form.get("reply_id") or 0)) if str(form.get("reply_id") or "").isdigit() else 0
+        if do == "drop_reply":
+            perks.drop_reply(repo, rid)
+            return go("/admin/network/questions#replies", "It won't be printed.")
+        bad = perks.pick_reply(repo, rid, str(form.get("permission_note") or ""), str(form.get("print_on") or ""))
+        return go("/admin/network/questions#replies", "" if bad else "It runs in that Magazine, with interactive blocks on.", bad)
     if form.get("id"):
         to = form.get("status")
         if to in ("active", "closed"):
@@ -340,6 +359,81 @@ async def question_save(request: Request):
         ("trivia" if kind == "quiz" else "poll", text, json.dumps([] if kind == "open" else options), right if kind == "quiz" else -1,
          f"{note} Source: {source}".strip() if source else note, form.get("edition") if form.get("edition") in EDITIONS else ""))
     return go("/admin/network/questions", "Saved as a draft. Switch it on when you're ready.")
+
+
+# ---- paid perks: Front Row and Industry Pro ----
+
+@router.get("/perks", response_class=HTMLResponse)
+async def perks_page(request: Request):
+    repo = get_repo()
+    days = perks.get_perk_settings(repo)["pro_early_days"]
+    booking, _ = perks.booking_list(repo, pro=True)
+    shows = rows(repo, "SELECT id, title, event_start, venue_name FROM pool_items WHERE type = 'show' AND status IN ('approved', 'live') "
+                       "AND event_start > ? ORDER BY event_start LIMIT 80", (datetime.now().replace(microsecond=0).isoformat(),))
+    return page(request, "perks", front_on=enabled(F.PAID_FRONT_ROW, repo=repo), pro_on=enabled(F.PAID_INDUSTRY_PRO, repo=repo),
+                codes=perks.all_codes(repo), draws=perks.draws(repo, "guest_list"), notes=perks.voice_notes(repo), shows=shows,
+                members=len(perks.front_row_entrants(repo)), month=date.today().strftime("%Y-%m"), month_name=perks.month_name,
+                data=perks.draw_data(repo), booking=booking, early_days=days, free_from=perks.free_from, max_mb=perks.MAX_AUDIO_LABEL)
+
+
+def _back(form) -> str:
+    return "/admin/network/questions" if form.get("back") == "questions" else "/admin/network/perks"
+
+
+@router.post("/perks")
+async def perks_save(request: Request):
+    repo, form = get_repo(), await request.form()
+    do, here = str(form.get("do") or ""), _back(form)
+    get = lambda k, n=200: str(form.get(k) or "").strip()[:n]          # noqa: E731
+    num = lambda k: int(get(k)) if get(k).isdigit() else 0          # noqa: E731
+    actor = get_actor(request)
+    who = getattr(actor, "name", "") or "staff"
+    if do == "code":
+        new, bad = perks.add_code(repo, code=get("code", 60), show_title=get("show_title"), ends_at=get("ends_at"), starts_at=get("starts_at"),
+                                  item_id=num("item_id"), city=get("city"), note=get("note"), link=get("link", 600), added_by=who)
+        return go(here, "" if bad else "Added. Front Row members see it in their next issue and on their page.", bad)
+    if do in ("code_off", "code_on"):
+        perks.switch_code(repo, num("id"), do == "code_on")
+        return go(here, "Done.")
+    if do == "voice":
+        upload = form.get("audio")
+        data = await upload.read(perks.MAX_AUDIO + 1) if hasattr(upload, "read") else b""
+        new, bad = perks.add_voice_note(repo, artist_name=get("artist_name", 120), title=get("title", 160), data=data, added_by=who, live=True)
+        return go(here, "" if bad else "Added. Front Row members get a play link in their next issue.", bad)
+    if do in ("voice_live", "voice_hidden"):
+        perks.set_voice_status(repo, num("id"), do.split("_")[1])
+        return go(here, "Done.")
+    if do == "settings":
+        days = get("pro_early_days")
+        if not days.isdigit() or not 0 <= int(days) <= 30:
+            return go(here, err="Give a number of days from 0 to 30.")
+        perks.save_perk_settings(repo, {"pro_early_days": int(days)})
+        return go(here, "Saved.")
+    if do == "draw":
+        d, bad = perks.run_draw(repo, get("kind"), get("month", 7), get("prize"), item_id=num("item_id"), drawn_by=who)
+        return go(here, "" if bad else f"Drawn from {d['entrant_count']} entrants. Now let the winner know.", bad)
+    if do == "redraw":
+        d, bad = perks.redraw(repo, num("id"), drawn_by=who)
+        return go(here, "" if bad else f"Drawn again from {d['entrant_count']} entrants.", bad)
+    if do == "notify":
+        bad = perks.notify(repo, get_config(), num("id"))
+        return go(here, "" if bad else "The winner has an email with a link to claim it.", bad)
+    if do in ("notified", "claimed"):
+        perks.mark(repo, num("id"), do)
+        return go(here, "Done.")
+    if do == "print_on":
+        ok = perks.set_print_on(repo, num("id"), get("print_on", 10))
+        return go(here, "Saved." if ok else "", "" if ok else "Pick a date.")
+    raise HTTPException(400)
+
+
+@router.get("/perks/voice/{note_id}/audio")
+async def perks_voice_audio(request: Request, note_id: int):
+    from weeklyamp.web.routes.network_public import audio_response
+    found = perks.voice_audio(get_repo(), note_id)
+    if not found:
+        raise HTTPException(404)
+    return audio_response(request, *found)
 
 
 # ---- sponsors ----

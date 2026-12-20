@@ -35,14 +35,14 @@ from weeklyamp.core import feature_flags as ff                       # noqa: E40
 from weeklyamp.core.config import load_config                        # noqa: E402
 from weeklyamp.core.database import init_database, seed_daily_actions, seed_editions     # noqa: E402
 from weeklyamp.db.repository import Repository                       # noqa: E402
-from weeklyamp.network import cities, pool, readers as rd, sending, sponsors       # noqa: E402
+from weeklyamp.network import billing, cities, perks, pool, readers as rd, sending, sponsors       # noqa: E402
 from weeklyamp.network.editions import EDITIONS, ensure_editions, one, rows, run   # noqa: E402
 
 TODAY = date.today()
 NOW = datetime.now(timezone.utc)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
-FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row", "daily_action",
-         "general_dispatch")
+FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row",
+         "paid_industry_pro", "daily_action", "general_dispatch")
 
 CONTENT = ROOT / "ops" / "preview_content"
 # The newest core pick wins a tie, so each line runs from first choice to last.
@@ -253,6 +253,8 @@ def build(repo, config):
             run(repo, "INSERT INTO trivia_poll_votes (trivia_poll_id, subscriber_id, selected_option_index) "
                       "SELECT id, ?, ? FROM trivia_polls WHERE status = 'closed' AND edition_slug = ?", (i, pattern[k % 6], ed))
 
+    paid_perks(repo, people, band)
+
     first = MONDAY.isoformat()
     # Every edition: The Long Way Home at the top, TrueFans CONNECT in the middle, and the bottom
     # left unsold so it shows the ad that looks for a sponsor. Prices are sample numbers.
@@ -299,6 +301,30 @@ def build(repo, config):
                 item = one(repo, "SELECT * FROM pool_items WHERE id = ?", (int(s["item_ids"].split(",")[0]),))
                 rd.clicked(repo, {**s, "opened_at": "x"}, item, "read")
     print(f"{len(people)} sample readers, {sent} pretend sends")
+
+
+def paid_perks(repo, people, band):
+    """Front Row and Industry Pro, with invented members, codes, a draw, a reply and a silent stand-in for a voice note."""
+    import io
+    import wave
+    billing.set_status(repo, people[0], "front_row", "active")
+    billing.set_status(repo, people[4], "front_row", "active")      # follows the band
+    billing.set_status(repo, people[7], "industry_pro", "active")
+    show = one(repo, "SELECT id FROM pool_items WHERE title = 'The Paper Lanterns play Half Moon Hall'")
+    perks.add_code(repo, code="LANTERNS-SAMPLE", item_id=show["id"], ends_at=f"{TODAY + timedelta(days=5)}T10:00", note="A sample code. The band is invented.",
+                   added_by="artist:" + band)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:                     # two seconds of silence: there is no real recording in the preview
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(8000), w.writeframes(b"\0\0" * 16000)
+    perks.add_voice_note(repo, artist_name=BAND, artist_ref=band, title="Sample voice note (silent stand-in)", data=buf.getvalue(), added_by="sample", live=True)
+    perks.run_draw(repo, "guest_list", TODAY.strftime("%Y-%m"), "Two guest-list spots at Half Moon Hall (sample)", item_id=show["id"], drawn_by="Sample Editor")
+    i, _ = pool.add_item(repo, {"type": "opportunity", "title": "Half Moon Hall (sample) has open Tuesdays next month", "summary_short": "A sample Who's Booking item. The room is invented.",
+                                "rights_ok": 1, "audience": "industry", "core_pick": 1, "expiry": (TODAY + timedelta(days=40)).isoformat(), "source_name": "Sample data"}, "staff")
+    pool.approve(repo, i)
+    q = run(repo, "INSERT INTO trivia_polls (question_type, question_text, options_json, correct_option_index, edition_slug, status) VALUES ('poll', ?, '[]', -1, 'magazine', 'active')",
+            ("What show changed your life?",))
+    r, _ = perks.add_reply(repo, q, "A sample reply. A small room, a borrowed coat, and a song I still sing in the car.", first_name="Sample reader", place="Sampleville")
+    perks.pick_reply(repo, r, "Sample data: no real reader", (MONDAY + timedelta(days=EDITIONS["magazine"].weekday)).isoformat())
 
 
 def serve(config):

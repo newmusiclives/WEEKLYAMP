@@ -132,7 +132,7 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.VENUE_WHATS_ON: ("Venue What's On", "Upgrade", "White-labeled venue newsletters"),
     FeatureFlag.NETWORK_SPONSORS: ("Regional and national sponsors", "Upgrade", "Regional and national sponsor booking"),
     FeatureFlag.PAID_FRONT_ROW: ("Front Row", "Upgrade", "Front Row checkout, perks and ad-free sends"),
-    FeatureFlag.PAID_INDUSTRY_PRO: ("Industry Pro", "Upgrade", "Industry Pro checkout and full brief"),
+    FeatureFlag.PAID_INDUSTRY_PRO: ("Industry Pro", "Upgrade", "Industry Pro checkout, full brief, draw data and early Who's Booking"),
     FeatureFlag.VENUE_BILLING: ("Venue billing", "Upgrade", "The monthly Venue What's On fee"),
     FeatureFlag.RESEND_NON_OPENERS: ("Resend to non-openers", "Upgrade", "The existing resend page. Off for now: repeat sends raise spam complaints"),
     FeatureFlag.SUBSCRIBER_IMPORT: ("Subscriber import", "Upgrade", "The existing CSV import page. Off for now: lists join through opt-in forms"),

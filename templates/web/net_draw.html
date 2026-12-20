@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draw data | TrueFans DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero net-tight"><div class="wrap stack-lg"><p class="muted">Industry Pro</p><h1>Draw data by artist and city</h1>
+<p class="lede">The last {{ data.days }} days, and shows still to come.</p><p class="note">{{ data.note }}</p>
+{% if data.cities %}<div class="panel"><h2 class="net-h">By city</h2><div class="net-scroll"><table class="net-table"><thead><tr><th>City</th><th>Artists</th><th>Shows listed</th><th>Still to come</th><th>Ticket clicks</th></tr></thead><tbody>
+{% for c in data.cities %}<tr><td>{{ c.city_name }}</td><td>{{ c.artists }}</td><td>{{ c.shows }}</td><td>{{ c.upcoming }}</td><td>{{ c.clicks }}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="panel"><h2 class="net-h">By artist</h2><div class="net-scroll"><table class="net-table"><thead><tr><th>Artist</th><th>City</th><th>Shows listed</th><th>Still to come</th><th>Readers following</th><th>Ticket clicks</th></tr></thead><tbody>
+{% for r in data.rows %}<tr><td>{{ r.name }}</td><td>{{ r.city_name }}</td><td>{{ r.shows }}</td><td>{{ r.upcoming }}</td><td>{{ r.followers }}</td><td>{{ r.clicks }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% else %}<div class="panel"><p>Nothing to count yet. Figures appear as shows are listed and readers follow artists and click for tickets.</p></div>{% endif %}
+<p><a href="/d/me/{{ token }}/booking">Who's Booking</a> &nbsp; <a href="/d/me/{{ token }}">Your DISPATCH</a></p></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

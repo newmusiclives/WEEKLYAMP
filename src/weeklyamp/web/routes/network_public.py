@@ -22,7 +22,7 @@ from starlette.routing import Match
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FeatureFlag as F, enabled, require_feature
-from weeklyamp.network import billing, cities, pool, readers as rd, render as layout, reports, sending
+from weeklyamp.network import billing, cities, perks, pool, readers as rd, render as layout, reports, sending
 from weeklyamp.network.editions import EDITIONS, GENRES, MUSIC, get_settings, one, rows, run, visible
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import is_authenticated, is_city_path, rate_limit
@@ -412,7 +412,12 @@ async def me(request: Request, token: str, saved: str = ""):
     tiers = {k: t for k, t in billing.TIERS.items() if k != "venue" and enabled(t["flag"], repo=repo)}
     letters = rows(repo, "SELECT l.id, l.name, c.list FROM reader_consents c JOIN owner_letters l ON c.list = 'letter:' || l.kind || ':' || l.ref "
                          "WHERE c.subscriber_id = ? AND c.revoked_at IS NULL", (r["id"],))
-    return page("net_me.html", request, reader=r, token=token, mine=mine, follows=follows, subs=subs, tiers=tiers, letters=letters,
+    fr = r["status"] == "active" and perks.front_row(repo, r["id"])
+    by_kind = {k: {f["ref"] for f in follows if f["kind"] == k} for k in ("artist", "venue")}
+    member = {"codes": perks.current_codes(repo, city=r["city"] or "", follows=by_kind, limit=20) if fr else [],
+              "voice": perks.live_voice_notes(repo, prefer=by_kind["artist"], limit=10) if fr else [], "front_row": fr,
+              "pro": r["status"] == "active" and perks.industry_pro(repo, r["id"]), "booking": enabled(F.PAID_INDUSTRY_PRO, repo=repo)}
+    return page("net_me.html", request, reader=r, token=token, mine=mine, follows=follows, subs=subs, tiers=tiers, letters=letters, member=member,
                 daily=enabled(F.DAILY_ACTION, repo=repo), editions=visible(repo),
                 genres=GENRES, cities=open_cities(repo), new=bool(request.query_params.get("new")), saved=saved,
                 fee=billing.fee_cents, joined=request.query_params.get("joined", ""),
@@ -506,6 +511,98 @@ async def upgrade(request: Request, token: str, tier: str):
         return note(request, "Checkout didn't open", "Nothing has been charged. Try again in a minute.", ("Back", f"/d/me/{token}"), 502)
 
 
+# ---- what paying readers get ----
+
+def audio_response(request: Request, mime: str, data: bytes) -> Response:
+    """Audio with byte ranges, which Safari needs before it will play."""
+    head = {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f"inline; filename=voice-note.{perks.AUDIO_TYPES.get(mime, 'audio')}"}
+    m = re.fullmatch(r"bytes=(\d*)-(\d*)", request.headers.get("range", "").strip())
+    if m and data and (m[1] or m[2]):
+        size = len(data)
+        start, end = (int(m[1]), min(int(m[2]) if m[2] else size - 1, size - 1)) if m[1] else (max(0, size - int(m[2])), size - 1)
+        if start > end or start >= size:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+        return Response(data[start:end + 1], status_code=206, media_type=mime, headers={**head, "Content-Range": f"bytes {start}-{end}/{size}"})
+    return Response(data, media_type=mime, headers=head)
+
+
+def _member_note(repo, token: str, note_id: int) -> tuple[dict, dict]:
+    r = _me(repo, token)
+    n = perks.voice_note(repo, note_id)
+    if not n or n["status"] != "live" or not enabled(F.PAID_FRONT_ROW, repo=repo):
+        raise HTTPException(404)
+    return r, n
+
+
+@router.get("/d/me/{token}/voice/{note_id}", response_class=HTMLResponse, dependencies=[_LIMIT])
+async def voice_page(request: Request, token: str, note_id: int):
+    repo = get_repo()
+    r, n = _member_note(repo, token, note_id)
+    if r["status"] != "active" or not perks.front_row(repo, r["id"]):
+        return note(request, "This one is for Front Row members", "Voice notes from the artists we feature come with Front Row.",
+                    ("Join Front Row", f"/d/upgrade/{token}/front_row"))
+    rd.log_event(repo, "voice note played", subscriber_id=r["id"], value=str(note_id))
+    return page("net_voice.html", request, n=n, src=f"/d/me/{token}/voice/{note_id}/audio", token=token)
+
+
+@router.get("/d/me/{token}/voice/{note_id}/audio", dependencies=[_LIMIT])
+async def voice_audio(request: Request, token: str, note_id: int):
+    repo = get_repo()
+    r, n = _member_note(repo, token, note_id)
+    if r["status"] != "active" or not perks.front_row(repo, r["id"]):
+        raise HTTPException(404)
+    return audio_response(request, *perks.voice_audio(repo, note_id))
+
+
+@router.get("/d/me/{token}/draw", response_class=HTMLResponse, dependencies=[_LIMIT])
+async def draw_page(request: Request, token: str):
+    repo = get_repo()
+    if not enabled(F.PAID_INDUSTRY_PRO, repo=repo):
+        raise HTTPException(404)
+    r = _me(repo, token)
+    if r["status"] != "active" or not perks.industry_pro(repo, r["id"]):
+        return note(request, "Draw data comes with Industry Pro", "Shows, followers and ticket clicks by artist and city, for $10 a month.",
+                    ("Join Industry Pro", f"/d/upgrade/{token}/industry_pro"))
+    return page("net_draw.html", request, data=perks.draw_data(repo), token=token)
+
+
+@router.get("/d/me/{token}/booking", response_class=HTMLResponse, dependencies=[_LIMIT])
+async def booking_page(request: Request, token: str):
+    repo = get_repo()
+    if not enabled(F.PAID_INDUSTRY_PRO, repo=repo):
+        raise HTTPException(404)
+    r = _me(repo, token)
+    pro = r["status"] == "active" and perks.industry_pro(repo, r["id"])
+    found, waiting = perks.booking_list(repo, pro=pro)
+    return page("net_booking.html", request, items=found, waiting=waiting, pro=pro, days=perks.hold_days(repo), token=token)
+
+
+@router.get("/d/claim/{claim}", response_class=HTMLResponse, dependencies=[_LIMIT])
+async def claim_page(request: Request, claim: str):
+    repo = get_repo()
+    d = perks.by_claim_token(repo, claim)
+    if not d:
+        raise HTTPException(404)
+    return page("net_claim.html", request, d=d, month=perks.month_name(d["month"]))
+
+
+@router.post("/d/claim/{claim}", response_class=HTMLResponse, dependencies=[_LIMIT])
+async def claim(request: Request, claim: str):
+    """A button, not the link itself, so a mail scanner opening the link claims nothing."""
+    repo = get_repo()
+    d = perks.by_claim_token(repo, claim)
+    if not d:
+        raise HTTPException(404)
+    if d["status"] in ("drawn", "notified"):
+        perks.mark(repo, d["id"], "claimed")
+        rd.log_event(repo, "draw claimed", subscriber_id=d["winner_id"], value=f"{d['kind']}:{d['month']}")
+        return note(request, "It's yours", "Thank you. We'll write soon with the details.")
+    if d["status"] == "claimed":
+        return note(request, "Already claimed", "We have it. We'll write with the details.")
+    return note(request, "This draw has closed", "We didn't hear back in time, so it was drawn again. There's another draw next month.")
+
+
 # ---- artists and venues run their own letter ----
 
 def _owner(repo, token: str) -> dict:
@@ -535,7 +632,10 @@ async def owner_page(request: Request, token: str, saved: str = ""):
     col = "artist_ids" if x["kind"] == "artist" else "venue_id"
     items = [i for i in rows(repo, f"SELECT * FROM pool_items WHERE {col} LIKE ? AND status != 'cancelled' ORDER BY id DESC LIMIT 60", (f"%{x['ref']}%",))
              if x["ref"] in i[col].split(",")]
-    return page("net_owner.html", request, letter=x, token=token, report=reports.letter_report(repo, x), items=items, saved=saved,
+    front = enabled(F.PAID_FRONT_ROW, repo=repo)
+    return page("net_owner.html", request, letter=x, token=token, report=reports.letter_report(repo, x), items=items, saved=saved, front=front,
+                codes=perks.current_codes(repo, mine=f"{x['kind']}:{x['ref']}") if front else [],
+                notes=perks.voice_notes(repo, x["ref"]) if front and x["kind"] == "artist" else [], max_mb=perks.MAX_AUDIO_LABEL,
                 has_preview=bool(letter_preview(repo, get_config(), x)),
                 join_url=f"{get_config().site_domain.rstrip('/')}/d/join/{x['kind']}/{x['ref']}")
 
@@ -545,6 +645,15 @@ async def owner_preview(request: Request, token: str):
     repo = get_repo()
     made = letter_preview(repo, get_config(), _owner(repo, token))
     return HTMLResponse(made["html"]) if made else note(request, "Nothing to send yet", "Add a show, a release or some news and your letter builds itself. With nothing new, nothing goes out.")
+
+
+@router.get("/d/owner/{token}/voice/{note_id}/audio", dependencies=[_LIMIT])
+async def owner_voice(request: Request, token: str, note_id: int):
+    repo = get_repo()
+    x, n = _owner(repo, token), perks.voice_note(repo, note_id)
+    if not n or n["artist_ref"] != x["ref"] or x["kind"] != "artist":
+        raise HTTPException(404)
+    return audio_response(request, *perks.voice_audio(repo, note_id))
 
 
 @router.get("/d/owner/{token}/subscribers.csv", dependencies=[_LIMIT])
@@ -575,6 +684,28 @@ async def owner_save(request: Request, token: str):
             run(repo, "UPDATE owner_letters SET first_approved = 1 WHERE id = ?", (x["id"],))
     elif do in ("pause", "resume"):
         run(repo, "UPDATE owner_letters SET paused_at = ? WHERE id = ?", (rd.stamp() if do == "pause" else "", x["id"]))
+    elif do in ("presale", "presale_off", "voice", "voice_off"):
+        if not enabled(F.PAID_FRONT_ROW, repo=repo):
+            raise HTTPException(404)
+        owner = f"{x['kind']}:{x['ref']}"
+        if do == "presale":
+            mine = get("item_id")
+            show = one(repo, "SELECT * FROM pool_items WHERE id = ? AND type = 'show'", (int(mine) if mine.isdigit() else 0,))
+            ok_show = show and (x["ref"] in show["artist_ids"].split(",") if x["kind"] == "artist" else show["venue_id"] == x["ref"])
+            _, bad = perks.add_code(repo, code=get("code", 60), show_title=get("show_title", 160), ends_at=get("ends_at"), note=get("note"),
+                                    item_id=show["id"] if ok_show else 0, city=x["city"], added_by=owner,
+                                    **({"artist_ref": x["ref"]} if x["kind"] == "artist" else {"venue_ref": x["ref"]}))
+            return RedirectResponse(f"/d/owner/{token}?saved={'presale' if not bad else 'presale-bad'}", status_code=303)
+        if do == "presale_off":
+            perks.switch_code(repo, int(get("id") or 0) if get("id").isdigit() else 0, False, owner=owner)
+        elif do == "voice" and x["kind"] == "artist":
+            upload = form.get("audio")
+            data = await upload.read(perks.MAX_AUDIO + 1) if hasattr(upload, "read") else b""
+            _, bad = perks.add_voice_note(repo, artist_name=x["name"], artist_ref=x["ref"], title=get("title", 160), data=data, added_by=owner) \
+                if form.get("rights") else (0, "rights")
+            return RedirectResponse(f"/d/owner/{token}?saved={'voice' if not bad else 'voice-bad'}", status_code=303)
+        elif do == "voice_off":
+            perks.set_voice_status(repo, int(get("id") or 0) if get("id").isdigit() else 0, "hidden", owner_ref=x["ref"])
     elif do == "item":
         raw = {"type": get("type"), "title": get("title", 160), "summary_short": " ".join(get("summary", 400).split()[:25]), "body": get("body", 6000),
                "city": x["city"], "scope": "local" if x["city"] else "national", "event_start": get("event_start"), "rights_ok": int(bool(form.get("rights"))),

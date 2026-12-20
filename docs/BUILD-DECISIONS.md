@@ -117,3 +117,16 @@ Every admin page was opened and every visible button pressed on a copy, on both 
 - A new Postgres database was missing 48 tables, so a rebuild from nothing would have failed.
 - Free guides with no file asked for an email and then gave nothing. They are hidden until they have a file. Downloading one no longer signs anybody up unless they tick the box.
 - Migration v63 adds three columns: the venue's name, and two for notifications.
+
+## Paid perks, the quiz-streak draw and printed replies (December 20, 2026)
+
+Built behind the flags that were already there. With them off, nobody sees any of it. Screens: Network, Paid perks (`/admin/network/perks`, and Paid Perks in the sidebar under Revenue once either paid flag is on), and Network, Questions for the streak draw and replies. Migration v65 adds four tables (`presale_codes`, `perk_draws`, `voice_notes`, `reader_replies`); it says how to reverse it. This closes the "what the paid tiers promise" and "quiz streaks and best replies" lines under Not built yet. Breaking alerts are still not built (decision 8).
+
+- Front Row (`paid_front_row`): presale codes, added by staff or by an artist or venue from their letter page. Members see open codes in each issue and on their page; a code for a show in another city reaches only readers who follow that artist or room. Web copies never show codes.
+- The monthly guest-list draw takes every Front Row member whose payment is live. The winner is entrant number sha256(seed:entrant ids) mod the number of entrants; the seed and the list are kept, and the page checks it. "Email the winner" sends a claim button (the link alone claims nothing, so mail scanners can't). No reply: draw again, without the first winner. With email not set up, the page says so and gives the address.
+- Voice notes: MP3, M4A, OGG or WAV, read from the file itself, up to 1 MB (the site refuses any request over 1 MB). They're kept in the database, because the web container has no lasting disk. An artist's own upload waits for a listen; staff uploads go live. Members get a play link for three weeks; the newest from artists in that issue or that they follow come first.
+- Industry Pro (`paid_industry_pro`): draw data by artist and city. There are no ticket sales or attendance figures anywhere in DISPATCH, so it counts shows listed, readers following, and ticket clicks, and says so on the page.
+- Who's Booking: free readers get a new opportunity item 7 days after Industry Pro members (change it on Paid perks; 0 turns the wait off). Pro members get both links in their Industry Brief.
+- Quiz streak draw (`interactive_blocks`): draw a month once it's over, from the readers who answered every quiz that closed in it. First names run in the next Magazine (the date can be changed); readers with no first name are counted, not named. The winner isn't named.
+- Printed replies (`interactive_blocks`): paste a reply to an open question, then "Print it" only after writing down how the reader said yes. It runs in the Magazine of that date, with first name and, if given, town. Never the email address.
+- The preview has invented samples of each, including a silent two-second stand-in for a voice note.
