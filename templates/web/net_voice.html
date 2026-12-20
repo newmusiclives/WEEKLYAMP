@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ n.artist_name }} | TrueFans DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero"><div class="wrap narrow stack-lg"><p class="muted">A voice note for Front Row members</p><h1>{{ n.artist_name }}</h1><p class="lede">{{ n.title }}</p>
+<div class="panel"><audio controls preload="metadata" src="{{ src }}" style="width:100%">Your browser can't play this here. <a href="{{ src }}">Open the file</a>.</audio></div>
+<p class="fine muted">For members only. Please don't share it.</p><p><a href="/d/me/{{ token }}">Your DISPATCH</a></p></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

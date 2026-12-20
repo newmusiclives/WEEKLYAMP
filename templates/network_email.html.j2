@@ -139,6 +139,21 @@
 {% if folded %}<tr><td style="padding:30px 44px 4px;" class="pad">{{ h('From your follows', 34) }}<div style="height:4px;width:56px;background:{{ accent }};margin-top:12px;"></div></td></tr>
 {% for p in folded %}<tr><td style="padding:18px 44px;" class="pad">{{ card(p, 'card') }}</td></tr>{% endfor %}{% endif %}
 
+{% if perks and perks.front_row and (perks.codes or perks.voice) %}<tr><td style="padding:30px 44px;background:#17624A;" class="pad">
+{{ label('Front Row', '#E3B23C') }}
+{% if perks.codes %}{{ h('Presale codes', 30, '#FFFFFF') }}
+{% for c in perks.codes %}<div style="margin-top:16px;font:400 16px/1.5 {{ t }};color:#FFFFFF;"><b>{{ c.show_title }}</b><br>Code <span style="font:700 18px/1.5 Menlo,Consolas,monospace;background:#FFFFFF;color:{{ ink }};padding:2px 8px;border-radius:4px;">{{ c.code }}</span> until {{ show_when({'event_start': c.ends_at}) }}.{% if c.note %} {{ c.note }}{% endif %}{% if c.link %} <a href="{{ c.link }}" style="color:#E3B23C;font-weight:700;">Tickets</a>{% endif %}</div>{% endfor %}{% endif %}
+{% if perks.voice %}<div style="margin-top:{{ '26px' if perks.codes else '0' }};">{{ h('Voice notes', 30, '#FFFFFF') }}</div>
+{% for n in perks.voice %}<div style="margin-top:14px;"><a href="{{ n.url }}" style="font:700 17px/1.4 {{ t }};color:#FFFFFF;">Play: {{ n.artist_name }}, {{ n.title }}</a></div>{% endfor %}{% endif %}
+<p style="font:400 14px/1.5 {{ t }};color:#CFE5DB;margin:18px 0 0;">Codes and voice notes are for Front Row members. Please don't share them.</p>
+</td></tr>{% endif %}
+{% if perks and perks.pro %}<tr><td style="padding:28px 44px;background:{{ bone }};" class="pad">{{ label('Industry Pro') }}{{ h("Draw data and Who's Booking", 26) }}{{ para("Shows, followers and ticket clicks by artist and city. And the Who's Booking list, before free readers get it.", size=16) }}<div style="margin-top:14px;">{{ btn(perks.pro.draw, 'Draw data') }}{{ btn(perks.pro.booking, "Who's Booking") }}</div></td></tr>{% endif %}
+{% if perks and perks.replies %}{% for question, group in perks.replies|groupby('question_text') %}<tr><td style="padding:30px 44px;background:{{ bone }};" class="pad">{{ label('You wrote back') }}{{ h(question, 26) }}
+{% for r in group %}<div style="border-left:4px solid {{ accent }};padding:2px 0 2px 18px;margin:18px 0 0;">{% for x in paragraphs(r.reply) %}<p style="font:400 17px/1.55 {{ t }};color:{{ ink }};margin:{{ '0' if loop.first else '10px 0 0' }};">{{ x }}</p>{% endfor %}<p style="font:700 14px/1.4 {{ t }};color:{{ mute }};margin:8px 0 0;">{{ r.first_name or 'A reader' }}{% if r.place %}, {{ r.place }}{% endif %}</p></div>{% endfor %}
+{{ para('Printed with their permission. Reply to any question and you could be next.', mute, 14) }}</td></tr>{% endfor %}{% endif %}
+{% if perks and perks.streak and perks.streak.count %}{% set st = perks.streak %}<tr><td style="padding:28px 44px;" class="pad">{{ label('Quiz streaks') }}{{ h('Every quiz in ' ~ st.month, 26) }}
+{% set named = st.names %}{% if named %}{{ para((named[:-1]|join(', ') ~ (' and ' if named|length > 1 else '') ~ named[-1]) ~ ((', and ' ~ st.others ~ (' more reader' if st.others == 1 else ' more readers')) if st.others else '') ~ ' answered every one.', size=16) }}{% else %}{{ para(st.count ~ (' reader' if st.count == 1 else ' readers') ~ ' answered every one.', size=16) }}{% endif %}
+{{ para("They were all in the draw for a guest-list spot, and we've written to the winner.", mute, 15) }}</td></tr>{% endif %}
 {% for q in questions %}<tr><td style="padding:30px 44px;background:{{ ink }};" class="pad">
 {{ label('Quiz' if q.question_type == 'trivia' else ('Poll' if q.options else 'Your turn'), '#E3B23C') }}{{ h(q.question_text, 28, bone) }}
 {% if q.options %}<div style="margin-top:16px;">{% for o in q.options %}<a href="{{ answer(q, loop.index0) }}" style="display:block;border:2px solid #4A483E;border-radius:10px;padding:13px 16px;margin:0 0 8px;font:600 16px/1.35 {{ t }};color:{{ bone }};text-decoration:none;">{{ o }}</a>{% endfor %}</div>

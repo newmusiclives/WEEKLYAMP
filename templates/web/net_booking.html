@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Who's Booking | TrueFans DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero net-tight"><div class="wrap stack-lg"><p class="muted">{{ 'Industry Pro' if pro else 'Industry Brief' }}</p><h1>Who's Booking</h1>
+<p class="lede">Venues and buyers with open dates, and calls for artists.</p>
+{% if pro and days %}<p class="note ok">You see each one as soon as it's checked. Free readers get it {{ days }} days later.</p>
+{% elif waiting %}<p class="note">{{ waiting }} more {{ 'is' if waiting == 1 else 'are' }} out to Industry Pro members now, and reach you within {{ days }} days. <a href="/d/upgrade/{{ token }}/industry_pro">Join Industry Pro</a></p>{% endif %}
+<div class="panel">{% for i in items %}<div class="net-row"><span><b>{{ i.title }}</b>{% if i.summary_short %}<br><span class="muted">{{ i.summary_short }}</span>{% endif %}{% if i.city %}<br><span class="muted">{{ i.city|replace('-',' ')|title }}</span>{% endif %}</span>
+{% if i.links.act or i.source_url %}<a class="btn sm" href="{{ i.links.act or i.source_url }}" rel="noopener">Details</a>{% endif %}</div>{% else %}<p>Nothing open right now.</p>{% endfor %}</div>
+<p><a href="/d/me/{{ token }}">Your DISPATCH</a></p></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

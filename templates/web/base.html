@@ -187,6 +187,11 @@
                     <span class="icon">&#128181;</span> Sponsor Inquiries
                 </a>
                 {% endif %}
+                {% if ff("paid_front_row") or ff("paid_industry_pro") %}
+                <a href="/admin/network/perks" class="{% block nav_perks %}{% endblock %}">
+                    <span class="icon">&#127915;</span> Paid Perks
+                </a>
+                {% endif %}
                 {% if ff("paid_tiers") %}
                 <a href="/pricing/" class="{% block nav_pricing %}{% endblock %}">
                     <span class="icon">&#127991;</span> Pricing & Tiers

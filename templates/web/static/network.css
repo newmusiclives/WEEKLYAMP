@@ -79,3 +79,10 @@
 }
 @media (max-width: 560px) { .net-signup { grid-template-columns: minmax(0, 1fr); } .net-pick { flex-direction: column; gap: 6px; } }
 main label.field { font: 600 .95rem/1.4 var(--font); letter-spacing: 0; text-transform: none; color: var(--text); }
+
+/* Paid perks: tables of draw data, presale codes */
+.net-scroll { overflow-x: auto; }
+.net-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.net-table th, .net-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.net-table th { font-weight: 700; }
+.net-code { font-family: Menlo, Consolas, monospace; font-weight: 700; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; }

@@ -12,9 +12,9 @@
 <body>
 {% include "partials/site_nav.html" %}
 <main id="main">
-{% set msgs = {'brand':'Saved.','item':'Added. Listings go straight in; news gets a quick check first.','approve':'Approved. It now sends itself on your day whenever there\'s something new.','pause':'Paused. Nothing will send until you start it again.','resume':'Running again.','missing':'It needs a type and a title.','bad-email':'That reply address doesn\'t look right.'} %}
+{% set msgs = {'brand':'Saved.','item':'Added. Listings go straight in; news gets a quick check first.','approve':'Approved. It now sends itself on your day whenever there\'s something new.','pause':'Paused. Nothing will send until you start it again.','resume':'Running again.','missing':'It needs a type and a title.','presale':'Added. Front Row members see it in their next issue.','presale-bad':'That code needs the code, the show and the date the presale ends.','presale_off':'Switched off.','voice':'Uploaded. DISPATCH gives it a listen, then Front Row members get a play link.','voice_off':'Taken down.','bad-email':'That reply address doesn\'t look right.'} %}{% set msgs = dict(msgs, **{'voice-bad': 'That file didn\'t work. Use MP3, M4A, OGG or WAV, up to ' ~ max_mb ~ '.'}) %}
 <section class="hero net-tight"><div class="wrap stack-lg"><h1>{{ letter.name }}</h1>
-{% if saved in msgs %}<p class="note {{ 'err' if saved in ('missing','bad-email') else 'ok' }}" role="status">{{ msgs[saved] }}</p>{% endif %}
+{% if saved in msgs %}<p class="note {{ 'err' if saved in ('missing','bad-email','presale-bad','voice-bad') else 'ok' }}" role="status">{{ msgs[saved] }}</p>{% endif %}
 <div class="net-stats">{% for n, l in [(report.subscribers,'Subscribers'),(report.delivered,'Letters delivered'),(report.open_pct|string + '%','Opened'),(report.clicks,'Clicks on your items'),(report.followers,'Followers on DISPATCH'),(report.brought,'Sign-ups you brought')] %}<div><b>{{ n }}</b><span>{{ l }}</span></div>{% endfor %}</div>
 <div class="grid-2">
 <div class="panel"><h2 class="net-h">Next letter</h2>
@@ -40,6 +40,22 @@
 <label class="field">Hour, your readers' time<select class="form-input" name="send_hour">{% for h in range(7,21) %}<option value="{{ h }}" {% if letter.send_hour == h %}selected{% endif %}>{{ (h - 1) % 12 + 1 }}{{ 'am' if h < 12 else 'pm' }}</option>{% endfor %}</select></label>
 <label class="field">Replies go to<input class="form-input" type="email" name="reply_to" value="{{ letter.reply_to }}"></label><label class="field">A question for your fans, if you like<input class="form-input" name="question" value="{{ letter.question }}"></label></div>
 <label class="field">How you talk to fans, in three sentences<textarea class="form-input" name="voice_note" rows="3">{{ letter.voice_note }}</textarea></label><button class="btn primary" name="do" value="brand">Save</button></form>
+{% if front %}<div class="grid-2">
+<div class="panel"><h2 class="net-h">Presale codes for Front Row</h2><p class="fine muted">Front Row members see the code in their issue and on their page until the presale ends.</p>
+<form method="post"><label class="field">Code<input class="form-input" name="code" required maxlength="40"></label>
+<label class="field">Show{% set mine = items|selectattr('type','equalto','show')|list %}<select class="form-input" name="item_id"><option value="">Not listed here</option>{% for i in mine %}<option value="{{ i.id }}">{{ i.title }}{% if show_when(i) %}, {{ show_when(i) }}{% endif %}</option>{% endfor %}</select></label>
+<label class="field">Or the show's name<input class="form-input" name="show_title" maxlength="160"></label>
+<label class="field">Presale ends<input class="form-input" type="datetime-local" name="ends_at"></label>
+<label class="field">A line about it, if you like<input class="form-input" name="note" maxlength="200"></label>
+<button class="btn primary" name="do" value="presale">Add code</button></form>
+{% if codes %}<h3>Your codes</h3>{% for c in codes %}<form method="post" class="net-row"><span><span class="net-code">{{ c.code }}</span> {{ c.show_title }} <span class="muted">until {{ show_when({'event_start': c.ends_at}) }}{{ '' if c.active else ', switched off' }}</span></span><input type="hidden" name="id" value="{{ c.id }}">{% if c.active %}<button class="btn sm" name="do" value="presale_off">Switch off</button>{% endif %}</form>{% endfor %}{% endif %}</div>
+{% if letter.kind == 'artist' %}<div class="panel"><h2 class="net-h">A voice note for Front Row</h2><p class="fine muted">A minute or two in your own voice: what the song's about, or hello from the road. MP3, M4A, OGG or WAV, up to {{ max_mb }}.</p>
+<form method="post" enctype="multipart/form-data"><label class="field">Title<input class="form-input" name="title" required maxlength="160"></label>
+<label class="field">Audio file<input class="form-input" type="file" name="audio" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" required></label>
+<label class="net-check"><input type="checkbox" name="rights" value="1" required> It's my voice, and I have the right to share it</label>
+<button class="btn primary" name="do" value="voice">Upload</button></form>
+{% if notes %}<h3>Your voice notes</h3>{% for n in notes %}<form method="post" class="net-row"><span><b>{{ n.title }}</b> <span class="tag">{{ {'review':'Being checked','live':'Live','hidden':'Taken down'}.get(n.status, n.status) }}</span><br><audio controls preload="none" src="/d/owner/{{ token }}/voice/{{ n.id }}/audio"></audio></span><input type="hidden" name="id" value="{{ n.id }}">{% if n.status != 'hidden' %}<button class="btn sm" name="do" value="voice_off">Take down</button>{% endif %}</form>{% endfor %}{% endif %}</div>{% endif %}
+</div>{% endif %}
 {% if items %}<div class="panel"><h2 class="net-h">Your items</h2>{% for i in items %}<div class="net-row"><span><b>{{ i.title }}</b> <span class="muted">{{ i.type }}{% if show_when(i) %}, {{ show_when(i) }}{% endif %}</span></span><span class="tag">{{ {'approved':'Ready','live':'Ready','review':'Being checked','expired':'Finished'}.get(i.status, i.status) }}</span></div>{% endfor %}</div>{% endif %}
 </div></section>
 </main>

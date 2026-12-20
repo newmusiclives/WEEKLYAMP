@@ -254,6 +254,8 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         less=(lambda i: f"{site}/d/less/{token}/{i['id']}") if token else (lambda i: ""),
         answer=(lambda q, n: f"{site}/d/a/{token}/{q['id']}/{n}") if token else (lambda q, n: "#"),
     )
+    from weeklyamp.network.perks import for_send
+    ctx["perks"] = for_send(repo, send, reader, flags, site=site)
     env = Environment(loader=FileSystemLoader(str(_get_template_dir())), autoescape=True)
     html = env.get_template("network_email.html.j2").render(**ctx)
     text = env.get_template("network_email.txt.j2").render(**ctx)
