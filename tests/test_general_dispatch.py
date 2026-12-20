@@ -153,3 +153,12 @@ def test_the_admin_desk_and_menu_follow_the_switch(net, client, monkeypatch):
     desk = client.get("/admin/network/general")
     assert desk.status_code == 200 and "Offers from businesses" in desk.text
     assert 'href="/admin/network/general"' in client.get("/dashboard").text
+
+
+def test_an_issue_page_may_frame_its_own_email(net, client):
+    """The issue page shows the email in a frame; the site's no-framing rule left it blank."""
+    on(net, "general_dispatch")
+    r = client.get("/general/issue/gd-town/2026-12-18/email")
+    assert r.headers.get("x-frame-options") == "SAMEORIGIN"
+    assert "frame-ancestors 'self'" in r.headers.get("content-security-policy", "")
+    assert client.get("/general").headers.get("x-frame-options") == "DENY"

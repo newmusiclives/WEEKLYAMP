@@ -965,7 +965,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     # Routes that need to be loaded in a same-origin iframe
     _FRAMEABLE_PATHS = {"/publish/preview"}
     # AMP review desk shows the DISPATCH and Beehiiv renders side by side.
-    _FRAMEABLE_PREFIXES = ("/admin/amp/preview/", "/read/issue/")
+    _FRAMEABLE_PREFIXES = ("/admin/amp/preview/", "/read/issue/", "/general/issue/")
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
