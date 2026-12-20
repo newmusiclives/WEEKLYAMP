@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} | TrueFans DISPATCH</title>
+    {% if guide %}<meta name="description" content="{{ guide.blurb }}">{% endif %}
+{% include "partials/site_head.html" %}
+    <style>
+        .guide ol, .guide ul { padding-left: 1.2rem; display: grid; gap: 10px; }
+        .guide .checks { list-style: none; padding-left: 0; }
+        .guide .checks li::before { content: "\2610"; margin-right: 10px; color: var(--gold); }
+        .guide .show { border-left: 3px solid var(--gold); padding-left: 14px; }
+        .guide .thin { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 16px; background: var(--surface); }
+        .guide .muted { color: var(--muted); font-size: .92rem; }
+        @media print { nav, footer, .no-print { display: none !important; } }
+    </style>
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero"><div class="wrap narrow stack-lg guide">
+<a href="/resources" class="crumbs back-link no-print">&larr; All free guides</a>
+<h1 style="font-size:clamp(2.2rem, 6vw, 4rem)">{{ title }}</h1>
+
+{% if kind == 'evergreen' %}
+  {% for p in guide.intro %}<p class="lede">{{ p }}</p>{% endfor %}
+  {% for s in guide.sections %}<h2>{{ s.heading }}</h2>
+    {% for p in s.get('paragraphs', []) %}<p>{{ p }}</p>{% endfor %}
+    {% if s.get('items') %}{% if s.get('check') %}<ul class="checks">{% else %}<ol>{% endif %}{% for i in s.get('items') %}<li>{{ i }}</li>{% endfor %}{% if s.get('check') %}</ul>{% else %}</ol>{% endif %}{% endif %}
+  {% endfor %}
+  <p class="muted">{{ ai_note }}</p>
+
+{% elif kind == 'calendar' %}
+  {% if not cal.city %}
+    <p class="lede">Pick your city. Each calendar lists the shows venues and artists have shared with DISPATCH for the next month.</p>
+    {% if cal.cities %}<ul>{% for c in cal.cities %}<li><a href="?city={{ c.slug }}">{{ c.name }}</a></li>{% endfor %}</ul>{% else %}<p class="thin">There are no DISPATCH cities with calendars yet.</p>{% endif %}
+  {% else %}
+    <p class="lede">Every show on file with DISPATCH for {{ cal.city.name }}, soonest first. Made {{ made }}; check the ticket link before you go, because plans change.</p>
+    {% if cal.note %}<p class="thin">{{ cal.note }}</p>{% endif %}
+    {% set ns = namespace(day='') %}
+    {% for s in cal.shows %}
+      {% if s.day != ns.day %}{% set ns.day = s.day %}<h3>{{ s.when.split(',')[:2]|join(',') }}</h3>{% endif %}
+      <div class="show"><strong>{{ s.title }}</strong>{% if s.artist_names and s.artist_names not in s.title %}: {{ s.artist_names }}{% endif %}<br>
+        <span class="muted">{{ s.venue_name }}{% if s.when.count(',') > 1 %} · {{ s.when.split(', ')[-1] }}{% endif %}{% if s.price %} · {{ s.price }}{% endif %}</span>
+        {% if s.summary_short %}<br>{{ s.summary_short }}{% endif %}
+        {% if s.links.tickets %}<br><a href="{{ s.links.tickets }}" rel="noopener">Tickets</a>{% endif %}{% if s.source_name %} <span class="muted">Listed by {{ s.source_name }}</span>{% endif %}</div>
+    {% endfor %}
+    <p class="muted">This list comes straight from what venues and artists share with DISPATCH. Get it every week in This Weekend.</p>
+  {% endif %}
+
+{% elif kind == 'booking' %}
+  <p class="lede">Which rooms have shows on file with DISPATCH from the last 30 days and the next 60, what they book, and the open calls we know about. Built from the pool when you opened this page.</p>
+  {% if wb.note %}<p class="thin">{{ wb.note }}</p>{% endif %}
+  {% if wb.rooms %}<h2>Rooms</h2>{% for v in wb.rooms %}<div class="show"><strong>{{ v.venue }}</strong>{% if v.city %}, {{ v.city }}{% endif %}<br>
+    <span class="muted">{{ v.shows }} show{{ 's' if v.shows != 1 }} on file{% if v.genres %} · {{ v.genres|join(', ') }}{% endif %}{% if v.next %} · next one {{ v.next }}{% endif %}</span>
+    {% if v.artists %}<br>Booked: {{ v.artists[:6]|join(', ') }}{% if v.artists|length > 6 %} and {{ v.artists|length - 6 }} more{% endif %}{% endif %}</div>{% endfor %}{% endif %}
+  <h2>Open calls</h2>{% if wb.calls %}<ul>{% for c in wb.calls %}<li><strong>{{ c.title }}</strong>{% if c.summary_short %}: {{ c.summary_short }}{% endif %}{% if c.expiry %} <span class="muted">Closes {{ c.expiry[:10] }}</span>{% endif %}{% if c.links.act or c.source_url %} <a href="{{ c.links.act or c.source_url }}" rel="noopener">Details</a>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="thin">No open calls are on file right now.</p>{% endif %}
+  <p class="muted">Industry Brief readers get this every month.</p>
+
+{% elif kind == 'collection' %}
+  <p class="lede">A collection of DISPATCH stories{% if o.period %}, {{ o.period }}{% endif %}. Each one was checked again against its sources before it went in.</p>
+  {% for s in stories %}<h2>{{ s.title }}</h2>{% for para in story_text(s).split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}
+    {% set src = source_lines(s) %}{% if src %}<p class="muted">Sources: {{ src|join('; ') }}</p>{% endif %}{% endfor %}
+  <p class="muted">Written with AI help and approved by people at TrueFans DISPATCH.</p>
+{% endif %}
+<p class="no-print"><a class="btn primary" href="/subscribe">Get DISPATCH free</a></p>
+</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

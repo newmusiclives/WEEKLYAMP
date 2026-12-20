@@ -975,6 +975,12 @@ def create_app() -> FastAPI:
     app.include_router(general_public_routes.router)
     app.include_router(network_admin_routes.router, prefix="/admin/network")
     app.include_router(network_admin_routes.city_router, prefix="/admin/city")
+    # Report emails, reuse outputs and free guides: each 404s while its flag is off.
+    from weeklyamp.web.routes import network_extras as network_extras_routes
+    app.include_router(network_extras_routes.reports_router, prefix="/admin/network")
+    app.include_router(network_extras_routes.reuse_router, prefix="/admin/network")
+    app.include_router(network_extras_routes.guides_admin)
+    app.include_router(network_extras_routes.guides_public)
     app.include_router(daily_action_routes.router)
     app.include_router(daily_action_routes.admin_router, prefix="/admin")
     # AMP Magazine review desk (admin only; nothing public).

@@ -42,7 +42,8 @@ TODAY = date.today()
 NOW = datetime.now(timezone.utc)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row",
-         "paid_industry_pro", "daily_action", "general_dispatch")
+         "paid_industry_pro", "daily_action", "general_dispatch",
+         "network_reports", "reuse_outputs", "backstory_podcast", "free_guides", "welcome_words", "welcome_sequence")
 
 CONTENT = ROOT / "ops" / "preview_content"
 # The newest core pick wins a tie, so each line runs from first choice to last.
@@ -301,6 +302,31 @@ def build(repo, config):
                 item = one(repo, "SELECT * FROM pool_items WHERE id = ?", (int(s["item_ids"].split(",")[0]),))
                 rd.clicked(repo, {**s, "opened_at": "x"}, item, "read")
     print(f"{len(people)} sample readers, {sent} pretend sends")
+    extras(repo, config)
+
+
+def extras(repo, config):
+    """Report emails, free guides, welcome words and reuse drafts. The sponsor
+    contact and owner addresses are sample ones; no email can send here, so
+    every report shows in the log as "couldn't send"."""
+    from weeklyamp.content import welcome_words
+    from weeklyamp.content.lead_magnets import LeadMagnetManager
+    from weeklyamp.content.free_guides import ALL as GUIDES
+    from weeklyamp.network import report_mail, reuse
+    welcome_words.load(repo)
+    sid = run(repo, "INSERT INTO sponsors (name, contact_name, contact_email, notes) VALUES (?, ?, ?, ?)",
+              ("Sample Guitar Shop", "Sample Contact", "shop@example.com", "Sample sponsor for the preview"))
+    run(repo, "UPDATE sponsor_placements SET sponsor_id = ? WHERE sponsor_name = 'Sample Guitar Shop'", (sid,))
+    run(repo, "UPDATE owner_letters SET reply_to = 'owner@example.com' WHERE token LIKE 'preview-%'")
+    mgr = LeadMagnetManager(repo, config.lead_magnets)
+    for key, g in GUIDES.items():
+        mgr.create_magnet(title=g.title, slug="", description=g.blurb, edition_slug=g.edition, file_url=f"/resources/guide/{key}")
+    issue = one(repo, "SELECT * FROM network_issues WHERE edition = 'magazine' ORDER BY issue_date LIMIT 1")
+    made = reuse.make_issue_pack(repo, config, issue, podcast=True) if issue else []
+    for kind, ref in [("sponsor", f"id:{sid}"), ("health", "network"), ("health", "city:tucson")] + \
+            [("owner", str(x["id"])) for x in rows(repo, "SELECT id FROM owner_letters")]:
+        report_mail.send_one(repo, config, kind, ref, sent_by="Preview")
+    print(f"{len(GUIDES)} free guides, {len(made)} reuse drafts, welcome words loaded")
 
 
 def paid_perks(repo, people, band):

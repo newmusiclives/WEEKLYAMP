@@ -45,6 +45,7 @@
                 <div class="description">{{ magnet.description }}</div>
             </div>
 
+{% if not (magnet.file_url or '').startswith('/resources/guide/') %}
             <div class="card learn-list">
                 <h3>What you'll learn</h3>
                 <ul>
@@ -54,6 +55,7 @@
                     <li>Templates and frameworks to accelerate your progress</li>
                 </ul>
             </div>
+            {% endif %}
 
             <div class="panel download-form">
                 <h3>Enter your email to download free</h3>

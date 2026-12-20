@@ -105,6 +105,11 @@ features:
   venue_billing: false
   resend_non_openers: false
   subscriber_import: false
+  network_reports: false
+  free_guides: false
+  welcome_words: false
+  reuse_outputs: false
+  backstory_podcast: false
   # Integrations
   spotify: false
   webhooks_inbound: false

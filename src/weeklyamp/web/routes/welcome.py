@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from weeklyamp.web.deps import get_config, get_repo, render
 
@@ -25,8 +25,32 @@ async def welcome_page(request: Request):
             steps=steps,
             editions=editions,
             config=config,
+            **_words_ctx(request, steps),
         )
     )
+
+
+def _words_ctx(request: Request, steps: list[dict]) -> dict:
+    """The ready-written welcome words, shown while ``welcome_words`` is on."""
+    from weeklyamp.core.feature_flags import FeatureFlag, enabled
+    if not enabled(FeatureFlag.WELCOME_WORDS):
+        return {"words": []}
+    from weeklyamp.content.welcome_words import steps as word_steps
+    from weeklyamp.network.editions import EDITIONS
+    have = {(s.get("edition_slug"), s.get("subject")) for s in steps}
+    words = [{**w, "edition_name": EDITIONS[w["edition_slug"]].name, "loaded": (w["edition_slug"], w["subject"]) in have} for w in word_steps()]
+    return {"words": words, "csrf_token": request.cookies.get("_csrf", ""), "words_msg": request.query_params.get("msg", "")}
+
+
+@router.post("/load-words")
+async def load_words():
+    """Add the ready-written steps that aren't there yet. Nothing is replaced or removed."""
+    from weeklyamp.core.feature_flags import FeatureFlag, enabled
+    if not enabled(FeatureFlag.WELCOME_WORDS):
+        raise HTTPException(status_code=404)
+    from weeklyamp.content.welcome_words import load
+    added = load(get_repo())
+    return RedirectResponse(f"/admin/welcome-sequence/?msg={added}+steps+added", status_code=303)
 
 
 @router.post("/create", response_class=HTMLResponse)

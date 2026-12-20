@@ -8,6 +8,19 @@
     <p class="subtitle">Automated emails sent to new subscribers after sign-up</p>
 </div>
 
+{% if words %}
+<div class="card" style="margin-bottom:2rem">
+    <h3>Ready-written welcome words</h3>
+    {% if words_msg %}<div class="alert alert-success">{{ words_msg }}</div>{% endif %}
+    <p class="text-muted">Three emails for each edition: on the day, after three days and after a week. The last one invites the reader to a second edition. Paul signs the Magazine's. Read them, then add the ones that aren't there yet. Once added they send to new readers of that edition, while the Welcome Sequence and New schedule switches are both on. Edit or remove them below like any other step.</p>
+    {% for w in words %}
+    <details style="margin:6px 0"><summary><strong>{{ w.edition_name }}</strong>, email {{ w.step_number }} ({{ 'on the day' if not w.delay_hours else 'after ' ~ (w.delay_hours // 24) ~ ' days' }}): {{ w.subject }}{% if w.loaded %} <span class="badge badge-approved">added</span>{% endif %}</summary>
+    <div style="white-space:pre-line;padding:8px 0 8px 14px;border-left:3px solid var(--border)">{{ w.plain_text }}</div></details>
+    {% endfor %}
+    <form method="post" action="/admin/welcome-sequence/load-words" style="margin-top:1rem"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-primary">Add the ones not added yet</button></form>
+</div>
+{% endif %}
+
 <div class="card" style="margin-bottom:2rem">
     <h3>Create Step</h3>
     <form hx-post="/admin/welcome-sequence/create" hx-target="#welcome-result" hx-swap="innerHTML" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:end">

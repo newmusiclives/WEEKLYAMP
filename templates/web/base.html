@@ -98,6 +98,11 @@
                     <span class="icon">&#9733;</span> AMP Magazine
                 </a>
                 {% endif %}
+                {% if ff("reuse_outputs") %}
+                <a href="/admin/network/reuse" class="{% block nav_reuse %}{% endblock %}">
+                    <span class="icon">&#9851;</span> Reuse
+                </a>
+                {% endif %}
 
                 </details>
                 <details class="nav-group" data-group="planning">
@@ -151,6 +156,11 @@
                 <a href="/admin/lead-magnets/" class="{% block nav_lead_magnets %}{% endblock %}">
                     <span class="icon">&#127873;</span> Lead Magnets
                 </a>
+                {% if ff("free_guides") %}
+                <a href="/admin/free-guides" class="{% block nav_free_guides %}{% endblock %}">
+                    <span class="icon">&#128214;</span> Free Guides
+                </a>
+                {% endif %}
                 {% if ff("contests") %}
                 <a href="/admin/contests/" class="{% block nav_contests %}{% endblock %}">
                     <span class="icon">&#127942;</span> Contests
@@ -261,6 +271,11 @@
                 <a href="/admin/send-times/" class="{% block nav_send_times %}{% endblock %}">
                     <span class="icon">&#9202;</span> Send-Time Optimization
                 </a>
+                {% if ff("network_reports") %}
+                <a href="/admin/network/report-mail" class="{% block nav_report_mail %}{% endblock %}">
+                    <span class="icon">&#128232;</span> Report Emails
+                </a>
+                {% endif %}
 
                 </details>
                 <details class="nav-group" data-group="integrations">

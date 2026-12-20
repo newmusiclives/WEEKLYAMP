@@ -130,3 +130,28 @@ Built behind the flags that were already there. With them off, nobody sees any o
 - Quiz streak draw (`interactive_blocks`): draw a month once it's over, from the readers who answered every quiz that closed in it. First names run in the next Magazine (the date can be changed); readers with no first name are counted, not named. The winner isn't named.
 - Printed replies (`interactive_blocks`): paste a reply to an open question, then "Print it" only after writing down how the reader said yes. It runs in the Magazine of that date, with first name and, if given, town. Never the email address.
 - The preview has invented samples of each, including a silent two-second stand-in for a voice note.
+
+## Reports by email, free guides, welcome words and reuse (December 20, 2026)
+
+Built behind five new flags, all off. With them off nothing changes. Migration v66 adds three tables (`report_mail_log`, `reuse_outputs`, `artist_reuse_okays`); it says how to reverse it. This closes three lines of "Not built yet" above: the free guides and welcome words, the emailed reports, and reuse beyond the social post.
+
+- `network_reports`: sponsors get a weekly email (Mondays, last Monday to Sunday: delivered, opens and clicks by edition and by placement), letters' owners a monthly one (on the 1st), and edition health goes to the owner and each city's operator on Mondays. Page: Network, Report emails, with Preview and Send now. Every try is logged; with email not set up, the log says "couldn't send" and what is missing.
+- `free_guides`: five guides at `/resources/guide/...`. The show calendar and Who's Booking are built from the pool each time and say plainly when there's little data. The Prompt Kit, the show-night checklist and the fan's guide are evergreen, written with AI help, and need Paul's read before they're offered. Free Guides page adds any of them to Lead Magnets.
+- `welcome_words`: three emails per edition (day 0, day 3, day 7), the last inviting a second edition. Paul signs the Magazine's. They go into the Welcome Sequence only when someone presses the button on that page, and send only while `welcome_sequence` and `new_schedule` are on.
+- `reuse_outputs`: from any issue, drafts of video scripts (lead and featured artist), quote cards (exact quotes only, text-only SVG, source named), and a RADIO segment. Quarterly collections of evergreen stories and the yearly book are checked again story by story; a story with no source to check against is blocked until a person confirms it and says how. An artist feature goes into the book only with an okay recorded on the Reuse page. An approved collection can be offered as a free guide.
+- `backstory_podcast` (needs `reuse_outputs`): weekly BACKSTORY episode notes from the featured artist story.
+
+Chosen while building (change any of these):
+
+- Without an AI key, every draft is built from the story's own sentences, so it all works today. With a key, the AI writer drafts and the output is labelled AI-assisted. Either way, a quote or figure not in the story blocks approval.
+- The sponsor report goes to the contact email on the sponsor's record. A booking made without a sponsor record has no address, and the log says so.
+- Owner reports go to the letter's reply address. Health reports go to `WEEKLYAMP_ADMIN_EMAIL`, or the admin email in settings.
+- Report emails have no unsubscribe link: they're account emails to sponsors, owners and operators, not newsletters.
+- A short quoted phrase with no speaker (usually a song title) isn't offered as a quote card.
+- Artist letters and Venue What's On have no welcome series: their readers join one owner's letter, not an edition.
+
+Still open:
+
+- Through GoHighLevel, a report to someone who isn't a subscriber fails (GHL needs a contact). SMTP works for anyone.
+- "Merges" and "items dropped for the cap" aren't logged as events, so the health report leaves them out and says so.
+- No paid product exists yet; the okay records "paid" as well as "books" for when one does.
