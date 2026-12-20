@@ -10,6 +10,8 @@ import logging
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from weeklyamp.content import daily_action as _da
+from weeklyamp.core.feature_flags import FeatureFlag, enabled
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import rate_limit
 
@@ -51,6 +53,43 @@ def _validate_token(token: str):
     return dict(row) if row else None
 
 
+# The editions preferences.html has a box for.
+_FORM_EDITIONS = ("fan", "artist", "venue", "industry")
+
+
+def _daily_addon_on() -> bool:
+    return enabled(FeatureFlag.DAILY_ACTION, repo=get_repo())
+
+
+def _with_saved_choices(subscriber: dict) -> dict:
+    """Add the reader's saved editions, days and preferences for the form.
+
+    ``subscribers`` holds none of these, so without this every box shows
+    unticked and saving the form drops every edition.
+    """
+    repo = get_repo()
+    conn = repo._conn()
+    try:
+        rows = [dict(r) for r in conn.execute(
+            """SELECT ne.slug, se.send_days FROM subscriber_editions se
+               JOIN newsletter_editions ne ON ne.id = se.edition_id
+               WHERE se.subscriber_id = ?""",
+            (subscriber["id"],),
+        ).fetchall()]
+        prefs = conn.execute(
+            """SELECT content_frequency, timezone, interests
+               FROM subscriber_preferences WHERE subscriber_id = ?""",
+            (subscriber["id"],),
+        ).fetchone()
+    finally:
+        conn.close()
+    days = {d for r in rows if r["slug"] != _da.EDITION_SLUG
+            for d in (r["send_days"] or "").split(",")}
+    return {**subscriber, **(dict(prefs) if prefs else {}),
+            "editions": [r["slug"] for r in rows], "send_days": days,
+            "edition_days": {r["slug"]: r["send_days"] or "" for r in rows}}
+
+
 @router.get("/preferences/{token}", response_class=HTMLResponse, dependencies=[_TOKEN_RATE_LIMIT])
 async def preferences_page(token: str):
     """Show preference form for a subscriber."""
@@ -65,6 +104,7 @@ async def preferences_page(token: str):
         )
 
     cfg = get_config()
+    subscriber = _with_saved_choices(subscriber)
     return render("preferences.html",
         subscriber=subscriber,
         token=token,
@@ -80,6 +120,7 @@ async def update_preferences(
     content_frequency: str = Form("all"),
     timezone: str = Form("America/New_York"),
     interests: str = Form(""),
+    daily_action: str = Form(""),
 ):
     """Update subscriber preferences."""
     subscriber = _validate_token(token)
@@ -92,6 +133,7 @@ async def update_preferences(
             status_code=404,
         )
 
+    before = subscriber = _with_saved_choices(subscriber)
     try:
         repo = get_repo()
         # Preferences (frequency / timezone / interests) live in the
@@ -100,6 +142,16 @@ async def update_preferences(
         # update flat columns on `subscribers` that do not exist,
         # which 500'd in production. Use the proper normalised
         # repo helpers instead.
+        addon = _daily_addon_on()
+        if addon:
+            # An add-on to the Artist Edition: it comes and goes with it.
+            editions = [e for e in editions if e != _da.EDITION_SLUG]
+            if daily_action and "artist" in editions:
+                editions.append(_da.EDITION_SLUG)
+            timezone = _da.clean_timezone(timezone) or "America/New_York"
+        # An edition the form has no box for was not unticked: keep it.
+        shown = _FORM_EDITIONS + ((_da.EDITION_SLUG,) if addon else ())
+        editions += [e for e in before["editions"] if e not in shown and e not in editions]
         repo.upsert_subscriber_preferences(
             subscriber_id=subscriber["id"],
             content_frequency=content_frequency,
@@ -107,12 +159,20 @@ async def update_preferences(
             interests=interests.strip(),
         )
         send_days_csv = ",".join(send_days) if send_days else "monday,wednesday,saturday"
+        # One set of day boxes covers every edition. If they were not touched,
+        # each edition keeps the days chosen for it at sign-up.
+        days_touched = set(send_days) != before["send_days"]
         repo.set_subscriber_editions(
             subscriber["id"], editions, send_days_csv=send_days_csv,
+            edition_days={
+                slug: days for slug, days in before["edition_days"].items()
+                if not days_touched or slug not in _FORM_EDITIONS
+            },
         )
 
         # Re-fetch updated subscriber
         subscriber = _validate_token(token)
+        subscriber = _with_saved_choices(subscriber)
         cfg = get_config()
         return render("preferences.html",
             subscriber=subscriber,

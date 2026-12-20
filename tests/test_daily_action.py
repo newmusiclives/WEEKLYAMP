@@ -57,6 +57,8 @@ def test_every_pillar_has_a_seeded_bank(da_repo):
 
 def test_should_send_on_respects_config(da_config):
     cfg = da_config.daily_action
+    assert da.should_send_on(date(2026, 8, 15), cfg) is True     # every day by default
+    cfg.send_days = ["monday"]
     assert da.should_send_on(date(2026, 8, 10), cfg) is True     # Monday
     assert da.should_send_on(date(2026, 8, 15), cfg) is False    # Saturday
 
@@ -211,6 +213,7 @@ def test_send_refuses_unapproved_draft(da_repo, da_config):
 
 
 def test_send_refuses_on_a_non_send_day(da_repo, da_config):
+    da_config.daily_action.send_days = ["monday"]
     result = da.send_daily_action(da_repo, da_config, date(2026, 8, 15))  # Saturday
     assert "not a send day" in result["skipped"]
 

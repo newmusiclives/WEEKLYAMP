@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
+from weeklyamp.core.feature_flags import FeatureFlag, enabled
 from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
@@ -36,13 +37,15 @@ def _generate_insights(repo, config) -> list[dict]:
     subscriber_count = repo.get_subscriber_count()
 
     # Subscriber insights
+    can_import = enabled(FeatureFlag.SUBSCRIBER_IMPORT, repo=repo)
     if subscriber_count == 0:
         insights.append({
             "icon": "&#128101;",
             "title": "No subscribers yet",
-            "message": "Import your first subscribers via CSV or share your subscribe link to get started.",
-            "action_url": "/subscribers/import",
-            "action_label": "Import Subscribers",
+            "message": ("Import your first subscribers via CSV or share your subscribe link to get started."
+                        if can_import else "Share your subscribe link to get started."),
+            "action_url": "/subscribers/import" if can_import else "/subscribe",
+            "action_label": "Import Subscribers" if can_import else "Open Subscribe Page",
             "type": "warning",
         })
     elif subscriber_count < 100:

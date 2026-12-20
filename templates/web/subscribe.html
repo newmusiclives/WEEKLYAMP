@@ -23,6 +23,10 @@
         .pick:has(> input:checked) .selected-badge, .pick.checked .selected-badge { display: inline-flex; }
         .freq-picker { display: none; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
         .pick:has(> input:checked) .freq-picker, .pick.checked .freq-picker { display: flex; }
+        .daily-addon { display: none; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .94rem; cursor: pointer; }
+        .daily-addon input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--ed, var(--accent)); }
+        .daily-addon b { display: block; }
+        .pick:has(> input:checked) .daily-addon, .pick.checked .daily-addon { display: grid; }
         .freq-picker-label { width: 100%; font: 500 .7rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
         .freq-pill { position: relative; cursor: pointer; }
         .freq-pill input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -77,11 +81,19 @@
                                 </label>
                                 {% endfor %}
                             </div>
+                            {% if daily_addon and ed.slug == 'artist' %}
+                            <label class="daily-addon">
+                                <input type="checkbox" name="daily_action" value="1">
+                                <span><b>Add the Single Daily Action</b>
+                                One short thing to do each day to build your fan base. In your inbox by 9am, your time.</span>
+                            </label>
+                            {% endif %}
                         </div>
                     </label>
                     {% endfor %}
                 </div>
 
+                {% if daily_addon %}<input type="hidden" name="timezone" value="" data-browser-timezone>{% endif %}
                 <button type="submit" class="btn primary lg block btn-subscribe">Subscribe — It's Free</button>
                 <p class="fine muted" style="margin-top:10px;text-align:center">Unsubscribe any time. See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>.</p>
             </form>

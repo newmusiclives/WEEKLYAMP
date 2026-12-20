@@ -968,11 +968,12 @@ class DailyActionConfig(BaseModel):
     """
     enabled: bool = False
     send_days: list[str] = Field(default_factory=lambda: [
-        "monday", "tuesday", "wednesday", "thursday", "friday",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
     ])
-    send_hour: int = 7                 # local hour the day's action goes out
+    send_hour: int = 7                 # reader's local hour sending starts
+    deliver_by_hour: int = 9           # nothing starts going out after this local hour
     draft_hour: int = 5                # hour the next action is drafted
-    draft_days_ahead: int = 1          # how far ahead to keep drafts queued
+    draft_days_ahead: int = 7          # how far ahead to keep drafts queued
     require_approval: bool = True
     subject_prefix: str = "Today's TrueFans action"
     max_tokens: int = 600              # short by design — keeps cost per send low

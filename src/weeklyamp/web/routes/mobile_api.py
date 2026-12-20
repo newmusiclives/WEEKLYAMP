@@ -195,6 +195,9 @@ async def api_referral_info(authorization: str = Header("")):
     subscriber = _get_subscriber(repo, token)
     if not subscriber:
         return JSONResponse({"error": "Unauthorized"}, status_code=401)
+    from weeklyamp.core.feature_flags import FeatureFlag, enabled
+    if not enabled(FeatureFlag.REFERRALS, repo=repo):
+        return JSONResponse({"error": "Not found"}, status_code=404)
     from weeklyamp.content.referrals import ReferralManager
     config = get_config()
     mgr = ReferralManager(repo, config)

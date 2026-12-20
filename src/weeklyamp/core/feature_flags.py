@@ -64,6 +64,21 @@ class FeatureFlag:
     EVENTS = "events"
     CROSS_PROMO = "cross_promo"
 
+    # DISPATCH upgrade (docs/BUILD.md, "Feature flags"). All start off.
+    LOCAL_POOL = "local_pool"
+    MIXER = "mixer"
+    NEW_SCHEDULE = "new_schedule"
+    GHL_SENDING = "ghl_sending"
+    INTERACTIVE_BLOCKS = "interactive_blocks"
+    ARTIST_LETTERS = "artist_letters"
+    VENUE_WHATS_ON = "venue_whats_on"
+    NETWORK_SPONSORS = "network_sponsors"
+    PAID_FRONT_ROW = "paid_front_row"
+    PAID_INDUSTRY_PRO = "paid_industry_pro"
+    VENUE_BILLING = "venue_billing"
+    RESEND_NON_OPENERS = "resend_non_openers"
+    SUBSCRIBER_IMPORT = "subscriber_import"
+
     # Integrations
     SPOTIFY = "spotify"
     WEBHOOKS_INBOUND = "webhooks_inbound"
@@ -98,7 +113,7 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.CONTESTS: ("Contests / giveaways", "Content", "Reader contests + entry tracking"),
     FeatureFlag.TRIVIA: ("Trivia / leaderboard", "Content", "Trivia questions + public leaderboard"),
     FeatureFlag.USER_SUBMISSIONS: ("User submissions", "Content", "Reader-submitted content pipeline"),
-    FeatureFlag.DAILY_ACTION: ("Single Daily Action", "Content", "Daily one-action artist edition + streaks"),
+    FeatureFlag.DAILY_ACTION: ("Single Daily Action", "Content", "Add-on to the Artist Edition: one short action every morning, in each reader's inbox by 9am their time"),
     FeatureFlag.AMP_MAGAZINE: ("AMP Magazine builder", "Content", "Write the weekly TrueFans AMP in Paul's voice; review desk at /admin/amp"),
     FeatureFlag.WELCOME_SEQUENCE: ("Welcome sequence", "Engagement", "Drip emails for new subscribers"),
     FeatureFlag.REENGAGEMENT: ("Re-engagement", "Engagement", "Win-back emails for inactive readers"),
@@ -107,6 +122,19 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.AB_TESTING: ("A/B subject testing", "Engagement", "Split-test subject lines"),
     FeatureFlag.EVENTS: ("Events", "Engagement", "Event registration + public event listing"),
     FeatureFlag.CROSS_PROMO: ("Cross-promotion", "Engagement", "Partner newsletter swaps"),
+    FeatureFlag.LOCAL_POOL: ("Local content pool", "Upgrade", "Not built yet (Phase 3). Local item fields and feeds from CONNECT, STAGE and venues"),
+    FeatureFlag.MIXER: ("Mixer", "Upgrade", "Not built yet (Phase 2). Per-reader matching, scoring, merging and the weekly cap"),
+    FeatureFlag.NEW_SCHEDULE: ("New schedule", "Upgrade", "Not built yet (Phase 1). Tue, Wed, Thu, Sun sends in place of Mon, Wed, Sat"),
+    FeatureFlag.GHL_SENDING: ("GHL sending", "Upgrade", "Not built yet (Phase 1). Per-reader sending through GoHighLevel's LC Email"),
+    FeatureFlag.INTERACTIVE_BLOCKS: ("Interactive blocks", "Upgrade", "Not built yet (Phase 1). Quizzes, trivia, polls and open questions in every send"),
+    FeatureFlag.ARTIST_LETTERS: ("Artist letters", "Upgrade", "Not built yet (Phase 4). Artist newsletters for CONNECT paid-tier artists"),
+    FeatureFlag.VENUE_WHATS_ON: ("Venue What's On", "Upgrade", "Not built yet (Phase 4). White-labeled venue newsletters"),
+    FeatureFlag.NETWORK_SPONSORS: ("Regional and national sponsors", "Upgrade", "Not built yet (Phase 5). Regional and national sponsor booking"),
+    FeatureFlag.PAID_FRONT_ROW: ("Front Row", "Upgrade", "Not built yet (Phase 6). Front Row checkout, perks and ad-free sends"),
+    FeatureFlag.PAID_INDUSTRY_PRO: ("Industry Pro", "Upgrade", "Not built yet (Phase 6). Industry Pro checkout and full brief"),
+    FeatureFlag.VENUE_BILLING: ("Venue billing", "Upgrade", "Not built yet (Phase 6). The monthly Venue What's On fee"),
+    FeatureFlag.RESEND_NON_OPENERS: ("Resend to non-openers", "Upgrade", "The existing resend page. Off for now: repeat sends raise spam complaints"),
+    FeatureFlag.SUBSCRIBER_IMPORT: ("Subscriber import", "Upgrade", "The existing CSV import page. Off for now: lists join through opt-in forms"),
     FeatureFlag.SPOTIFY: ("Spotify integration", "Integrations", "Pull artist data from Spotify"),
     FeatureFlag.WEBHOOKS_INBOUND: ("Inbound webhooks", "Integrations", "Accept webhook POSTs from external systems"),
     FeatureFlag.API_V2: ("Public API v2", "Integrations", "API-key-authenticated JSON API"),

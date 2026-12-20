@@ -97,7 +97,8 @@ def _daily_action_draft():
         from weeklyamp.web.deps import get_config, get_repo
         cfg = get_config()
         da = cfg.daily_action
-        if not da.enabled:
+        from weeklyamp.content.daily_action import is_on
+        if not is_on(get_repo(), cfg):
             return
 
         from datetime import datetime
@@ -128,6 +129,9 @@ def _amp_auto_draft():
         from datetime import datetime
         from weeklyamp.web.deps import get_config, get_repo
         cfg = get_config()
+        from weeklyamp.core.feature_flags import FeatureFlag, enabled
+        if not enabled(FeatureFlag.AMP_MAGAZINE, repo=get_repo()):
+            return
         a = cfg.amp
         now = datetime.now()
         days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -154,23 +158,18 @@ def _amp_auto_draft():
 
 
 def _daily_action_send():
-    """Hourly tick: send today's approved daily action at ``send_hour``."""
+    """Every ten minutes: send to readers whose own morning it is."""
     try:
-        from datetime import datetime
         from weeklyamp.web.deps import get_config, get_repo
+        from weeklyamp.content.daily_action import is_on, send_due
         cfg = get_config()
-        da = cfg.daily_action
-        if not da.enabled:
-            return
-        if datetime.now().hour != da.send_hour:
-            return
-
-        from weeklyamp.content.daily_action import send_daily_action
         repo = get_repo()
-        result = send_daily_action(repo, cfg)
+        if not is_on(repo, cfg):
+            return
+        result = send_due(repo, cfg)
         if result.get("skipped"):
-            logger.info("daily_action_send: skipped — %s", result["skipped"])
-        else:
+            logger.warning("daily_action_send: skipped — %s", result["skipped"])
+        if result.get("sent") or result.get("failed"):
             logger.info(
                 "daily_action_send: sent=%s failed=%s",
                 result.get("sent", 0), result.get("failed", 0),
@@ -306,10 +305,10 @@ def start_scheduler():
     _scheduler.add_job(_scheduled_sends, "interval", seconds=60, id="scheduled_sends", name="Process scheduled sends")
     _scheduler.add_job(_reengagement_check, "cron", hour=3, id="reengagement_check", name="Re-engagement check")
 
-    # TrueFans Single Daily Action — both tick hourly and no-op outside
-    # their configured hour, so draft_hour/send_hour are runtime-editable.
+    # TrueFans Single Daily Action — drafting ticks hourly and no-ops outside
+    # draft_hour; sending ticks often because every time zone has its own morning.
     _scheduler.add_job(_daily_action_draft, "cron", minute=5, id="daily_action_draft", name="Draft daily action")
-    _scheduler.add_job(_daily_action_send, "cron", minute=0, id="daily_action_send", name="Send daily action")
+    _scheduler.add_job(_daily_action_send, "cron", minute="*/10", id="daily_action_send", name="Send daily action")
     _scheduler.add_job(_amp_auto_draft, "cron", minute=10, id="amp_auto_draft", name="Draft next AMP issue")
 
     # Marketing automation (only runs when agents.default_autonomy == "autonomous")

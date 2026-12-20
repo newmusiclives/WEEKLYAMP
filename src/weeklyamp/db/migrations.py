@@ -2151,6 +2151,22 @@ CREATE TABLE IF NOT EXISTS corrections (
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (60);
 """,
+    61: """
+-- v61: Single Daily Action, one row per reader per day, so each reader is sent
+-- to once, in their own morning. Additive; to reverse:
+--   DROP TABLE daily_action_sends; DELETE FROM schema_version WHERE version = 61;
+CREATE TABLE IF NOT EXISTS daily_action_sends (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_id INTEGER NOT NULL,
+    subscriber_id INTEGER NOT NULL,
+    claim TEXT NOT NULL DEFAULT '',
+    claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    sent_at TIMESTAMP,
+    UNIQUE(issue_id, subscriber_id)
+);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (61);
+""",
 }
 
 

@@ -68,14 +68,20 @@
     <section class="section band">
         <div class="wrap narrow stack-lg">
             <div class="section-head" style="margin-bottom:0">
+                {% if referrals_on %}
                 <p class="eyebrow">Referrals</p>
                 <h2>Share &amp; Earn <em>Rewards</em></h2>
                 <p class="lede">Know someone who'd love TrueFans DISPATCH? Share your personal referral link and unlock exclusive rewards.</p>
+                {% else %}
+                <p class="eyebrow">Share</p>
+                <h2>Share <em>DISPATCH</em></h2>
+                <p class="lede">Know someone who'd love TrueFans DISPATCH? Send them the sign-up link.</p>
+                {% endif %}
             </div>
 
             {% if referral_url %}
             <div class="panel">
-                <label class="field" for="referral-link">Your Referral Link</label>
+                <label class="field" for="referral-link">{{ "Your Referral Link" if referrals_on else "Sign-up link" }}</label>
                 <div class="copy-row">
                     <input type="text" id="referral-link" value="{{ referral_url }}" readonly>
                     <button id="copy-btn" class="btn primary" data-copy="#referral-link">Copy</button>
@@ -103,6 +109,7 @@
                 </a>
             </div>
 
+            {% if referrals_on %}
             <div class="grid-2">
                 <!-- Reward Tiers Teaser -->
                 <div class="card">
@@ -121,6 +128,7 @@
                     <p class="fine">0 of 3 referrals</p>
                 </div>
             </div>
+            {% endif %}
 
             {% if subscriber_count and subscriber_count > 0 %}
             <ul class="ticks">

@@ -128,6 +128,7 @@ class SMTPSender:
         site_domain: str = "",
         *,
         personalize: "Personalizer | None" = None,
+        on_sent: "Callable[[dict], None] | None" = None,
     ) -> dict:
         """Send newsletter to a list of recipients via SMTP.
 
@@ -146,6 +147,8 @@ class SMTPSender:
                 ``html_body`` on a None/empty return keeps the loop
                 resilient: a single subscriber's personalization
                 failure does not abort the batch.
+            on_sent: Optional callable run after each accepted message,
+                for callers that keep a per-recipient record.
 
         Returns: {"sent": N, "failed": N, "errors": [...]}
         """
@@ -233,6 +236,12 @@ class SMTPSender:
                             failed += 1
                             errors.append(f"{email}: {e}")
                             logger.warning("Failed to send to %s: %s", email, e)
+                            continue
+                        if on_sent is not None:
+                            try:
+                                on_sent(recipient)
+                            except Exception:
+                                logger.exception("on_sent callback failed for %s", email)
                 finally:
                     server.quit()
 

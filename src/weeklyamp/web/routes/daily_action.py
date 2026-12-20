@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta
+from html import escape
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -22,12 +23,15 @@ from weeklyamp.content.daily_action import (
     build_daily_action,
     completion_count,
     get_issue_for_date,
+    has_gone_out,
+    is_on,
     list_issues,
     mark_done,
     pillar_for_date,
     send_daily_action,
     set_status,
     should_send_on,
+    stop_for_subscriber,
     streak_for_subscriber,
 )
 from weeklyamp.web.deps import get_config, get_repo
@@ -61,7 +65,7 @@ def _parse_date(value: str) -> date:
 _DONE_PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Logged &mdash; TrueFans Single Daily Action</title></head>
+<title>TrueFans Single Daily Action</title></head>
 <body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
              background:#f4f4f5;display:flex;align-items:center;justify-content:center;
              min-height:100vh;padding:24px;">
@@ -132,6 +136,41 @@ async def daily_done(issue_id: int, request: Request) -> Response:
     )
 
 
+_STOP_FORM = """<form method="post" action="/daily/stop" style="margin-top:20px;">
+<input type="hidden" name="s" value="{token}">
+<button type="submit" style="background:#1a1a1a;color:#fff;border:none;border-radius:6px;
+padding:12px 22px;font-size:15px;cursor:pointer;">Stop the daily action</button></form>"""
+
+
+@router.get("/daily/stop", response_class=HTMLResponse)
+async def daily_stop_page(s: str = "") -> Response:
+    """Ask first: mail scanners open every link, so a GET must not change anything."""
+    return HTMLResponse(_DONE_PAGE.format(
+        heading="Stop the Single Daily Action?",
+        body="Your Artist Edition and any other editions carry on as they are."
+             "</p>" + _STOP_FORM.format(token=escape(s.strip())) + "<p style='margin:0;'>",
+    ))
+
+
+@router.post("/daily/stop", response_class=HTMLResponse)
+async def daily_stop(s: str = Form("")) -> Response:
+    repo = get_repo()
+    subscriber = repo.get_subscriber_by_unsubscribe_token(s.strip()) if s.strip() else None
+    if not subscriber:
+        return HTMLResponse(
+            _DONE_PAGE.format(
+                heading="We couldn&rsquo;t find your subscription",
+                body="The link may be incomplete. Please use the link in your latest email.",
+            ),
+            status_code=404,
+        )
+    stop_for_subscriber(repo, subscriber["id"])
+    return HTMLResponse(_DONE_PAGE.format(
+        heading="Daily action stopped",
+        body="Your other editions carry on as they are.",
+    ))
+
+
 # ---------------------------------------------------------------------
 # Admin — review desk
 # ---------------------------------------------------------------------
@@ -144,9 +183,11 @@ _STATUS_COLORS = {
 }
 
 
-def _render_admin(repo, config, message: str = "", error: str = "") -> str:
+def _render_admin(request, repo, config, message: str = "", error: str = "") -> str:
     issues = list_issues(repo, limit=30)
     today = date.today()
+    # This page is plain HTML with native forms, so the CSRF token travels as a field.
+    csrf = f"<input type='hidden' name='csrf_token' value='{escape(request.cookies.get('_csrf', ''))}'>"
 
     conn = repo._conn()
     try:
@@ -162,7 +203,7 @@ def _render_admin(repo, config, message: str = "", error: str = "") -> str:
 
     da = config.daily_action
     upcoming = []
-    for offset in range(0, 7):
+    for offset in range(0, 8):
         d = today + timedelta(days=offset)
         if not should_send_on(d, da):
             continue
@@ -195,7 +236,7 @@ def _render_admin(repo, config, message: str = "", error: str = "") -> str:
             f"style='color:#7c5cfc;text-decoration:none;margin-right:10px;'>Preview</a>"
             + (
                 f"<form method='post' action='/admin/daily-action/approve' style='display:inline;'>"
-                f"<input type='hidden' name='issue_id' value='{issue['id']}'>"
+                f"{csrf}<input type='hidden' name='issue_id' value='{issue['id']}'>"
                 f"<button type='submit' style='background:#16a34a;color:#fff;border:none;"
                 f"padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;'>Approve</button>"
                 f"</form>"
@@ -226,10 +267,10 @@ def _render_admin(repo, config, message: str = "", error: str = "") -> str:
         banner = (f"<div style='background:#fee2e2;color:#991b1b;padding:12px 16px;"
                   f"border-radius:6px;margin-bottom:20px;'>{sanitize_html(error)}</div>")
 
-    enabled_note = "" if da.enabled else (
+    enabled_note = "" if is_on(repo, config) else (
         "<div style='background:#fef3c7;color:#92400e;padding:12px 16px;border-radius:6px;"
-        "margin-bottom:20px;'>The daily action is <strong>disabled</strong> in config "
-        "(<code>daily_action.enabled</code>). Drafts can be built and previewed here, "
+        "margin-bottom:20px;'>The daily action is <strong>switched off</strong> "
+        "on the Feature Flags screen. Drafts can be built and previewed here, "
         "but nothing will send.</div>"
     )
 
@@ -242,7 +283,8 @@ def _render_admin(repo, config, message: str = "", error: str = "") -> str:
   <a href="/dashboard" style="color:#6b7280;text-decoration:none;font-size:14px;">&larr; Dashboard</a>
   <h1 style="font-size:26px;margin:12px 0 6px;">TrueFans Single Daily Action</h1>
   <p style="color:#6b7280;font-size:14px;margin:0 0 24px;">
-    One action per day. Pillar rotates by weekday; copy is drafted from the action bank.</p>
+    One action per day, an add-on to the Artist Edition. Goes out from {da.send_hour}:00 and stops
+    at {da.deliver_by_hour}:00 in each reader's own time zone. Only approved actions send.</p>
   {banner}{enabled_note}
 
   <div style="background:#fff;border-radius:8px;padding:20px;margin-bottom:24px;">
@@ -251,10 +293,14 @@ def _render_admin(repo, config, message: str = "", error: str = "") -> str:
   </div>
 
   <div style="background:#fff;border-radius:8px;padding:20px;margin-bottom:24px;">
-    <h2 style="font-size:16px;margin:0 0 12px;">Next 7 days</h2>
+    <h2 style="font-size:16px;margin:0 0 12px;">Next 8 days</h2>
     <table style="width:100%;border-collapse:collapse;font-size:14px;">{upcoming_rows}</table>
+    <form method="post" action="/admin/daily-action/approve-all" style="margin-top:16px;float:right;">
+      {csrf}<button type="submit" style="background:#16a34a;color:#fff;border:none;padding:9px 18px;
+              border-radius:6px;cursor:pointer;font-size:14px;">Approve all upcoming drafts</button>
+    </form>
     <form method="post" action="/admin/daily-action/build" style="margin-top:16px;">
-      <button type="submit" style="background:#7c5cfc;color:#fff;border:none;padding:9px 18px;
+      {csrf}<button type="submit" style="background:#7c5cfc;color:#fff;border:none;padding:9px 18px;
               border-radius:6px;cursor:pointer;font-size:14px;">Build missing drafts</button>
     </form>
   </div>
@@ -280,7 +326,7 @@ async def admin_daily_action(request: Request) -> Response:
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
-    return HTMLResponse(_render_admin(get_repo(), get_config()))
+    return HTMLResponse(_render_admin(request, get_repo(), get_config()))
 
 
 @admin_router.post("/daily-action/build")
@@ -292,7 +338,7 @@ async def admin_build(request: Request) -> Response:
 
     repo, config = get_repo(), get_config()
     built = 0
-    for offset in range(0, 7):
+    for offset in range(0, 8):
         target = date.today() + timedelta(days=offset)
         if not should_send_on(target, config.daily_action):
             continue
@@ -301,7 +347,7 @@ async def admin_build(request: Request) -> Response:
         if build_daily_action(repo, config, target):
             built += 1
     return HTMLResponse(
-        _render_admin(repo, config, message=f"Built {built} draft(s).")
+        _render_admin(request, repo, config, message=f"Built {built} draft(s).")
     )
 
 
@@ -312,7 +358,24 @@ async def admin_approve(request: Request, issue_id: int = Form(...)) -> Response
         return redirect
     repo, config = get_repo(), get_config()
     set_status(repo, issue_id, "approved")
-    return HTMLResponse(_render_admin(repo, config, message="Approved."))
+    return HTMLResponse(_render_admin(request, repo, config, message="Approved."))
+
+
+@admin_router.post("/daily-action/approve-all")
+async def admin_approve_all(request: Request) -> Response:
+    """Approve every waiting draft from today on: a week in one sitting."""
+    redirect = _require_admin(request)
+    if redirect is not None:
+        return redirect
+    repo, config = get_repo(), get_config()
+    today = date.today().isoformat()
+    drafts = [i for i in list_issues(repo, limit=30)
+              if i["status"] == "draft" and str(i["action_date"]) >= today]
+    for issue in drafts:
+        set_status(repo, issue["id"], "approved")
+    return HTMLResponse(
+        _render_admin(request, repo, config, message=f"Approved {len(drafts)} draft(s).")
+    )
 
 
 @admin_router.post("/daily-action/regenerate")
@@ -324,12 +387,12 @@ async def admin_regenerate(request: Request, action_date: str = Form(...)) -> Re
     repo, config = get_repo(), get_config()
     target = _parse_date(action_date)
     existing = get_issue_for_date(repo, target)
-    if existing and existing["status"] == "sent":
+    if existing and has_gone_out(existing):
         return HTMLResponse(
-            _render_admin(repo, config, error="That action has already been sent.")
+            _render_admin(request, repo, config, error="That action has already been sent.")
         )
     build_daily_action(repo, config, target, force=True)
-    return HTMLResponse(_render_admin(repo, config, message="Regenerated."))
+    return HTMLResponse(_render_admin(request, repo, config, message="Regenerated."))
 
 
 @admin_router.post("/daily-action/send")
@@ -343,10 +406,10 @@ async def admin_send(request: Request, action_date: str = Form("")) -> Response:
     result = send_daily_action(repo, config, target)
     if result.get("skipped"):
         return HTMLResponse(
-            _render_admin(repo, config, error=f"Not sent: {result['skipped']}")
+            _render_admin(request, repo, config, error=f"Not sent: {result['skipped']}")
         )
     return HTMLResponse(
-        _render_admin(repo, config, message=f"Sent to {result.get('sent', 0)} subscriber(s).")
+        _render_admin(request, repo, config, message=f"Sent to {result.get('sent', 0)} subscriber(s).")
     )
 
 

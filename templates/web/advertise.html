@@ -124,7 +124,7 @@
             <div class="section-head">
                 <p class="eyebrow">The editions</p>
                 <h2>Five Editions, Five <em>Audiences</em></h2>
-                <p class="lede">Four audience editions go out Monday, Wednesday and Saturday. The fifth, the Single Daily Action, is a different format: a thirty-second read every weekday.</p>
+                <p class="lede">Four audience editions go out Monday, Wednesday and Saturday. The fifth, the Single Daily Action, is a different format: a thirty-second read every {{ 'morning' if ff('daily_action') else 'weekday' }}.</p>
             </div>
             <div class="grid-2">
                 {% for ed in media_kit.audience_editions %}
@@ -141,7 +141,7 @@
             <div class="card edition ed-daily daily-card">
                 <div class="daily-head">
                     <span class="who">The fifth edition &middot; a different format</span>
-                    <span class="tag gold">Every weekday</span>
+                    <span class="tag gold">Every {{ 'morning' if ff('daily_action') else 'weekday' }}</span>
                 </div>
                 <h3>{{ d.name }}</h3>
                 <p class="daily-tagline">{{ d.tagline }}.</p>

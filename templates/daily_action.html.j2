@@ -104,9 +104,9 @@
                   <div style="margin-top:10px;">
                     {# Emitted literally, not resolved here: SMTPSender swaps this
                        token for a per-recipient link at send time. #}
-                    <a href="{% raw %}{{ unsubscribe_url }}{% endraw %}" style="color:#9ca3af;text-decoration:underline;">Unsubscribe</a>
+                    <a href="{% raw %}{{ unsubscribe_url }}{% endraw %}" style="color:#9ca3af;text-decoration:underline;">Unsubscribe from everything</a>
                     &nbsp;&middot;&nbsp;
-                    <a href="{{ preferences_url }}" style="color:#9ca3af;text-decoration:underline;">Change frequency</a>
+                    <a href="{{ stop_url }}" style="color:#9ca3af;text-decoration:underline;">Stop only the daily action</a>
                   </div>
                   <div style="margin-top:8px;">TrueFans DISPATCH, {{ postal_address }}</div>
                 </div>

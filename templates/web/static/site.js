@@ -41,3 +41,13 @@ document.querySelectorAll('.edition-card').forEach(function (card) {
 document.querySelectorAll('.freq-pill').forEach(function (pill) {
   pill.addEventListener('click', function (e) { e.stopPropagation(); });
 });
+
+// The daily action add-on sits inside the Artist card's label too, so its
+// clicks must not toggle the card.
+document.querySelectorAll('.daily-addon').forEach(function (el) {
+  el.addEventListener('click', function (e) { e.stopPropagation(); });
+});
+// The reader's own time zone, so a morning email arrives in their morning.
+document.querySelectorAll('[data-browser-timezone]').forEach(function (el) {
+  try { el.value = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* left blank */ }
+});

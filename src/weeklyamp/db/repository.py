@@ -2491,13 +2491,15 @@ class Repository:
     def set_subscriber_editions(
         self, subscriber_id: int, edition_slugs: list[str],
         send_days_csv: str = "monday,wednesday,saturday",
+        edition_days: Optional[dict[str, str]] = None,
     ) -> None:
         """Replace a subscriber's edition subscriptions with the given
         slug list, applying the same ``send_days_csv`` to each.
 
         Used by the preference center where the user picks which
         editions they want and one set of send-days that applies to
-        all of them. Removes editions not in the new list — the
+        all of them. ``edition_days`` (slug -> days csv) overrides that
+        for single editions. Removes editions not in the new list — the
         unsubscribed editions stop sending immediately.
 
         Slugs that don't resolve to a row in ``newsletter_editions``
@@ -2507,13 +2509,13 @@ class Repository:
         conn = self._conn()
         # Resolve slugs → ids up front so we can delete cleanly even
         # if every slug is unknown.
-        resolved_ids: list[int] = []
+        resolved: list[tuple[int, str]] = []
         for slug in edition_slugs:
             row = conn.execute(
                 "SELECT id FROM newsletter_editions WHERE slug = ?", (slug,),
             ).fetchone()
             if row:
-                resolved_ids.append(row["id"])
+                resolved.append((row["id"], (edition_days or {}).get(slug) or send_days_csv))
         # Drop existing subscriptions for this subscriber, then re-insert.
         # A diff-based approach would touch fewer rows but the table is
         # tiny per subscriber (a few rows max) so simplicity wins.
@@ -2521,11 +2523,11 @@ class Repository:
             "DELETE FROM subscriber_editions WHERE subscriber_id = ?",
             (subscriber_id,),
         )
-        for edition_id in resolved_ids:
+        for edition_id, days in resolved:
             conn.execute(
                 "INSERT INTO subscriber_editions (subscriber_id, edition_id, send_days) "
                 "VALUES (?, ?, ?)",
-                (subscriber_id, edition_id, send_days_csv),
+                (subscriber_id, edition_id, days),
             )
         conn.commit()
         conn.close()

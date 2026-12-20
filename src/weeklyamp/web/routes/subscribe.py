@@ -15,7 +15,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from jinja2 import Environment, FileSystemLoader
 
 from weeklyamp.core.config import load_config
+from weeklyamp.content import daily_action as _da
 from weeklyamp.content.referrals import ReferralManager
+from weeklyamp.core.feature_flags import FeatureFlag, enabled as _flag_on
 from weeklyamp.web.deps import get_repo as _get_repo, render
 
 logger = logging.getLogger(__name__)
@@ -59,18 +61,28 @@ def _record_subscribe(ip: str) -> None:
         _subscribe_attempts.setdefault(ip, []).append(time.time())
 
 
+def _edition_choices(repo) -> tuple[list[dict], bool]:
+    """Editions to offer, and whether the Single Daily Action is on offer as
+    an Artist Edition add-on (it then leaves the list of editions)."""
+    editions = repo.get_editions(active_only=True)
+    addon = _flag_on(FeatureFlag.DAILY_ACTION, repo=repo)
+    if addon:
+        editions = [e for e in editions if e["slug"] != _da.EDITION_SLUG]
+    return editions, addon
+
+
 @router.get("/subscribe", response_class=HTMLResponse)
 async def subscribe_form():
     repo = _get_repo()
-    editions = repo.get_editions(active_only=True)
+    editions, addon = _edition_choices(repo)
     tpl = _env.get_template("subscribe.html")
-    return tpl.render(editions=editions)
+    return tpl.render(editions=editions, daily_addon=addon)
 
 
 @router.post("/subscribe", response_class=HTMLResponse)
 async def subscribe_process(request: Request):
     repo = _get_repo()
-    editions = repo.get_editions(active_only=True)
+    editions, addon = _edition_choices(repo)
     form = await request.form()
 
     email = form.get("email", "").strip()[:254]
@@ -83,7 +95,7 @@ async def subscribe_process(request: Request):
     if _is_subscribe_rate_limited(ip):
         tpl = _env.get_template("subscribe.html")
         return HTMLResponse(
-            tpl.render(editions=editions, error="Too many signups. Please try again later."),
+            tpl.render(editions=editions, daily_addon=addon, error="Too many signups. Please try again later."),
             status_code=429,
         )
 
@@ -91,17 +103,20 @@ async def subscribe_process(request: Request):
     if not email or not _EMAIL_RE.match(email):
         tpl = _env.get_template("subscribe.html")
         return HTMLResponse(
-            tpl.render(editions=editions, error="Please enter a valid email address.",
+            tpl.render(editions=editions, daily_addon=addon, error="Please enter a valid email address.",
                        email=email, first_name=first_name, selected=selected_slugs),
         )
 
     # Validate editions
     valid_slugs = {e["slug"] for e in editions}
+    wants_daily = addon and bool(form.get("daily_action"))
     selected_slugs = [s for s in selected_slugs if s in valid_slugs]
+    # The daily action is an add-on: it only comes with the Artist Edition.
+    wants_daily = wants_daily and "artist" in selected_slugs
     if not selected_slugs:
         tpl = _env.get_template("subscribe.html")
         return HTMLResponse(
-            tpl.render(editions=editions, error="Please select at least one newsletter edition.",
+            tpl.render(editions=editions, daily_addon=addon, error="Please select at least one newsletter edition.",
                        email=email, first_name=first_name),
         )
 
@@ -125,6 +140,9 @@ async def subscribe_process(request: Request):
         except (TypeError, ValueError):
             freq = 3
         edition_days[slug] = freq_to_days.get(freq, freq_to_days[3])
+    if wants_daily:
+        selected_slugs.append(_da.EDITION_SLUG)
+        edition_days[_da.EDITION_SLUG] = list(load_config().daily_action.send_days)
 
     # Check for referral code from query params or form
     ref_code = form.get("ref", "") or ""
@@ -143,6 +161,9 @@ async def subscribe_process(request: Request):
         verification_token = secrets.token_urlsafe(32)
         unsubscribe_token = secrets.token_urlsafe(32)
         repo.set_subscriber_tokens(sub_id, verification_token, unsubscribe_token)
+        if wants_daily:
+            # Decides when their morning is; blank falls back to the default.
+            _da.set_timezone(repo, sub_id, form.get("timezone", ""))
         _record_subscribe(ip)
 
         # Generate referral code + record referral source (if enabled)
@@ -153,7 +174,7 @@ async def subscribe_process(request: Request):
         from weeklyamp.delivery.ghl_email import push_subscriber
         push_subscriber(repo, cfg.ghl, sub_id)
         referral_code = None
-        if cfg.referrals.enabled:
+        if cfg.referrals.enabled and _flag_on(FeatureFlag.REFERRALS, repo=repo):
             mgr = ReferralManager(repo, cfg.referrals)
             referral_code = mgr.get_or_create_code(sub_id)
 
@@ -178,7 +199,7 @@ async def subscribe_process(request: Request):
         logger.exception("Subscribe failed")
         tpl = _env.get_template("subscribe.html")
         return HTMLResponse(
-            tpl.render(editions=editions, error="Something went wrong. Please try again later.",
+            tpl.render(editions=editions, daily_addon=addon, error="Something went wrong. Please try again later.",
                        email=email, first_name=first_name, selected=selected_slugs),
         )
 
@@ -344,7 +365,8 @@ async def subscribe_confirm(request: Request):
     # Share buttons need an absolute URL even when referrals are off.
     referral_url = f"{cfg.site_domain.rstrip('/')}/subscribe"
     subscriber_count = 0
-    if rcode:
+    referrals_on = _flag_on(FeatureFlag.REFERRALS, repo=repo)
+    if rcode and referrals_on:
         referral_url = f"{cfg.site_domain.rstrip('/')}/refer?code={rcode}"
 
     # Get subscriber count for social proof
@@ -362,6 +384,7 @@ async def subscribe_confirm(request: Request):
     return tpl.render(
         selected_editions=selected,
         referral_url=referral_url,
+        referrals_on=referrals_on,
         subscriber_count=subscriber_count,
     )
 

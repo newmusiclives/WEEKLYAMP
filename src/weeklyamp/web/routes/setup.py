@@ -6,6 +6,7 @@ import os
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from weeklyamp.core.feature_flags import FeatureFlag, enabled
 from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
@@ -140,6 +141,7 @@ async def setup_wizard(request: Request):
     repo = get_repo()
     config = get_config()
 
+    can_import = enabled(FeatureFlag.SUBSCRIBER_IMPORT, repo=repo)
     # Check completion status of each step
     steps = [
         {
@@ -185,9 +187,10 @@ async def setup_wizard(request: Request):
         {
             "number": 6,
             "title": "Get Subscribers",
-            "description": "Share your subscribe links or import a CSV list.",
-            "action_url": "/subscribers/import",
-            "action_label": "Import Subscribers",
+            "description": ("Share your subscribe links or import a CSV list." if can_import
+                            else "Share your subscribe links."),
+            "action_url": "/subscribers/import" if can_import else "/subscribe",
+            "action_label": "Import Subscribers" if can_import else "Open Subscribe Page",
             "status": "complete" if repo.get_subscriber_count() > 0 else "pending",
         },
         {

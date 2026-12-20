@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
+from weeklyamp.core.feature_flags import FeatureFlag, require_feature
 from weeklyamp.delivery.subscribers import push_subscribers_to_ghl, sync_subscribers
 from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
+
+# CSV import is switched off until its flag is on (docs/BUILD.md).
+_IMPORT_FLAG = [Depends(require_feature(FeatureFlag.SUBSCRIBER_IMPORT))]
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -84,14 +88,14 @@ async def export_subscribers(request: Request):
     )
 
 
-@router.get("/import", response_class=HTMLResponse)
+@router.get("/import", response_class=HTMLResponse, dependencies=_IMPORT_FLAG)
 async def import_page(request: Request):
     config = get_config()
     editions = get_repo().get_editions()
     return HTMLResponse(render("subscriber_import.html", editions=editions, config=config))
 
 
-@router.post("/import", response_class=HTMLResponse)
+@router.post("/import", response_class=HTMLResponse, dependencies=_IMPORT_FLAG)
 async def import_csv(request: Request):
     import csv
     import io

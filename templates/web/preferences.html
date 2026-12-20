@@ -66,6 +66,20 @@
                         </div>
                     </div>
 
+                    {% if ff("daily_action") %}
+                    <div class="form-section">
+                        <h3>Single Daily Action</h3>
+                        <p>An add-on to the Artist Edition: one short thing to do each day, in your inbox by 9am in the time zone you choose below.</p>
+                        <div class="checkbox-group">
+                            <label>
+                                <input type="checkbox" name="daily_action" value="1"
+                                       {% if subscriber.editions and 'daily-action' in subscriber.editions %}checked{% endif %}>
+                                <span>Send me the Single Daily Action</span>
+                            </label>
+                        </div>
+                    </div>
+                    {% endif %}
+
                     <!-- Send Days -->
                     <div class="form-section">
                         <h3>Send Days</h3>
@@ -117,6 +131,9 @@
                     <div class="form-section">
                         <h3>Timezone</h3>
                         <select name="timezone">
+                            {% if subscriber.timezone and subscriber.timezone not in ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Tokyo', 'Australia/Sydney'] %}
+                            <option value="{{ subscriber.timezone }}" selected>{{ subscriber.timezone | replace('_', ' ') }}</option>
+                            {% endif %}
                             <option value="America/New_York" {% if subscriber.timezone == 'America/New_York' or not subscriber.timezone %}selected{% endif %}>Eastern (ET)</option>
                             <option value="America/Chicago" {% if subscriber.timezone == 'America/Chicago' %}selected{% endif %}>Central (CT)</option>
                             <option value="America/Denver" {% if subscriber.timezone == 'America/Denver' %}selected{% endif %}>Mountain (MT)</option>

@@ -946,7 +946,11 @@ def create_app() -> FastAPI:
     app.include_router(daily_action_routes.router)
     app.include_router(daily_action_routes.admin_router, prefix="/admin")
     # AMP Magazine review desk (admin only; nothing public).
-    app.include_router(amp_routes.admin_router, prefix="/admin")
+    # Turning the flag off hides the desk and keeps every issue in the DB.
+    app.include_router(
+        amp_routes.admin_router, prefix="/admin",
+        dependencies=[Depends(require_feature(FeatureFlag.AMP_MAGAZINE))],
+    )
     app.include_router(admin_2fa_routes.router, prefix="/admin")
     app.include_router(admin_cost_dashboard_routes.router, prefix="/admin")
     # Password reset lives under /login/* so it's reachable unauthenticated.
@@ -958,7 +962,10 @@ def create_app() -> FastAPI:
     # Send-Time Optimization dashboard
     app.include_router(send_time_routes.router, prefix="/admin/send-times")
     # v51+ Resend to non-openers
-    app.include_router(resend_routes.router, prefix="/admin/resend")
+    app.include_router(
+        resend_routes.router, prefix="/admin/resend",
+        dependencies=[Depends(require_feature(FeatureFlag.RESEND_NON_OPENERS))],
+    )
     # v36+ future vision features
     app.include_router(
         events_routes.router, prefix="/events",

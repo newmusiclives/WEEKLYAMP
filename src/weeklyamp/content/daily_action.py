@@ -33,8 +33,10 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import date, datetime, timedelta
+import uuid
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from weeklyamp.core.models import AppConfig
 from weeklyamp.db.repository import Repository
@@ -133,6 +135,63 @@ def should_send_on(d: date, config) -> bool:
     """True if the daily action is scheduled to go out on this date."""
     allowed = {day.strip().lower() for day in (config.send_days or [])}
     return _WEEKDAY_NAMES[d.weekday()] in allowed
+
+
+def is_on(repo: Repository, config: AppConfig) -> bool:
+    """The ``daily_action`` flag is the switch; ``daily_action.enabled`` in
+    default.yaml forces it on without one."""
+    from weeklyamp.core.feature_flags import FeatureFlag, enabled
+    return config.daily_action.enabled or enabled(FeatureFlag.DAILY_ACTION, repo=repo)
+
+
+# ---------------------------------------------------------------------
+# Reader time zones
+# ---------------------------------------------------------------------
+
+def clean_timezone(name: str) -> str:
+    """The IANA name if it is a real one, else ''."""
+    name = (name or "").strip()[:64]
+    if not name:
+        return ""
+    try:
+        ZoneInfo(name)
+        return name
+    except Exception:
+        return ""
+
+
+def set_timezone(repo: Repository, subscriber_id: int, name: str) -> None:
+    """Store a reader's time zone, leaving their other preferences alone."""
+    name = clean_timezone(name)
+    if not name:
+        return
+    conn = repo._conn()
+    try:
+        conn.execute(
+            """INSERT INTO subscriber_preferences (subscriber_id, timezone)
+               VALUES (?, ?)
+               ON CONFLICT(subscriber_id) DO UPDATE SET
+                   timezone = excluded.timezone, updated_at = CURRENT_TIMESTAMP""",
+            (subscriber_id, name),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def stop_for_subscriber(repo: Repository, subscriber_id: int) -> None:
+    """Drop the daily action only; every other edition carries on."""
+    conn = repo._conn()
+    try:
+        conn.execute(
+            """DELETE FROM subscriber_editions
+               WHERE subscriber_id = ?
+                 AND edition_id IN (SELECT id FROM newsletter_editions WHERE slug = ?)""",
+            (subscriber_id, EDITION_SLUG),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------
@@ -323,7 +382,7 @@ def build_daily_action(
     existing = get_issue_for_date(repo, on_date)
     if existing and not force:
         return existing
-    if existing and existing.get("status") == "sent":
+    if existing and has_gone_out(existing):
         # Never rewrite something already in someone's inbox.
         return existing
 
@@ -404,6 +463,11 @@ def set_status(repo: Repository, issue_id: int, status: str) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def has_gone_out(issue: dict) -> bool:
+    """True once any reader has it, even while later time zones are waiting."""
+    return issue.get("status") == "sent" or int(issue.get("recipients") or 0) > 0
 
 
 def mark_sent(repo: Repository, issue_id: int, recipients: int) -> None:
@@ -524,16 +588,46 @@ def completion_count(repo: Repository, issue_id: int) -> int:
 # Sending
 # ---------------------------------------------------------------------
 
+def _claim(repo: Repository, issue_id: int, recipients: list[dict]) -> tuple[str, list[dict]]:
+    """Reserve this issue for these readers; returns only the ones we got.
+
+    The unique (issue, reader) row is written before sending, so two runs at
+    once, or a crash half way, can miss a reader but never email one twice.
+    """
+    claim = uuid.uuid4().hex
+    conn = repo._conn()
+    try:
+        for r in recipients:
+            conn.execute(
+                """INSERT INTO daily_action_sends (issue_id, subscriber_id, claim)
+                   VALUES (?, ?, ?) ON CONFLICT(issue_id, subscriber_id) DO NOTHING""",
+                (issue_id, r["id"], claim),
+            )
+        conn.commit()
+        rows = conn.execute(
+            "SELECT subscriber_id FROM daily_action_sends WHERE claim = ?", (claim,),
+        ).fetchall()
+    finally:
+        conn.close()
+    got = {dict(r)["subscriber_id"] for r in rows}
+    return claim, [r for r in recipients if r["id"] in got]
+
+
 def send_daily_action(
     repo: Repository,
     config: AppConfig,
     on_date: Optional[date] = None,
+    recipients: Optional[list[dict]] = None,
 ) -> dict:
-    """Send the approved action for ``on_date`` to the daily-action edition.
+    """Send the approved action for ``on_date``.
+
+    With ``recipients`` (what :func:`send_due` passes) only those readers are
+    sent to and the day stays open for later time zones. Without it, everyone
+    still waiting gets it now and the day is closed: the admin "send now".
 
     Returns a result dict — ``{"sent": n, "failed": n, "skipped": reason}``.
-    Refuses to send twice for the same day, and refuses to send a draft
-    that has not been approved while ``require_approval`` is on.
+    Refuses to send to a reader twice for the same day, and refuses to send a
+    draft that has not been approved while ``require_approval`` is on.
 
     Each recipient gets their own render so the "Mark it done" link and
     streak count are personal. That personalization runs through
@@ -542,8 +636,9 @@ def send_daily_action(
     """
     on_date = on_date or date.today()
     da_cfg = config.daily_action
+    everyone = recipients is None
 
-    if not da_cfg.enabled:
+    if not is_on(repo, config):
         return {"sent": 0, "failed": 0, "skipped": "daily_action disabled"}
     if not should_send_on(on_date, da_cfg):
         return {"sent": 0, "failed": 0, "skipped": f"{_iso(on_date)} not a send day"}
@@ -555,10 +650,16 @@ def send_daily_action(
         return {"sent": 0, "failed": 0, "skipped": "already sent"}
     if issue["status"] != "approved":
         return {"sent": 0, "failed": 0, "skipped": f"status={issue['status']}"}
+    if not config.email.enabled:
+        return {"sent": 0, "failed": 0, "skipped": "email sending is off"}
 
-    recipients = repo.get_subscribers_for_edition(EDITION_SLUG)
+    if recipients is None:
+        recipients = repo.get_subscribers_for_edition(EDITION_SLUG)
     if not recipients:
         return {"sent": 0, "failed": 0, "skipped": "no subscribers"}
+    claim, recipients = _claim(repo, issue["id"], recipients)
+    if not recipients:
+        return {"sent": 0, "failed": 0, "skipped": "already sent"}
 
     composed = {
         "subject": issue["subject"],
@@ -582,8 +683,22 @@ def send_daily_action(
             issue_id=issue["id"], subscriber_token=token, streak=streak,
         )
 
+    def _record(recipient: dict) -> None:
+        conn = repo._conn()
+        try:
+            conn.execute(
+                "UPDATE daily_action_sends SET sent_at = CURRENT_TIMESTAMP "
+                "WHERE issue_id = ? AND subscriber_id = ?",
+                (issue["id"], recipient["id"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        delivered.add(recipient["id"])
+
     from weeklyamp.delivery.smtp_sender import SMTPSender
 
+    delivered: set[int] = set()
     sender = SMTPSender(config.email)
     result = sender.send_bulk(
         recipients=recipients,
@@ -592,15 +707,99 @@ def send_daily_action(
         plain_text=issue["text_content"],
         site_domain=config.site_domain,
         personalize=_personalize,
+        on_sent=_record,
     )
     sent = int(result.get("sent", 0))
-    if sent:
-        mark_sent(repo, issue["id"], sent)
+
+    conn = repo._conn()
+    try:
+        # Let go of readers the mail server refused, so the next run inside
+        # their morning window tries them again.
+        conn.execute(
+            "DELETE FROM daily_action_sends WHERE claim = ? AND sent_at IS NULL", (claim,),
+        )
+        conn.execute(
+            "UPDATE daily_action_issues SET recipients = recipients + ? WHERE id = ?",
+            (sent, issue["id"]),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    if everyone and sent:
+        mark_sent(repo, issue["id"], int(issue.get("recipients") or 0) + sent)
     logger.info(
         "daily_action: sent %s to %d/%d recipients",
         _iso(on_date), sent, len(recipients),
     )
     return result
+
+
+def send_due(repo: Repository, config: AppConfig, now: Optional[datetime] = None) -> dict:
+    """Send to every reader whose own clock is in the morning window.
+
+    The window is ``send_hour`` up to ``deliver_by_hour``, so a failed send is
+    retried on later runs but nothing starts going out after the promised time.
+    Readers with no stored time zone use ``scheduler.default_timezone``.
+    """
+    da_cfg = config.daily_action
+    if not is_on(repo, config):
+        return {"sent": 0, "failed": 0, "skipped": "daily_action disabled"}
+    now = now or datetime.now(timezone.utc)
+
+    conn = repo._conn()
+    try:
+        zones = {
+            dict(r)["subscriber_id"]: dict(r)["timezone"]
+            for r in conn.execute(
+                "SELECT subscriber_id, timezone FROM subscriber_preferences WHERE timezone != ''"
+            ).fetchall()
+        }
+        sent_rows = conn.execute(
+            """SELECT i.action_date, s.subscriber_id FROM daily_action_sends s
+               JOIN daily_action_issues i ON i.id = s.issue_id
+               WHERE i.action_date >= ?""",
+            (_iso((now - timedelta(days=2)).date()),),
+        ).fetchall()
+    finally:
+        conn.close()
+    done = {(dict(r)["action_date"], dict(r)["subscriber_id"]) for r in sent_rows}
+
+    default_zone = clean_timezone(config.scheduler.default_timezone) or "America/New_York"
+    due: dict[date, list[dict]] = {}
+    for sub in repo.get_subscribers_for_edition(EDITION_SLUG):
+        zone = clean_timezone(zones.get(sub["id"], "")) or default_zone
+        local = now.astimezone(ZoneInfo(zone))
+        if not da_cfg.send_hour <= local.hour < da_cfg.deliver_by_hour:
+            continue
+        if (_iso(local.date()), sub["id"]) in done:
+            continue
+        due.setdefault(local.date(), []).append(sub)
+
+    total = {"sent": 0, "failed": 0}
+    skipped = []
+    for on_date, recipients in sorted(due.items()):
+        result = send_daily_action(repo, config, on_date, recipients=recipients)
+        total["sent"] += int(result.get("sent", 0))
+        total["failed"] += int(result.get("failed", 0))
+        if result.get("skipped"):
+            skipped.append(f"{_iso(on_date)}: {result['skipped']}")
+    if skipped:
+        total["skipped"] = "; ".join(skipped)
+
+    # Close days that are over everywhere: the last time zone on earth is
+    # twelve hours behind UTC.
+    over = _iso((now - timedelta(hours=12 + da_cfg.deliver_by_hour)).date())
+    conn = repo._conn()
+    try:
+        conn.execute(
+            """UPDATE daily_action_issues SET status = 'sent', sent_at = ?
+               WHERE status = 'approved' AND recipients > 0 AND action_date < ?""",
+            (now.replace(tzinfo=None).isoformat(), over),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return total
 
 
 # ---------------------------------------------------------------------
@@ -624,6 +823,9 @@ def render_daily_action(
     done_url = f"{site}/daily/done/{issue_id}" if issue_id else "#"
     if subscriber_token:
         done_url = f"{done_url}?s={subscriber_token}"
+    stop_url = f"{site}/daily/stop"
+    if subscriber_token:
+        stop_url = f"{stop_url}?s={subscriber_token}"
 
     html = render_daily_action_email(
         subject=composed.get("subject", ""),
@@ -641,6 +843,7 @@ def render_daily_action(
         streak=streak if config.daily_action.show_streak else 0,
         newsletter_name=config.newsletter.name,
         footer_html=config.newsletter.footer_html,
+        stop_url=stop_url,
     )
 
     text = (
@@ -650,6 +853,7 @@ def render_daily_action(
         f"TODAY'S ACTION ({composed.get('time_minutes', 15)} min)\n"
         f"{composed.get('action_text', '')}\n\n"
         f"WHY IT WORKS\n{composed.get('why_it_works', '')}\n\n"
-        f"Done it? {done_url}\n"
+        f"Done it? {done_url}\n\n"
+        f"Stop the daily action and keep your other editions: {stop_url}\n"
     )
     return html, text

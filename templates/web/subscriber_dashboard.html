@@ -98,7 +98,7 @@
             <div class="dash-block">
                 <h2>Refer <em>Friends</em></h2>
                 <div class="card referral-card">
-                    {% if referral and referral.get('code') %}
+                    {% if ff('referrals') and referral and referral.get('code') %}
                     <div class="referral-stats">
                         <div class="stat referral-stat" style="justify-self:start">
                             <div class="v num">{{ referral.get('referral_count', 0) }}</div>

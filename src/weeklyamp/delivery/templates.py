@@ -144,7 +144,7 @@ def render_daily_action_email(
     streak: int = 0,
     newsletter_name: str = "",
     footer_html: str = "",
-    preferences_url: str = "#",
+    stop_url: str = "#",
 ) -> str:
     """Render one TrueFans Single Daily Action email.
 
@@ -173,7 +173,7 @@ def render_daily_action_email(
         streak=int(streak or 0),
         newsletter_name=sanitize_html(newsletter_name),
         footer_html=footer_html,
-        preferences_url=preferences_url,
+        stop_url=stop_url,
     )
 
 

@@ -120,9 +120,11 @@
                 <a href="/subscribers/" class="{% block nav_subscribers %}{% endblock %}">
                     <span class="icon">&#128101;</span> Subscribers
                 </a>
+                {% if ff("subscriber_import") %}
                 <a href="/subscribers/import" class="{% block nav_import %}{% endblock %}">
                     <span class="icon">&#128228;</span> Import
                 </a>
+                {% endif %}
                 <a href="/subscribers/export" class="{% block nav_export %}{% endblock %}">
                     <span class="icon">&#128229;</span> Export CSV
                 </a>
@@ -153,9 +155,11 @@
                     <span class="icon">&#128260;</span> Re-engagement
                 </a>
                 {% endif %}
+                {% if ff("resend_non_openers") %}
                 <a href="/admin/resend/" class="{% block nav_resend %}{% endblock %}">
                     <span class="icon">&#128233;</span> Resend Non-Openers
                 </a>
+                {% endif %}
                 <a href="/admin/artists/" class="{% block nav_admin_artists %}{% endblock %}">
                     <span class="icon">&#127908;</span> Artist Profiles
                 </a>

@@ -91,6 +91,20 @@ features:
   ab_testing: false
   events: false
   cross_promo: false
+  # DISPATCH upgrade (docs/BUILD.md): every one starts off
+  local_pool: false
+  mixer: false
+  new_schedule: false
+  ghl_sending: false
+  interactive_blocks: false
+  artist_letters: false
+  venue_whats_on: false
+  network_sponsors: false
+  paid_front_row: false
+  paid_industry_pro: false
+  venue_billing: false
+  resend_non_openers: false
+  subscriber_import: false
   # Integrations
   spotify: false
   webhooks_inbound: false
@@ -160,16 +174,19 @@ amp:
   beehiiv_publication_id: "pub_87f599e1-b412-44c8-8852-1d17a712f868"
 
 daily_action:
-  enabled: false
+  enabled: false         # leave off: the daily_action feature flag is the switch
   send_days:
     - "monday"
     - "tuesday"
     - "wednesday"
     - "thursday"
     - "friday"
-  send_hour: 7           # local hour the action goes out
+    - "saturday"
+    - "sunday"
+  send_hour: 7           # reader's local hour sending starts
+  deliver_by_hour: 9     # in the inbox by this local hour; nothing starts later
   draft_hour: 5          # hour the next day's action is drafted
-  draft_days_ahead: 1
+  draft_days_ahead: 7    # a week ahead, so one sitting approves the week
   require_approval: true # drafts wait in /admin/daily-action until approved
   subject_prefix: "Today's TrueFans action"
   max_tokens: 600
