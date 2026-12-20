@@ -9,7 +9,7 @@
 {% endif %}{% for p in s.picks %}{{ p.item.title }}{% if show_when(p.item) %} ({{ show_when(p.item) }}{% if p.item.venue_name %}, {{ p.item.venue_name }}{% endif %}){% endif %}
 
 {% if p.teaser %}For Front Row members.
-{% else %}{{ p.item.summary_short }}
+{% else %}{{ plain(p.item.body) if s.full and p.item.body else p.item.summary_short }}
 {{ link(p.item, 'tickets') or link(p.item, 'act') or link(p.item, 'read') }}
 {% endif %}
 {% endfor %}{% endfor %}{% endfor %}{% if folded %}== From your follows ==

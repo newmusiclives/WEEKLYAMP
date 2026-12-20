@@ -13,6 +13,17 @@
 {%- macro para(text, color='#2B2A24', size=17) -%}
 <p style="font:400 {{ size }}px/1.6 {{ t }};color:{{ color }};margin:12px 0 0;">{{ text }}</p>
 {%- endmacro -%}
+{%- macro story(text, size=17) -%}
+{%- for b in blocks(text) -%}
+{%- if b.kind == 'h' %}<h3 style="font:800 {{ size + 7 }}px/1.1 {{ d }};color:{{ ink }};margin:28px 0 0;">{{ b.html }}</h3>
+{%- elif b.kind == 'label' %}<p style="font:700 13px/1.3 {{ t }};color:{{ mute }};margin:22px 0 0;">{{ b.html }}</p>
+{%- elif b.kind == 'big' %}<p style="font:800 {{ size + 9 }}px/1.15 {{ d }};color:#17624A;margin:22px 0 0;">{{ b.html }}</p>
+{%- elif b.kind == 'quote' %}<div style="border-left:4px solid {{ accent }};padding:2px 0 2px 18px;margin:20px 0 0;"><p style="font:500 {{ size + 2 }}px/1.5 {{ t }};color:{{ ink }};margin:0;">{{ b.html }}</p>{% if b.who %}<p style="font:400 14px/1.4 {{ t }};color:{{ mute }};margin:6px 0 0;">{{ b.who }}</p>{% endif %}</div>
+{%- elif b.kind == 'list' %}{% set tag = 'ol' if b.numbered else 'ul' %}<{{ tag }}{% if b.numbered and b.start > 1 %} start="{{ b.start }}"{% endif %} style="font:400 {{ size }}px/1.55 {{ t }};color:#2B2A24;margin:12px 0 0;padding:0 0 0 22px;">{% for x in b['items'] %}<li style="margin:0 0 8px;">{{ x }}</li>{% endfor %}</{{ tag }}>
+{%- elif b.kind == 'sources' %}<div style="font:400 13px/1.6 {{ t }};color:{{ mute }};margin:4px 0 0;">{% for x in b['items'] %}{{ x }}{{ ' &nbsp;|&nbsp; '|safe if not loop.last }}{% endfor %}</div>
+{%- else %}{{ para(b.html, size=size) }}{% endif -%}
+{%- endfor -%}
+{%- endmacro -%}
 {%- macro actions(i, full=false) -%}
 <div style="margin-top:16px;">
 {%- if link(i,'tickets') %}{{ btn(link(i,'tickets'), 'Get tickets') }}{% endif -%}
@@ -22,10 +33,10 @@
 {%- if link(i,'template') %}{{ btn(link(i,'template'), 'Use the template') }}{% endif -%}
 </div>
 {%- endmacro -%}
-{%- macro foot(i) -%}
+{%- macro foot(i, listed=false) -%}{%- set own = i.source_name and i.source_url and not (listed and '## Sources' in i.body) -%}
 <div style="font:400 13px/1.5 {{ t }};color:{{ mute }};margin-top:8px;">
-{%- if i.source_name and i.source_url %}Source: <a href="{{ i.source_url }}" style="color:{{ mute }};">{{ i.source_name }}</a>{% endif -%}
-{%- if less(i) %}{% if i.source_name and i.source_url %} &nbsp;|&nbsp; {% endif %}<a href="{{ less(i) }}" style="color:{{ mute }};">Less like this</a>{% endif -%}
+{%- if own %}Source: <a href="{{ i.source_url }}" style="color:{{ mute }};">{{ i.source_name }}</a>{% endif -%}
+{%- if less(i) %}{% if own %} &nbsp;|&nbsp; {% endif %}<a href="{{ less(i) }}" style="color:{{ mute }};">Less like this</a>{% endif -%}
 </div>
 {%- endmacro -%}
 {%- macro photo(i) -%}
@@ -42,7 +53,7 @@
 <div style="margin-top:16px;">{{ btn(ad_link(ad), ad.button or 'Learn more') }}</div>
 </td></tr>
 {%- endmacro -%}
-{%- macro card(p, style) -%}
+{%- macro card(p, style, full=false) -%}
 {%- set i = p.item -%}
 {%- if p.teaser -%}
 {{ h(i.title, 22) }}{{ para('This one is for Front Row members.', mute, 15) }}
@@ -50,9 +61,9 @@
 <a href="{{ link(i,'tickets') or link(i,'read') }}" style="font:700 17px/1.35 {{ t }};color:{{ ink }};">{{ i.title }}</a>{{ meta(i) }}
 {%- else -%}
 {{ photo(i) }}<a href="{{ link(i,'read') }}" style="text-decoration:none;">{{ h(i.title, 28 if style == 'feature' else 24) }}</a>{{ meta(i) }}
-{%- if style == 'feature' and i.body %}{% for x in paragraphs(i.body) %}{{ para(x) }}{% endfor %}{% else %}{{ para(i.summary_short, size=16) }}{% endif %}
+{%- if full and i.body %}{{ story(i.body) }}{% else %}{{ para(i.summary_short, size=16) }}{% if i.body %}<p style="margin:10px 0 0;"><a href="{{ link(i,'read') }}" style="font:700 15px/1.4 {{ t }};color:#17624A;">Read the full story</a></p>{% endif %}{% endif %}
 {%- for e in p.extras %}<div style="margin-top:10px;"><a href="{{ link(e,'read') }}" style="font:600 15px/1.4 {{ t }};color:{{ ink }};">{{ e.title }}</a></div>{% endfor %}
-{{ actions(i) }}{{ foot(i) }}
+{{ actions(i) }}{{ foot(i, full) }}
 {%- endif -%}
 {%- endmacro -%}
 <!DOCTYPE html>
@@ -105,18 +116,18 @@
 {% if i.media_credit %}<div style="font:400 12px/1.4 {{ t }};color:#A6A396;margin-top:14px;">Photo: {{ i.media_credit }}</div>{% endif %}
 </td></tr>
 {% if issue.intro %}<tr><td style="padding:28px 44px;background:#17624A;" class="pad">{% for x in paragraphs(issue.intro) %}<p style="font:500 18px/1.55 {{ t }};color:#FFFFFF;margin:{{ '0' if loop.first else '12px 0 0' }};">{{ x }}</p>{% endfor %}{% if editor %}<p style="font:800 22px/1 {{ d }};color:#E3B23C;margin:18px 0 0;">{{ editor }}</p>{% endif %}</td></tr>{% endif %}
-<tr><td style="padding:22px 44px 34px;" class="pad">{% for x in paragraphs(i.body) %}{{ para(x) }}{% endfor %}{{ actions(i) }}{{ foot(i) }}</td></tr>
+<tr><td style="padding:22px 44px 34px;" class="pad">{{ story(i.body) }}{{ actions(i) }}{{ foot(i, true) }}</td></tr>
 {% elif s.style == 'action' %}
 {% if part.issue.intro %}<tr><td style="padding:28px 44px 0;" class="pad">{{ para(part.issue.intro, size=18) }}</td></tr>{% endif %}
 <tr><td style="padding:30px 44px 6px;" class="pad">{{ h(s.title, 34) }}</td></tr>
 {% for p in s.picks %}<tr><td style="padding:18px 44px;" class="pad"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td width="64" valign="top" style="font:900 58px/.9 {{ d }};color:#17624A;">{{ loop.index }}</td>
-<td valign="top">{{ h(p.item.title, 25) }}<div style="font:700 14px/1.4 {{ t }};color:{{ mute }};margin-top:4px;">{{ p.item.effort_minutes }} minutes</div>{% for x in paragraphs(p.item.body or p.item.summary_short) %}{{ para(x, size=16) }}{% endfor %}{{ actions(p.item) }}{{ foot(p.item) }}</td>
+<td valign="top">{{ h(p.item.title, 25) }}<div style="font:700 14px/1.4 {{ t }};color:{{ mute }};margin-top:4px;">{{ p.item.effort_minutes }} minutes</div>{{ story(p.item.body or p.item.summary_short, 16) }}{{ actions(p.item) }}{{ foot(p.item, true) }}</td>
 </tr></table></td></tr>{% endfor %}
 {% else %}
 {% if loop.first and part.issue and part.issue.intro %}<tr><td style="padding:28px 44px 0;" class="pad">{{ para(part.issue.intro, size=18) }}</td></tr>{% endif %}
 <tr><td style="padding:30px 44px 4px;" class="pad">{% if s.title %}{{ h(s.title, 34) }}<div style="height:4px;width:56px;background:{{ accent }};margin-top:12px;"></div>{% endif %}</td></tr>
-{% for p in s.picks %}<tr><td style="padding:{{ '9px' if s.style == 'line' else '18px' }} 44px;" class="pad">{{ card(p, s.style) }}</td></tr>{% endfor %}
+{% for p in s.picks %}<tr><td style="padding:{{ '9px' if s.style == 'line' else '18px' }} 44px;" class="pad">{{ card(p, s.style, s.full) }}</td></tr>{% endfor %}
 {% endif %}
 {% if loop.index == (1 if part.sections|length < 3 else 2) and part == parts[0] and ads.mid %}{{ adcard(ads.mid) }}{% endif %}
 {% endfor %}

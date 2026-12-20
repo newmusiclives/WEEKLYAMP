@@ -48,6 +48,12 @@
 .net-top { background: #15140F; color: #F1F0EC; padding-block: clamp(40px, 7vw, 84px); }
 .net-top h1 { color: #F1F0EC; } .net-top .lede { color: #D8D5CA; margin-top: 18px; } .net-when { color: #E3B23C; font-weight: 700; margin-top: 14px; }
 .net-body { padding-block: 40px 64px; } .net-body > p { font-size: 1.14rem; line-height: 1.7; margin-bottom: 1.1em; }
+.net-body h2 { font-size: clamp(1.7rem, 3vw, 2.1rem); line-height: 1.08; margin: 1.5em 0 .5em; }
+.net-body > ul, .net-body > ol { font-size: 1.14rem; line-height: 1.6; padding-left: 1.3em; margin: 0 0 1.2em; } .net-body li { margin-bottom: .5em; }
+.net-body > ul { list-style: disc; } .net-body > ol { list-style: decimal; }
+.net-body blockquote { border-left: 4px solid #E3B23C; padding: 2px 0 2px 20px; margin: 1.5em 0; font-size: 1.28rem; line-height: 1.5; } .net-body cite { display: block; font-style: normal; font-size: .95rem; color: var(--muted); margin-top: 6px; }
+.net-body > .net-big { font-family: var(--display, "Big Shoulders Display"), sans-serif; font-weight: 800; font-size: 1.75rem; line-height: 1.15; color: #17624A; margin: 1em 0; }
+.net-body > h3.net-src { font-size: .95rem; margin: 2em 0 .4em; } .net-body > ul.net-src { font-size: .95rem; color: var(--muted); }
 .net-body figure { margin: 0 0 28px; } .net-body img { width: 100%; } .net-body figcaption { font-size: .85rem; color: var(--muted); margin-top: 6px; }
 .net-actions { display: flex; flex-wrap: wrap; gap: 10px; } .net-body > .fine { font-size: .92rem; }
 .net-shows { list-style: none; margin: 0; padding: 0; }

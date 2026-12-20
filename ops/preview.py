@@ -1,10 +1,14 @@
-"""Open the whole new DISPATCH on this computer, every new feature on, with sample data.
+"""Open the whole new DISPATCH on this computer, every new feature on, with full sample issues.
 
     python3 ops/preview.py [folder]      then http://127.0.0.1:8017
 
 It builds its own throwaway database in `folder`, never the real one, skips the
-login, listens only to this computer and cannot send email. Everything in it is
-invented except the Johnny Cash story, so every page says so.
+login, listens only to this computer and cannot send email.
+
+The stories in ops/preview_content/ and the Tucson shows below are real, each
+with its sources, gathered on December 20, 2026. Readers, sponsors, numbers and
+anything marked "sample" are invented, and every page says so. The show dates
+run out in late January 2027; after that, put new ones in SHOWS.
 """
 
 import os
@@ -38,34 +42,43 @@ NOW = datetime.now(timezone.utc)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row", "daily_action")
 
-CASH = """Cash traditionally began his concerts by introducing himself with "Hello, I'm Johnny Cash."
-
-He was one of the most famous men in American music. Everybody in the room knew exactly who he was. He told them anyway.
-
-And the name itself was a choice. He was born J. R. Cash in Kingsland, Arkansas, in 1932. His mother wanted John, his father wanted Ray, so they settled on the initials. The Air Force wouldn't accept initials as a first name, so he became John R. Cash. In 1955, signing with Sun Records, he began using the name Johnny Cash.
-
-Then came January 13, 1968. Folsom State Prison. Before Cash walked out, the MC, Hugh Cherry, told the inmates not to cheer until Cash introduced himself. They obliged.
-
-The band had rehearsed for two days beforehand. One focus was learning "Greystone Chapel," a song written by a Folsom inmate named Glen Sherley. Cash ended both shows with it. He played for that audience. Then he sang one of their own songs back to them.
-
-Say your name at your next show. At the top of the set and again before the last song. Slowly. Streams only prove a song was played. Being remembered means somebody thinks of you tomorrow."""
-
-# (title, minutes, body): the Setlist's five, and spares for next week.
-ACTIONS = [
-    ("Ask one fan how they found you", 5, "Pick one person who commented this week. Send them a short message: thank you, and how did you find my music?\n\nWrite the answer down. Ten of those tell you more than a month of stream counts."),
-    ("Put your sign-up link where people look", 10, "Open your profile on the app you use most. Make your email sign-up the first link, above the streaming ones.\n\nSay what they get: \"New songs first, one email a month.\""),
-    ("Pitch one venue with one line", 15, "Choose a room you could honestly half fill. Find who books it. Write three sentences: who you are, how many people came last time, and the dates you want."),
-    ("Play a request back", 10, "Find the last song somebody asked you for. Film a verse on your phone. Post it and say who asked."),
-    ("Write the next line", 20, "Open the song you left unfinished. Add one line. Not a verse. One line, then close the notebook."),
-    ("Say your name on stage", 5, "Once at the top of the set, once before the last song. Practise it out loud now."),
-    ("Price your merch table", 15, "Write every price on one card, big enough to read from six feet. Put a card reader next to it."),
-    ("Thank the sound engineer by name", 5, "Find out their name before load-in. Use it from the stage."),
-    ("Send your set list to three fans", 10, "Ask what they'd swap. They'll come to see if you listened."),
-    ("Record one voice memo", 10, "One idea, no edits, dated. Put it in a folder you'll open on Friday."),
+CONTENT = ROOT / "ops" / "preview_content"
+# The newest core pick wins a tie, so each line runs from first choice to last.
+STORIES = ("cash", "streamed", "easy-to-keep", "made-to-stick", "tomorrow", "sugar-lime-blue", "sufjan", "kings-of-leon", "wu-tang", "resale", "ai-remix",
+           "tucson-rooms", "tucson-festivals", "distrokid", "suno", "free-slot", "noise", "survey", "umg", "spotify-q3", "drusky", "roadmap", "portland",
+           "a-search", "a-one-name", "a-thank", "a-stage", "a-qr", "b-number", "b-straw", "b-chord", "b-profile", "b-ten")
+DICE, RIALTO, FOX = "https://link.dice.fm/", "https://www.rialtotheatre.com/tm-event/", "https://foxtucson.com/event/"
+# (when, title, artist, room, genre, price, tickets, what it is)
+SHOWS = [
+    ("2026-12-18T19:00", "The Mark Wood Trans-Siberian Experience", "Mark Wood", "Rialto Theatre", "Rock", "", RIALTO + "the-mark-wood-trans-siberian-experience-rialto-theatre/", "Holiday rock at full volume, with reserved seats. Doors at six."),
+    ("2026-12-19T20:00", "A Winter's Evening with Ryanhood", "Ryanhood", "Rialto Theatre", "Folk", "$27 to $49.50", RIALTO + "a-winters-evening-with-ryanhood-rialto-theatre/", "Tucson's own acoustic duo come home for their holiday show, built on their record On Christmas. An evening with, so no opener. Doors at seven."),
+    ("2026-12-19T19:30", "Jose Hernandez' Merry-Achi Christmas", "Mariachi Sol de Mexico", "Fox Tucson Theatre", "Latin", "", FOX + "jose-hernandez/", "A fifth-generation mariachi and his band, with holiday music from Europe, the US and Latin America. Dancers from Viva Performing Arts join in."),
+    ("2026-12-20T14:30", "A Charlie Brown Christmas, live", "Arthur Vint, Angelo Versace, Scott Black", "The Century Room", "Jazz", "Sold out", DICE + "pc535b15fb8e", "Vince Guaraldi's 1965 album, played start to finish by a local trio. All four sittings have sold out, so this one is for next year's calendar."),
+    ("2026-12-21T18:30", "Ellington's Nutcracker Suite", "Century Jazz Orchestra", "The Century Room", "Jazz", "", DICE + "Ne95fb17eca8", "Seventeen players and the Duke Ellington and Billy Strayhorn version of Tchaikovsky. Two sittings, 6:30 and 8:30."),
+    ("2026-12-22T19:30", "Dom Flemons, with Leila Lopez", "Dom Flemons", "191 Toole", "Folk", "$24 to $33", RIALTO + "dom-flemons-191-toole/", "Seated, 21 and over. Doors at seven."),
+    ("2026-12-22T19:30", "First Round", "Laura Jean", "Club Congress", "Singer-Songwriter", "Free", DICE + "Ydf79483db63", "Songwriters play a tune written in four days from a prompt pulled out of a hat. Seven writers this month. All ages."),
+    ("2026-12-23T18:30", "Feliz Navidad with Feliz Torralba", "Feliz Torralba", "The Century Room", "Jazz", "$20 to $30", DICE + "k839fb535598", "Christmas songs where jazz meets Latin music, in 70 minutes. Two sittings."),
+    ("2026-12-23T19:30", "New Misphoria's holiday show", "New Misphoria", "Club Congress", "Punk", "$5 to $20", DICE + "R9475df4dbe6", "The fourth annual one, with Kaity and thankyoumaxo. Games, prizes, ugly sweaters encouraged. All ages."),
+    ("2026-12-24T18:30", "'Twas the Jam Before Christmas", "Max Goldschmid", "The Century Room", "Jazz", "$10 to $15", DICE + "o83481114523", "A short set from the house band, then an open jam. Musicians who sit in get in free."),
+    ("2026-12-26T18:30", "Benny Benack III: The Prince of Cool", "Benny Benack III", "The Century Room", "Jazz", "$30 to $40", DICE + "ca7409a240a3", "The trumpeter and singer plays a night for Chet Baker, part of a run at the Century Room. Two sittings, 6:30 and 8:30."),
+    ("2026-12-27T16:30", "Juniper Djinn", "Juniper Djinn", "The Century Room", "Jazz", "$10 to $20", DICE + "Sd072ac0246a", "A Bisbee duo who mix early American jazz, waltzes and Balkan folk, with a clarinet out front. An early show, so you can be home for dinner."),
+    ("2026-12-27T18:30", "Jazz Jam with Benny Benack III", "Benny Benack III", "The Century Room", "Jazz", "$10 to $15", DICE + "U08f8f9f31a3", "The Sunday jam with a guest in the front line. Runs until 9:30."),
+    ("2026-12-29T18:30", "Tucson Jazz Institute alumni reunion", "Tucson Jazz Institute", "The Century Room", "Jazz", "$20 to $30", DICE + "I2c56bc482cc", "Players who learned here come home for a night. Two sittings."),
+    ("2026-12-31T20:00", "The Allman Betts Band", "The Allman Betts Band", "Fox Tucson Theatre", "Rock", "$70 to $128", FOX + "allman-betts-2026/", "New Year's Eve at the Fox."),
+    ("2026-12-31T20:00", "New Year's Eve at R Bar", "Beth Goodfellow, Vivi, Space Travelers Union", "R Bar", "Indie", "Free", RIALTO + "nye-with-beth-goodfellow-vivi-space-travelers-union-r-bar/", "Three acts, no cover, 21 and over."),
+    ("2027-01-02T18:30", "Straight Up! plays Wes Montgomery", "Straight Up!", "The Century Room", "Jazz", "$25 to $35", DICE + "oe71246d41e5", "A Brooklyn guitar trio and saxophonist Nick Hempton take on the songs of a 1962 record, Full House."),
+    ("2027-01-16T20:00", "The Mountain Goats, solo", "The Mountain Goats", "Rialto Theatre", "Indie", "", RIALTO + "the-mountain-goats-rialto-theatre/", "John Darnielle on his own. Standing. Doors at seven."),
+    ("2027-01-23T20:00", "Trombone Shorty & Orleans Avenue", "Trombone Shorty", "Fox Tucson Theatre", "Funk", "$70 to $174", FOX + "trombone-shorty-2027/", "The big night of the Tucson Jazz Festival."),
 ]
-BANDS = [("The Paper Lanterns", "Folk"), ("Dry River Choir", "Americana"), ("Marlo Vance", "Soul"), ("Night Bus Home", "Indie"), ("Copper & Pine", "Country"),
-         ("Delia Roan", "Blues"), ("Static Orchard", "Rock"), ("Juno Field", "Pop"), ("Los Faroles", "Latin"), ("Tin Roof Radio", "Rock"), ("Ada Quill", "Jazz"), ("Low Desert Hum", "Electronic")]
-ROOMS = ["The Saguaro Room", "Half Moon Hall", "Fourth Street Social", "The Tin Cup"]
+BAND, HALL = "The Paper Lanterns (sample)", "Half Moon Hall (sample)"
+GENRES = ("Folk", "Americana", "Soul", "Indie", "Country", "Blues", "Rock", "Pop", "Latin", "Jazz", "Electronic")
+
+
+def read_story(name):
+    head, body = (CONTENT / f"{name}.md").read_text(encoding="utf-8").split("\n\n", 1)
+    f = dict(line.split(": ", 1) for line in head.splitlines())
+    links = {k: f.pop(k) for k in ("support", "listen", "act") if k in f}
+    return {**f, "body": body.strip(), "links": links, "scope": "local" if f.get("city") else "national"}
 
 
 class Nowhere:
@@ -83,7 +96,7 @@ def build(repo, config):
     cities.save_city(repo, name="Tucson", timezone="America/Phoenix", state="live", masthead="This Weekend in Tucson", operator_name="Sample Operator",
                      operator_email="operator@example.com", price_list="Top slot $150 a week. Middle $100. Bottom $60.")
     cities.save_city(repo, name="Santa Fe", timezone="America/Denver", state="warm-up", operator_name="", operator_email="")
-    city = {"city": "tucson", "scope": "local"}
+    cities.save_city(repo, name="Sampleville", timezone="America/Phoenix", state="setup", operator_name="", operator_email="")
     far = (TODAY + timedelta(days=60)).isoformat()
 
     def add(approve=True, source="staff", **f):
@@ -92,62 +105,59 @@ def build(repo, config):
             raise SystemExit(f"{f['title']}: {why}")
         return i
 
-    links = {"listen": "https://example.com/listen", "support": "https://example.com/support"}
-    lead = add(type="story", title="Hello, I'm Johnny Cash", artist_names="Johnny Cash", genres="Country", core_pick=1, body=CASH, expiry=far,
-               summary_short="He told every room his name. Then he gave them reasons to keep it.", source_name="",
-               media_credit="CBS Television, public domain, via Wikimedia Commons",
-               media_url="https://commons.wikimedia.org/wiki/Special:FilePath/Johnny_Cash_1977.jpg?width=1280")
-    for n, week in ((0, -7), (4, 0), (8, 7)):
-        for k in range(4):
-            name, genre = BANDS[n + k]
-            add(type="release", title=f"{name} release a new {'album' if k % 2 else 'single'}", artist_names=name, genres=genre, core_pick=int(k != 3), expiry=far,
-                featured=int(k == 0), links=links, summary_short="Recorded live in one room, over two nights.",
-                body="Sample feature. The real one is written from the artist's own words and checked against its sources.\n\nIt says who they are, what the record is about, and gives readers one button: support the artist.")
-    for d in range(-6, 13):
-        for k in range(2):
-            (name, genre), room = BANDS[(d * 2 + k) % len(BANDS)], ROOMS[(d + k * 2) % 4]
-            day = TODAY + timedelta(days=d)
-            if day.weekday() >= 3:
-                i = add(False, source="connect", type="show", title=f"{name} at {room}", artist_names=name, venue_name=room, genres=genre, core_pick=int(k == 0),
-                    event_start=f"{day}T{19 + k}:30", price=f"${10 + 5 * k}", summary_short=f"{genre} night. Doors an hour before.",
-                    links={"tickets": "https://example.com/tickets", "listen": "https://example.com/listen"}, **city)
-                pool.update_item(repo, i, {"status": "approved", "review_reason": ""})      # last week's shows are past approving
-    for t, s in (("The Tin Cup adds an all-ages Sunday", "Doors at four, last song by eight."), ("Half Moon Hall has a new booker", "Local openers get first call for spring."),
-                 ("A street-long open mic returns in January", "Eleven doors, one sign-up sheet.")):
-        add(type="venue news", title=t, summary_short=s, body=s, expiry=far, audience="fan,venue,industry", **city)
-    for t, s, a in (("Four rooms sold out on a Tuesday. Here's what they share", "Early shows, one genre a night, and a list they own.", "venue,industry"),
-                    ("The fan list is the new demo", "Three bookers on what they ask for first.", "industry,venue,artist"), ("Why the second show matters more", "First nights bring friends. Second nights bring fans.", "fan,artist,industry")):
-        add(type="story", title=t, summary_short=s, body=s + "\n\nSample story, to show the shape of the page.", expiry=far, audience=a, core_pick=1)
-    for t in ("Support slots open for spring", "Showcase applications close soon"):
-        add(type="opportunity", title=t, summary_short="Who it suits, what it pays, and how to apply.", expiry=far, audience="industry,artist,venue", links={"act": "https://example.com/apply"})
-    for t, m, b in ACTIONS:
-        add(type="action", core_pick=1, title=t, effort_minutes=m, body=b, summary_short=b.split("\n")[0][:150], audience="artist", genres="Closer" if "line" in t else "", source_name="")
-    add(type="story", title="Backstage with The Paper Lanterns", summary_short="The set list, and the song that didn't make it.", artist_names="The Paper Lanterns", paid_only=1, core_pick=1, expiry=far)
-    i = add(False, source="artist", type="release", title="Night Bus Home announce an EP", artist_names="Night Bus Home", genres="Indie", expiry=far, summary_short="Sent in by the artist. One in ten gets a spot check, and this is one.")
+    made = {}
+    for n, name in enumerate(STORIES):
+        made[name] = add(expiry=far, core_pick=1, **{"source_name": "", **read_story(name)})
+        run(repo, "UPDATE pool_items SET created_at = ? WHERE id = ?", (str(NOW.replace(tzinfo=None) - timedelta(days=8, minutes=n))[:19], made[name]))
+    lead = made["cash"]
+    for n, (when, title, who, room, genre, price, link, what) in enumerate(SHOWS):
+        host = {"link.dice.fm": "Hotel Congress", "www.rialtotheatre.com": "Rialto Theatre", "foxtucson.com": "Fox Tucson Theatre"}[link.split("/")[2]]
+        i = add(False, type="show", title=title, artist_names=who, venue_name=room, genres=genre, core_pick=1, event_start=when, price=price, body=what, audience="fan",
+                summary_short=" ".join(what.split()[:25]), links={"tickets": link}, source_name=host, source_url="https://hotelcongress.com/calendar/" if "dice" in link else link, city="tucson", scope="local")
+        pool.update_item(repo, i, {"status": "approved", "review_reason": ""})              # this week's may already be over
+        run(repo, "UPDATE pool_items SET created_at = ? WHERE id = ?", (str(NOW.replace(tzinfo=None) - timedelta(days=8, hours=2, minutes=n))[:19], i))
+
+    # The artist and venue letters need an owner who signs them off, so theirs are made up.
+    add(type="release", title="The Paper Lanterns have a new single", artist_names=BAND, genres="Folk", expiry=far, audience="fan", links={"listen": "https://example.com/listen", "support": "https://example.com/support"},
+        summary_short="A sample of an artist's own letter. The band is invented.",
+        body="Hello from the van.\n\nThe new single is called \"Borrowed Coats.\" We recorded it in one room over two nights, all of us playing at once, and kept the take where the chair creaks.\n\n"
+             "It started as a joke about the coat rack at our first regular gig. By the second verse it wasn't a joke. It's about the people who lend you things when you can't give anything back.\n\n"
+             "## What we'd love from you\n\n- Play it once, all the way through, with the lights off.\n- Tell one person who'd like it.\n- Come and say hello at the show. We remember names.\n\nThank you for reading these. We write them ourselves.")
+    run(repo, "UPDATE pool_items SET created_at = '2026-11-01 09:00:00' WHERE title LIKE 'The Paper Lanterns have%'")      # below the real stories
+    for days, title in ((6, "The Paper Lanterns play Half Moon Hall"), (13, "Open mic at Half Moon Hall"), (20, "Songwriters in the round")):
+        add(type="show", title=title, artist_names=BAND if days == 6 else "", venue_name=HALL, genres="Folk", event_start=f"{TODAY + timedelta(days=days)}T19:30", price="$10", audience="fan",
+            summary_short="A sample listing. The band and the room are invented.", links={"tickets": "https://example.com/tickets"}, city="sampleville", scope="local")
+    add(type="story", title="Backstage with The Paper Lanterns", summary_short="A sample members' story: the set list, and the song that didn't make it.", artist_names=BAND, paid_only=1, core_pick=1, expiry=far, audience="fan")
+    i = add(False, source="artist", type="release", title="Night Bus Home (sample) announce an EP", artist_names="Night Bus Home (sample)", genres="Indie", expiry=far, summary_short="Sent in by the artist. One in ten gets a spot check, and this is one.")
     pool.update_item(repo, i, {"status": "review", "review_reason": "Spot check: one in ten."})
-    bad = add(False, source="research", type="story", title="A tour story the checker stopped", summary_short="Drafted by AI; one figure isn't in the source.", source_url="https://example.com/a", expiry=far)
+    bad = add(False, source="research", type="story", title="A tour story the checker stopped (sample)", summary_short="Drafted by AI; one figure isn't in the source.", source_url="https://example.com/a", expiry=far)
     pool.update_item(repo, bad, {"review_reason": "Unverified: 48,213 tickets"})
 
-    for kind, name, color in (("artist", "The Paper Lanterns", "#7A3B2E"), ("venue", "Half Moon Hall", "#24405E")):
-        run(repo, "INSERT INTO owner_letters (kind, ref, name, token, city, active, first_approved, color, send_day, question) VALUES (?, ?, ?, ?, 'tucson', 1, 1, ?, 4, ?)",
+    for kind, name, color in (("artist", BAND, "#7A3B2E"), ("venue", HALL, "#24405E")):
+        run(repo, "INSERT INTO owner_letters (kind, ref, name, token, city, active, first_approved, color, send_day, question) VALUES (?, ?, ?, ?, 'sampleville', 1, 1, ?, 4, ?)",
             (kind, pool.slugify(name), name, f"preview-{kind}-owner-page", color, "Which song should we open with?" if kind == "artist" else ""))
 
     q = "INSERT INTO trivia_polls (question_type, question_text, options_json, correct_option_index, explanation, edition_slug, status) VALUES (?, ?, ?, ?, ?, ?, ?)"
-    run(repo, q, ("trivia", "Which inmate wrote the song Johnny Cash closed both Folsom shows with?", '["Hugh Cherry", "Glen Sherley", "Peter La Farge"]', 1, "Sample quiz. Source: https://example.com/source", "magazine", "active"))
+    run(repo, q, ("trivia", "Which inmate wrote the song Johnny Cash closed both Folsom shows with?", '["Hugh Cherry", "Glen Sherley", "Peter La Farge"]', 1, "Glen Sherley wrote Greystone Chapel. Source: https://en.wikipedia.org/wiki/At_Folsom_Prison", "magazine", "active"))
     run(repo, q, ("poll", "How did you find the last artist you paid to see?", '["A friend", "A support slot", "A playlist", "The venue"]', -1, "", "magazine", "active"))
     run(repo, q, ("poll", "What gets you out on a weeknight?", '["An early finish", "A cheap ticket", "A friend asking"]', -1, "", "magazine", "closed"))
 
+    from weeklyamp.network.editions import save_settings
+    save_settings(repo, {"limits": {"magazine": 8, "venue": 5}})     # five of the Magazine's stories are long reads
+
     random.seed(7)
+    band, hall = pool.slugify(BAND), pool.slugify(HALL)
+    liked = ("sugar-lime-blue", "sufjan-stevens", "kings-of-leon", "ryanhood", band)
     people = []
     for k in range(48):
         home = ("magazine", "fan", "artist", "venue", "industry")[(0, 0, 1, 1, 2, 2, 3, 4)[k % 8]]
-        src, ref = (("website", ""), ("artist", "the-paper-lanterns"), ("venue", "half-moon-hall"), ("city", "tucson"))[k % 4]
-        i, _ = rd.sign_up(repo, email=f"reader{k}@example.com", city="tucson" if k % 3 else "", home=home, genres=[BANDS[k % 12][1]], source=src, source_ref=ref, zone="America/Phoenix")
+        src, ref = (("website", ""), ("artist", band), ("venue", hall), ("city", "tucson"))[k % 4]
+        i, _ = rd.sign_up(repo, email=f"reader{k}@example.com", city="tucson" if k % 3 else "", home=home, genres=[GENRES[k % 11]], source=src, source_ref=ref, zone="America/Phoenix")
         if k % 4 == 0:
             rd.set_editions(repo, i, list(dict.fromkeys([home, "magazine", "fan" if k % 3 else "artist"])))
         if k % 5 == 0:
-            rd.sign_up(repo, email=f"reader{k}@example.com", letter="letter:artist:the-paper-lanterns", source="artist", source_ref="the-paper-lanterns")
-        rd.follow(repo, i, "artist", pool.slugify(BANDS[k % 12][0]))
+            rd.sign_up(repo, email=f"reader{k}@example.com", letter=f"letter:artist:{band}", source="artist", source_ref=band)
+        rd.follow(repo, i, "artist", liked[k % 5])
         people.append(i)
         run(repo, "INSERT INTO trivia_poll_votes (trivia_poll_id, subscriber_id, selected_option_index) VALUES (3, ?, ?)", (i, (0, 0, 1, 2, 2, 2)[k % 6]))
 
@@ -161,13 +171,17 @@ def build(repo, config):
     sponsors.book(repo, starts_on=first, ends_on=(MONDAY + timedelta(days=13)).isoformat(), link="https://example.com", sponsor_name="Sample Studio", category="studio", edition="artist",
                   position="mid", cities="tucson", price_cents=8000, headline="Half-day rates for first recordings")
 
-    words = {"magazine": ("Hello, I'm Johnny Cash", "How do you make yourself impossible to forget? Cash had an answer. And it wasn't luck."),
-             "fan": ("Your weekend, sorted", "Three shows worth leaving the house for, and one new name."), "artist": ("Five things, about an hour", "Do them in order. The last one is the fun one."),
-             "industry": ("Who's drawing, who's booking", "The week in five minutes."), "venue": ("What filled the room", "One idea to steal, and who's free to play.")}
+    words = {
+        "magazine": ("Hello, I'm Johnny Cash", "Streams prove a song was played. They don't prove anyone will think of you tomorrow.\n\nSo this week is about being remembered. We start with the man who told every room his name, long after every room knew it. Then we get practical: a seven-day plan, a test you can run with ten friends, and one book worth your pencil.\n\nIf you only do one thing this week: at your next show, talk to one person you don't know. Ask their name. Tell them yours. Write it down before you pack up."),
+        "fan": ("Ryanhood come home, and a Christmas mariachi", "It's the last weekend before Christmas, and downtown Tucson has a show for everybody you're related to. Here's who's playing, one band you may not know yet, and a few things to read while the oven's on."),
+        "artist": ("Five things, about an hour and a half", "This week is for being found. Start by looking yourself up, finish by giving people somewhere to leave their name. In between, thank three of the ones who already did. None of it costs anything."),
+        "industry": ("DistroKid answers Universal", "Two court files moved this month, and both will reach people who aren't named in them. After those: what 77 independent rooms want from agents, and how to read two big sets of results. Every figure has its source underneath."),
+        "venue": ("Does free music pay? And 55 decibels at the fence", "Two questions every small room gets sooner or later: is the free afternoon slot worth it, and how loud is too loud? A village in New Mexico has just put a number on the second one. Also: four ideas from a promoter with 500 shows a year, and what independent rooms told agents they need.")}
+    later = {"magazine": "Next week's Magazine (draft)", "fan": "Christmas weekend in Tucson", "artist": "Next week's five (draft)", "industry": "Next week's Brief (draft)", "venue": "Next week's Venue Edition (draft)"}
     for e in EDITIONS.values():
         for week in (0, 7):
             day = MONDAY + timedelta(days=e.weekday + week)
-            run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, lead_item_id) VALUES (?, ?, ?, ?, ?)", (e.slug, day.isoformat(), *words[e.slug], lead if e.slug == "magazine" else 0))
+            run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, lead_item_id) VALUES (?, ?, ?, ?, ?)", (e.slug, day.isoformat(), *(words[e.slug] if not week else (later[e.slug], "")), lead if e.slug == "magazine" else 0))
             i = one(repo, "SELECT id FROM network_issues ORDER BY id DESC LIMIT 1")["id"]
             if week == 0 and day <= TODAY:
                 bad = sending.approve_issue(repo, i, "Sample Editor", datetime.combine(day - timedelta(days=1), datetime.min.time(), timezone.utc))
@@ -195,7 +209,7 @@ def serve(config):
     security.get_actor = network_admin.get_actor = lambda request: team.OWNER
     app = create_app()
     note = (b'<div style="background:#B3261E;color:#fff;font:600 14px/1.4 sans-serif;padding:8px 16px;text-align:center">'
-            b'Preview on this computer. Artists, venues, shows, sponsors and numbers are invented samples. No email can send. '
+            b'Preview on this computer. The stories and Tucson shows are real, with their sources. Sponsors, readers, numbers and anything marked sample are invented. No email can send. '
             b'<a href="/" style="color:#fff">Site</a> &nbsp; <a href="/admin/network" style="color:#fff">Admin</a></div>')
 
     async def labelled(scope, receive, send):

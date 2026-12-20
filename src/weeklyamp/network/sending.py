@@ -126,7 +126,7 @@ def slots_for(reader: dict, now: datetime, issues: dict, letters: list[dict], se
     gap = timedelta(hours=int(settings["min_gap_hours"]))
     out = []
 
-    def add(key, edition, day, hour, limit, priority, letter=None):
+    def add(key, edition, day, hour, limit, priority, letter=None, lead=0):
         at = (monday + timedelta(days=day)).replace(hour=hour)
         if len(reader["quiet_days"]) < 7:
             while at.weekday() in reader["quiet_days"]:
@@ -134,14 +134,15 @@ def slots_for(reader: dict, now: datetime, issues: dict, letters: list[dict], se
         if reader["last_sent"]:
             at = max(at, reader["last_sent"] + gap)
         if key not in reader["sent_slots"] and earliest <= at < monday + timedelta(days=7):
-            out.append(Slot(key, edition, at, limit, priority, letter))
+            out.append(Slot(key, edition, at, limit, priority, letter, lead))
 
     for day in range(-3, 7):
         date_ = (monday + timedelta(days=day)).date()
         for slug in reader["editions"]:
             ed = EDITIONS[slug]
             if ed.weekday == date_.weekday() and (slug, date_.isoformat()) in issues and slug not in settings["paused_editions"]:
-                add(f"{slug}:{date_}", slug, day, ed.hour, item_limit(ed, settings), HOME if slug == reader["home_edition"] else ADDED)
+                add(f"{slug}:{date_}", slug, day, ed.hour, item_limit(ed, settings), HOME if slug == reader["home_edition"] else ADDED,
+                    lead=issues[(slug, date_.isoformat())]["lead_item_id"] or 0)
         for x in letters:
             if x["send_day"] == date_.weekday() and letter_list(x) in reader["consents"]:
                 add(f"letter-{x['id']}:{date_}", "letter", day, x["send_hour"], 8,
@@ -313,7 +314,7 @@ def web_issue(repo, config, issue: dict, city: str = "", now: Optional[datetime]
     live = bool(city) and bool(one(repo, "SELECT id FROM city_records WHERE slug = ? AND state = 'live'", (city,)))
     reader = rd.blank_reader(city=city, city_live=live, home_edition=ed.slug, editions=[ed.slug])
     at = datetime.fromisoformat(issue["issue_date"]).replace(hour=ed.hour, tzinfo=reader["tz"])
-    slot = Slot(f"{ed.slug}:{issue['issue_date']}", ed.slug, at, item_limit(ed, settings), HOME)
+    slot = Slot(f"{ed.slug}:{issue['issue_date']}", ed.slug, at, item_limit(ed, settings), HOME, lead=issue["lead_item_id"] or 0)
     sends = plan(reader, candidates(repo, issue, now), [slot], {**settings, "paid_on": False}).sends
     if not sends:
         return None

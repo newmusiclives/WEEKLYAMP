@@ -58,3 +58,11 @@ Chosen while building (change any of these):
 Server settings still empty: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `DISPATCH_HOOK_SECRET`, and the email settings the Network page lists.
 
 Not built: breaking alerts (decision 8), the Magazine's lead magnet and the words of its welcome series, and sponsors' weekly reports by email (each sponsor has a live page instead).
+
+## Full-length issues (December 20, 2026)
+
+- A story body can now carry headings, quotes, lists, links and a source list. The marks are explained beside the Body box.
+- Stories print in full in the Magazine, Industry Brief, Venue Edition, Setlist and artist letters. This Weekend stays short, as the build doc says: shows, one artist in full, and links to the rest.
+- A city reader's Magazine always keeps its lead story, and local items take their half of it, not all of it.
+- Reading time is worked out at 176 words a minute, without the source lists.
+- The preview's stories (`ops/preview_content/`) are real and sourced. Its Magazine is AMP Issue 173, which the build doc says can't be published as it is: it is there to show the length and the look.

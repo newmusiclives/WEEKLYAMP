@@ -352,6 +352,47 @@ def test_a_week_of_shows_lands_once_and_the_city_issue_is_half_local(repo, cfg):
     assert len(local) * 2 >= len(fan)
 
 
+def test_a_city_readers_magazine_keeps_its_lead_and_half_its_stories(repo, cfg):
+    on(repo, "new_schedule", "mixer", "local_pool")
+    cities.save_city(repo, name="Tucson", timezone="America/Phoenix", state="live")
+    lead = item(repo, title="The lead", summary_short="lead")
+    stock(repo, 12)
+    for k in range(14):
+        item(repo, type="show", title=f"Show {k}", artist_names=f"B{k}", venue_name="V", event_start=f"2027-03-{4 + k % 2:02d}T{20 - k % 5}:00", expiry="", city="tucson", scope="local")
+    run(repo, "INSERT INTO network_issues (edition, issue_date, subject, lead_item_id) VALUES ('magazine', '2027-03-03', 'S', ?)", (lead,))
+    made = sending.web_issue(repo, cfg, one(repo, "SELECT * FROM network_issues"), "tucson", MON)
+    near = [p.item for p in made["picks"] if p.item["city"] == "tucson"]
+    assert len(made["picks"]) == 12 and len(near) == 6 and lead in [p.item["id"] for p in made["picks"]]
+    titles = re.findall(r"Show \d+", made["html"])
+    starts = {i["title"]: i["event_start"] for i in near}
+    assert [starts[t] for t in dict.fromkeys(titles)] == sorted(starts.values())
+
+
+def test_story_text_has_headings_quotes_lists_and_nothing_unsafe(repo, cfg):
+    from weeklyamp.network.render import blocks, plain
+    text = ("One line.\nNext line.\n\n## A heading\n\n> Words said.\n> \u2014 Who\n\n- **one** (1968)\n\n- two\n\n3. first\n4. second\n\n***Stop here.***\n\n"
+            "<script>x</script> [bad](javascript:alert(1)) [good](https://example.com/a?b=1&c=2\") 5 * 3 * 2\n\n## Sources\n\n- [Paper](https://example.com/p)")
+    got = blocks(text)
+    assert [b["kind"] for b in got] == ["p", "h", "quote", "list", "list", "big", "p", "label", "sources"]
+    assert got[2]["who"] == "Who" and len(got[3]["items"]) == 2 and got[4]["numbered"] and got[4]["start"] == 3
+    joined = "".join(str(b.get("html", "")) + "".join(map(str, b.get("items", []))) for b in got)
+    assert "<script" not in joined and 'href="javascript' not in joined and "5 * 3 * 2" in joined and "<b>one</b>" in joined
+    assert "##" not in plain(text) and "**" not in plain(text) and "Paper (https://example.com/p)" in plain(text)
+    assert blocks("") == [] and blocks("## ")[0]["kind"] == "p"
+
+
+def test_stories_print_in_full_except_in_this_weekend(repo, cfg):
+    on(repo, "new_schedule")
+    for k in range(4):
+        item(repo, title=f"Story {k}", body=f"Opening {k}.\n\n## Deeper {k}\n\nThe end of {k}.\n\n## Sources\n\n- [S](https://example.com/{k})")
+    for e, whole in (("industry", 4), ("fan", 1)):
+        run(repo, "INSERT INTO network_issues (edition, issue_date, subject) VALUES (?, ?, 'S')", (e, DAYS[e]))
+        made = sending.web_issue(repo, cfg, one(repo, "SELECT * FROM network_issues WHERE edition = ?", (e,)), "", MON)
+        assert sum(f"The end of {k}." in made["html"] for k in range(4)) == whole
+        assert sum(f"The end of {k}." in made["text"] for k in range(4)) == whole
+        assert made["html"].count("Read the full story") == 4 - whole
+
+
 def test_a_cancelled_show_is_pulled_and_corrected_once(repo, cfg):
     on(repo, "new_schedule", "mixer")
     i, _ = rd.sign_up(repo, email="a@x.com")

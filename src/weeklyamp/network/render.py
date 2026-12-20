@@ -7,12 +7,68 @@ import re
 from datetime import datetime
 from typing import Optional
 
+from markupsafe import Markup, escape
+
 from weeklyamp.network.editions import EDITIONS, one, rows
 from weeklyamp.network.mixer import Pick, Send, is_local
 
 
 def _paragraphs(text: str) -> list[str]:
     return [p.strip() for p in re.split(r"\n\s*\n", text or "") if p.strip()]
+
+
+def _inline(text: str, strong: str = "b", em: str = "i") -> Markup:
+    """**bold**, *italic* and [words](https://link), everything else escaped."""
+    out = str(escape(text))
+    out = re.sub(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)", r'<a href="\2" rel="noopener" style="color:#17624A;">\1</a>', out)
+    out = re.sub(r"\*\*(\S(?:[^*\n]*[^*\s])?)\*\*", rf"<{strong}>\1</{strong}>", out)
+    out = re.sub(r"(?<![*\w])\*(\S(?:[^*\n]*[^*\s])?)\*(?![*\w])", rf"<{em}>\1</{em}>", out)
+    return Markup(out.replace("\n", "<br>"))
+
+
+def blocks(text: str) -> list[dict]:
+    """A story body as blocks: 'p', 'h' (## Heading), 'quote' (> words, then
+    > — who), 'big' (***a line to stop on***), 'list' (- or 1.) and
+    'sources' (the list under ## Sources). Plain paragraphs need no marks."""
+    out: list[dict] = []
+    sources = False
+    for part in _paragraphs(text):
+        lines = [x.strip() for x in part.split("\n") if x.strip()]
+        if lines[0].startswith("## "):
+            title = lines.pop(0)[3:]
+            sources = title.lower() == "sources"
+            out.append({"kind": "label" if sources else "h", "html": _inline(title)})
+            if not lines:
+                continue
+        numbered = all(re.match(r"\d+\. ", x) for x in lines)
+        if numbered or all(x.startswith("- ") for x in lines):
+            items = [_inline(x.split(" ", 1)[1]) for x in lines]
+            if out and out[-1]["kind"] == "list" and out[-1]["numbered"] == numbered and not sources:
+                out[-1]["items"] += items             # a blank line between items doesn't restart the list
+            else:
+                out.append({"kind": "sources" if sources else "list", "numbered": numbered, "items": items,
+                            "start": int(lines[0].split(".")[0]) if numbered else 1})
+        elif all(x.startswith(">") for x in lines):
+            said = [x[1:].strip() for x in lines]
+            who = said.pop()[1:].strip() if len(said) > 1 and said[-1].startswith("—") else ""
+            out.append({"kind": "quote", "html": _inline("\n".join(said)), "who": _inline(who)})
+        elif len(lines) == 1 and re.fullmatch(r"\*\*\*[^*]+\*\*\*", lines[0]):
+            out.append({"kind": "big", "html": _inline(lines[0][3:-3])})
+        else:
+            out.append({"kind": "p", "html": _inline("\n".join(lines))})
+    return out
+
+
+def plain(text: str) -> str:
+    """A story body for the text version of an email."""
+    text = re.sub(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)", r"\1 (\2)", text or "")
+    text = re.sub(r"(?m)^(## |> ?)", "", text)
+    return re.sub(r"\*{1,3}(\S(?:[^*\n]*[^*\s])?)\*{1,3}", r"\1", text).strip()
+
+
+def _reading(text: str) -> int:
+    """Words a reader reads: not the source list, not the web addresses."""
+    return len(re.sub(r"\(https?://\S+\)", "", re.split(r"(?m)^## Sources", text or "")[0]).split())
 
 
 def _when(item: dict) -> str:
@@ -38,10 +94,14 @@ def sections(edition: str, picks: list[Pick], reader: dict, lead_id: int = 0, ci
     """Sort a send's items into its edition's fixed sections. Empty ones are dropped."""
     left = list(picks)
     out: list[dict] = []
+    # This Weekend is a quick look, so only its shows and its one artist print in full.
+    whole = edition != "fan"
 
-    def add(title: str, got: list[Pick], style: str = "card") -> None:
+    def add(title: str, got: list[Pick], style: str = "card", full: bool = whole) -> None:
         if got:
-            out.append({"title": title, "picks": got, "style": style})
+            # Shows read in date order, after any stories.
+            got = sorted(got, key=lambda p: p.item["event_start"] or "") if edition != "artist" else got
+            out.append({"title": title, "picks": got, "style": style, "full": full and style != "line"})
 
     kind = lambda *t: (lambda p: p.item["type"] in t)     # noqa: E731
     if edition == "artist":
@@ -49,15 +109,16 @@ def sections(edition: str, picks: list[Pick], reader: dict, lead_id: int = 0, ci
         return out
     if edition == "fan":
         shows = [p for p in left if p.item["type"] == "show"]
-        add("Top shows this weekend", _take(left, lambda p: p in shows[:3]))
-        add("One artist to discover", _take(left, kind("release", "story"), 1), "feature")
+        add("Top shows this weekend", _take(left, lambda p: p in shows[:3]), full=True)
+        add("One artist to discover", _take(left, lambda p: p.item["featured"] and p.item["artists"], 1) or _take(left, kind("release", "story"), 1), "feature", True)
         add("The rest of the weekend", _take(left, kind("show")), "line")
         add("Also worth your time", left)
         return out
     if edition == "industry":
         add("Who's drawing", _take(left, kind("show")))
         add("Who's booking", _take(left, kind("opportunity")))
-        add("Who's breaking", left)
+        add("Who's breaking", _take(left, kind("release")))
+        add("The business this week", left)
         return out
     if edition == "venue":
         add(f"In {city_name}" if city_name else "Near you", _take(left, lambda p: is_local(p.item, reader["city"])))
@@ -139,7 +200,7 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
     for slot, picks in send.parts:
         if slot.letter:
             parts.append({"letter": slot.letter, "name": slot.letter["name"],
-                          "sections": [{"title": "", "picks": picks, "style": "card"}]})
+                          "sections": [{"title": "", "picks": picks, "style": "card", "full": True}]})
             if slot.letter.get("question") and slot.letter["kind"] == "artist":
                 parts[-1]["question"] = slot.letter["question"]
             continue
@@ -173,7 +234,7 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         for sec in part["sections"]:
             if sec["style"] == "lead":
                 lead = sec["picks"][0].item
-    words = sum(len((p.item["body"] if s["style"] in ("lead", "feature") else p.item["summary_short"]).split())
+    words = sum(_reading(p.item["body"] if s["full"] and p.item["body"] and not p.teaser else p.item["summary_short"])
                 for part in parts for s in part["sections"] for p in s["picks"])
     subject = (issue.get("subject") or (lead["title"] if lead else "")
                or f"{parts[0]['name']}: {long_date(send.when)}")
@@ -181,9 +242,9 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         subject = lead["title"] if lead else f"News from {letter['name']}"
     ctx = dict(
         subject=subject, parts=parts, letter=letter, edition=edition, issue=issue, lead=lead, reader=reader,
-        when=long_date(send.when), minutes=max(1, round(words / 200)), ads=ads, questions=questions, results=results,
+        when=long_date(send.when), minutes=max(1, round(words / 176)), ads=ads, questions=questions, results=results,
         folded=send.folded, corrections=corrections or [], site=site, token=token, city_name=city_name, city=city,
-        link=link, ad_link=ad_link, show_when=_when, paragraphs=_paragraphs, referral=referral, upgrade=upgrade,
+        link=link, ad_link=ad_link, show_when=_when, paragraphs=_paragraphs, blocks=blocks, plain=plain, referral=referral, upgrade=upgrade,
         suggest=suggest, another=another,
         accent=(letter["color"] if letter else edition.color), editor=issue.get("signed_by") or "",
         masthead=(city["masthead"] if city and first.edition == "fan" else ""),

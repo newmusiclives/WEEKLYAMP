@@ -24,6 +24,7 @@ class Slot:
     limit: int
     priority: int
     letter: Optional[dict] = None
+    lead: int = 0                 # the item the editor chose to lead with
 
 
 @dataclass
@@ -161,8 +162,12 @@ def _fill(picks: list[Pick], slot: Slot, reader: dict, s: dict) -> tuple[list[Pi
     local_goal = -(-slot.limit * int(s["local_share_pct"]) // 100)
     local_ready = sum(is_local(p.item, reader["city"]) for p in picks) >= local_goal
     max_national = slot.limit - local_goal if city_rule and local_ready else slot.limit
+    # The Magazine is national with a local section: local gets its share, not the whole issue.
+    others = sum(not is_local(p.item, reader["city"]) for p in picks)
+    max_local = slot.limit - min(others, slot.limit - local_goal) if city_rule and slot.edition == "magazine" else slot.limit
+    picks = sorted(picks, key=lambda p: p.item["id"] != slot.lead)      # the lead always runs; the rest keep their order
 
-    national = teasers = 0
+    national = locals_ = teasers = 0
     for p in picks:
         item = p.item
         cluster = item["cluster_id"]
@@ -178,11 +183,12 @@ def _fill(picks: list[Pick], slot: Slot, reader: dict, s: dict) -> tuple[list[Pi
         local = is_local(item, reader["city"])
         too_many = not slot.letter and any(
             per_artist.get(a, 0) >= int(s["max_per_artist"]) for a in item["artists"])
-        if len(chosen) >= slot.limit or too_many or (not local and national >= max_national):
+        if len(chosen) >= slot.limit or too_many or (locals_ >= max_local if local else national >= max_national):
             rest.append(p)
             continue
         chosen.append(p)
         national += not local
+        locals_ += local
         for a in item["artists"]:
             per_artist[a] = per_artist.get(a, 0) + 1
         if cluster:
@@ -248,7 +254,7 @@ def plan(reader: dict, items: list[dict], slots: list[Slot], settings: dict,
                 options.setdefault(item["id"], []).append((slot, Pick(item, points, why)))
         if item["id"] in options:
             options[item["id"]].sort(key=lambda o: (
-                -o[1].score, o[0].letter is None, o[0].priority, o[0].when))
+                o[0].lead != item["id"], -o[1].score, o[0].letter is None, o[0].priority, o[0].when))
 
     live = list(slots)
     filled: dict[str, list[Pick]] = {}

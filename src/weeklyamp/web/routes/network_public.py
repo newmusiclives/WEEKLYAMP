@@ -22,7 +22,7 @@ from starlette.routing import Match
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FeatureFlag as F, enabled, require_feature
-from weeklyamp.network import billing, cities, pool, readers as rd, reports, sending
+from weeklyamp.network import billing, cities, pool, readers as rd, render as layout, reports, sending
 from weeklyamp.network.editions import EDITIONS, GENRES, get_settings, one, rows, run
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import is_authenticated, is_city_path, rate_limit
@@ -251,7 +251,7 @@ async def story(request: Request, item_id: int):
               "eventStatus": f"https://schema.org/Event{'Cancelled' if item['status'] == 'cancelled' else 'Scheduled'}",
               "location": {"@type": "MusicVenue", "name": item["venue_name"], "address": item["city"].replace("-", " ").title()}}
     return page("net_story.html", request, item=item, related=related, form=_form(request), cities=open_cities(repo),
-                paragraphs=[p for p in re.split(r"\n\s*\n", item["body"]) if p.strip()], ld=json.dumps(ld).replace("<", "\\u003c"))
+                blocks=layout.blocks(item["body"]), ld=json.dumps(ld).replace("<", "\\u003c"))
 
 
 @router.get("/read/{kind}/{ref}", response_class=HTMLResponse, dependencies=[_NEW])
