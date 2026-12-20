@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Edit Living Edition — Issue #{{ issue_number }}{% endblock %}
-{% block nav_publish %}active{% endblock %}
+{% block nav_live_editions %}active{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -24,7 +24,7 @@
             <strong>{{ web_updates_count }}</strong>
         </div>
         {% if has_diverged %}
-        <div style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px;background:rgba(176,154,58,0.15);border:1px solid rgba(176,154,58,0.3);color:#b09a3a;">
+        <div style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px;background:rgba(176,154,58,0.15);border:1px solid rgba(176,154,58,0.3);color:var(--gold-text);">
             Web version differs from emailed version
         </div>
         {% else %}

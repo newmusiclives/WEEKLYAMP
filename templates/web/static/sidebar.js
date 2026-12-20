@@ -8,6 +8,17 @@
     var overlay = document.getElementById('sidebar-overlay');
     if (!sidebar) return;
 
+    // A page that doesn't mark its own menu item (a sub-page such as
+    // /admin/2fa/enroll) lights up the item whose address it starts with.
+    if (!sidebar.querySelector('nav a.active')) {
+        var here = location.pathname.replace(/\/+$/, ''), best = null, len = 0;
+        sidebar.querySelectorAll('nav a[href^="/"]').forEach(function(a) {
+            var p = a.getAttribute('href').replace(/\/+$/, '');
+            if (p && p !== '/logout' && (here === p || here.indexOf(p + '/') === 0) && p.length > len) { best = a; len = p.length; }
+        });
+        if (best) best.classList.add('active');
+    }
+
     try {
         var saved = sessionStorage.getItem(SCROLL_KEY);
         if (saved !== null) sidebar.scrollTop = parseInt(saved, 10) || 0;

@@ -171,79 +171,80 @@ async def analytics_hub(request: Request):
 
 @router.get("/media-kit", response_class=HTMLResponse)
 async def media_kit_download(request: Request):
+    """A printable media kit for sponsor pitches.
+
+    Every figure comes from the same source as the public /advertise page:
+    the real list size, the editions DISPATCH sells, the rate card from
+    config, and open/click rates only once sends have been measured. It used
+    to carry a made-up audience breakdown and a fixed "3 editions"; a
+    sponsor deciding whether to buy must never see invented numbers.
+    """
+    from html import escape
+
+    from weeklyamp.content.sponsor_rates import RateCardEngine
+
     repo = get_repo()
     config = get_config()
-    from weeklyamp.content.analytics_tools import generate_media_kit_text
-    kit_text = generate_media_kit_text(repo, config)
-    subscriber_count = repo.get_subscriber_count()
-    summary = repo.get_revenue_summary()
+    kit = RateCardEngine(repo, config.sponsor_portal).get_media_kit_data()
+    e = lambda v: escape(str(v))
+
+    tiles = [(f"{kit['total_subscribers']:,}", "Readers"), (str(kit["edition_count"]), "Editions"),
+             (str(kit["issues_per_week"]), "Issues a week, each audience edition")]
+    if kit["avg_open_rate"] is not None:
+        tiles.append((f"{kit['avg_open_rate']}%",
+                      f"Average opens, {kit['issues_measured']} issues measured"))
+    tile_html = "".join(f'<div class="stat-box"><div class="number">{n}</div><div class="label">{e(l)}</div></div>' for n, l in tiles)
+    ed_rows = "".join(f"<tr><td><strong>{e(ed['name'])}</strong></td><td>{e(ed['description'])}</td></tr>" for ed in kit["editions"])
+    rate_rows = "".join(
+        f"<tr><td>{e(r['label'])}</td><td>${r['cpm']:,.2f}</td><td>${r['per_issue']:,.2f}</td><td>${r['per_week']:,.2f}</td><td>${r['per_month']:,.2f}</td></tr>"
+        for r in kit["rates"].values())
+    weekly_off = int(round((1 - config.sponsor_portal.weekly_discount) * 100))
+    monthly_off = int(round((1 - config.sponsor_portal.monthly_discount) * 100))
+    measured = ("" if kit["avg_open_rate"] is not None else
+                "<p><em>Open and click rates appear here once issues have been sent and measured.</em></p>")
 
     html = f"""<!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>TrueFans DISPATCH — Media Kit</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrueFans DISPATCH — Media Kit</title>
+<link rel="stylesheet" href="/static/dispatch.css">
 <style>
-body {{ font-family: 'Inter', -apple-system, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 24px; color: #1a1a2e; line-height: 1.7; }}
-h1 {{ color: #e8645a; font-size: 28px; border-bottom: 3px solid #e8645a; padding-bottom: 12px; }}
-h2 {{ color: #1a1a2e; font-size: 20px; margin-top: 32px; }}
-.stat-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0; }}
-.stat-box {{ background: #f8f9fa; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; text-align: center; }}
-.stat-box .number {{ font-size: 32px; font-weight: 900; color: #e8645a; }}
-.stat-box .label {{ font-size: 13px; color: #6b7280; margin-top: 4px; }}
+body {{ max-width: 820px; margin: 40px auto; padding: 0 24px; line-height: 1.6; }}
+h1 {{ font: 900 clamp(32px, 6vw, 48px)/.95 var(--display, sans-serif); text-transform: uppercase; border-bottom: 3px solid #1F5E3D; padding-bottom: 12px; }}
+h2 {{ font: 800 22px/1.1 var(--display, sans-serif); text-transform: uppercase; margin-top: 32px; }}
+.stat-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 24px 0; }}
+.stat-box {{ background: #fff; border: 1px solid #D9D6CC; border-radius: 14px; padding: 20px; text-align: center; }}
+.stat-box .number {{ font: 900 34px/1.05 var(--display, sans-serif); color: #1F5E3D; }}
+.stat-box .label {{ font-size: 13px; color: #5C5A52; margin-top: 4px; }}
+.wrap {{ overflow-x: auto; }}
 table {{ width: 100%; border-collapse: collapse; margin: 16px 0; }}
-th, td {{ padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }}
-th {{ background: #f8f9fa; font-weight: 600; }}
-.footer {{ margin-top: 40px; padding-top: 20px; border-top: 2px solid #e5e7eb; font-size: 13px; color: #6b7280; }}
+th, td {{ padding: 10px 12px; text-align: left; border-bottom: 1px solid #D9D6CC; font-size: 14px; }}
+th {{ font: 500 11px/1.2 var(--font-mono, monospace); letter-spacing: .1em; text-transform: uppercase; color: #5C5A52; }}
+.footer {{ margin-top: 40px; padding-top: 20px; border-top: 2px solid #D9D6CC; font-size: 13px; color: #5C5A52; }}
 </style></head><body>
 <h1>TrueFans DISPATCH — Media Kit</h1>
-<p><strong>{config.newsletter.name}</strong> — {config.newsletter.tagline}</p>
+<p><strong>{e(config.newsletter.name)}</strong> — {e(config.newsletter.tagline)}</p>
 
-<div class="stat-grid">
-<div class="stat-box"><div class="number">{subscriber_count:,}</div><div class="label">Total Subscribers</div></div>
-<div class="stat-box"><div class="number">3</div><div class="label">Newsletter Editions</div></div>
-<div class="stat-box"><div class="number">9</div><div class="label">Issues per Week</div></div>
-</div>
-
+<div class="stat-grid">{tile_html}</div>
+{measured}
 <h2>Our Editions</h2>
-<table>
-<tr><th>Edition</th><th>Audience</th><th>Content Focus</th></tr>
-<tr><td><strong>Fan Edition</strong></td><td>Music fans, concert-goers</td><td>Artist spotlights, new releases, playlists, trivia, live music</td></tr>
-<tr><td><strong>Artist Edition</strong></td><td>Independent musicians, songwriters</td><td>Career strategy, marketing, production, industry intelligence</td></tr>
-<tr><td><strong>Industry Edition</strong></td><td>Labels, managers, publishers, distributors</td><td>Market analysis, deal flow, streaming data, business strategy</td></tr>
-</table>
+<div class="wrap"><table>
+<tr><th>Edition</th><th>Who reads it</th></tr>
+{ed_rows}
+</table></div>
 
 <h2>Sponsor Rates</h2>
-<table>
-<tr><th>Position</th><th>CPM</th><th>Per Issue (1K subs)</th><th>Notes</th></tr>
-<tr><td>Top Banner</td><td>$45</td><td>$45</td><td>Premium placement, highest visibility</td></tr>
-<tr><td>Mid-Content</td><td>$30</td><td>$30</td><td>Embedded between sections</td></tr>
-<tr><td>Bottom</td><td>$21</td><td>$21</td><td>End-of-newsletter placement</td></tr>
-</table>
-<p><em>Volume discounts: 10% off weekly bookings, 20% off monthly commitments.</em></p>
-
-<h2>Audience Demographics</h2>
-<table>
-<tr><th>Metric</th><th>Value</th></tr>
-<tr><td>Primary Age Range</td><td>25-45</td></tr>
-<tr><td>Music Industry Professionals</td><td>~35%</td></tr>
-<tr><td>Independent Artists</td><td>~40%</td></tr>
-<tr><td>Music Fans / Enthusiasts</td><td>~25%</td></tr>
-<tr><td>Geographic Focus</td><td>US (65%), UK (12%), Canada (8%), Other (15%)</td></tr>
-</table>
-
-<h2>Why Advertise With Us</h2>
-<ul>
-<li>Highly engaged, niche audience — music professionals and passionate fans</li>
-<li>3x weekly touchpoints across 3 targeted editions</li>
-<li>AI-powered content ensures consistent quality and engagement</li>
-<li>Full open/click tracking and reporting</li>
-<li>Sponsor creative support available</li>
-</ul>
+<p>Priced at {kit['rates_priced_at']:,} readers{' (the card prices per 1,000 until the list passes that)' if kit['rates_per_thousand'] else ''}.</p>
+<div class="wrap"><table>
+<tr><th>Position</th><th>CPM</th><th>Per issue</th><th>Per week</th><th>Per month</th></tr>
+{rate_rows}
+</table></div>
+<p><em>Volume discounts: {weekly_off}% off weekly bookings, {monthly_off}% off monthly commitments.</em></p>
 
 <h2>Contact</h2>
-<p>Email: <strong>sponsors@truefansdispatch.com</strong><br>
-Website: <strong>{config.site_domain}</strong></p>
+<p>Website: <strong>{e(config.site_domain)}/advertise</strong></p>
 
 <div class="footer">
-<p>Generated on {__import__('datetime').datetime.utcnow().strftime('%B %d, %Y')} | {config.newsletter.name}</p>
+<p>Generated on {__import__('datetime').datetime.utcnow().strftime('%B %d, %Y')} | {e(config.newsletter.name)}</p>
 </div>
 </body></html>"""
 

@@ -10,17 +10,17 @@
     <div class="card-header" style="display:flex;align-items:center;gap:10px">
         <span style="font-size:22px">{{ ed.icon | safe }}</span>
         <div style="flex:1">
-            <span class="card-title" style="color:{{ ed.color }}">{{ ed.name }}</span>
+            <span class="card-title" style="color:{{ ed.color|ink }}">{{ ed.name }}</span>
             <span style="color:var(--text-dim);font-size:12px;margin-left:8px">{{ ed.tagline }}</span>
         </div>
-        <a href="/schedule/layout/{{ ed.slug }}" class="btn btn-sm" style="font-size:11px;background:{{ ed.color }};color:#fff;text-decoration:none">Edit Layout</a>
+        <a href="/schedule/layout/{{ ed.slug }}" class="btn btn-sm" style="font-size:11px;background:{{ ed.color|ink }};color:#fff;text-decoration:none">Edit Layout</a>
     </div>
 
     <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:12px;margin-bottom:12px">
         {% for slot in ed.days %}
         <div style="border:1px solid {% if slot.configured %}{{ ed.color }}{% else %}#e5e7eb{% endif %};border-radius:8px;padding:12px;background:{% if slot.configured %}#f0fdf4{% else %}#fafafa{% endif %}">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <span class="badge" style="background:{{ ed.color }};color:#fff;font-weight:600">{{ slot.day | title }}</span>
+                <span class="badge" style="background:{{ ed.color|ink }};color:#fff;font-weight:600">{{ slot.day | title }}</span>
                 {% if slot.configured %}
                 <span style="color:#059669;font-size:12px;font-weight:600">Active</span>
                 {% else %}
@@ -32,7 +32,7 @@
             {% set slot_sections = slot.section_slugs.split(',') if slot.section_slugs else [] %}
             <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">
                 {{ slot.label }}
-                <span style="float:right;font-weight:600;color:{{ ed.color }}">{{ slot_sections | length }} sections</span>
+                <span style="float:right;font-weight:600;color:{{ ed.color|ink }}">{{ slot_sections | length }} sections</span>
             </div>
             <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);word-break:break-word;max-height:60px;overflow:hidden">
                 {% for sec in slot_sections %}
@@ -86,7 +86,7 @@
                     <td>
                         {% if i.edition_slug %}
                         {% set colors = {'fan': 'var(--ed-fan)', 'artist': 'var(--ed-artist)', 'industry': 'var(--ed-industry)'} %}
-                        <span class="badge" style="background:{{ colors.get(i.edition_slug, '#6b7280') }};color:#fff;font-size:11px">
+                        <span class="badge" style="background:{{ colors.get(i.edition_slug, '#6b7280')|ink }};color:#fff;font-size:11px">
                             {{ i.edition_slug | replace('_', ' ') | title }}
                         </span>
                         {% else %}—{% endif %}

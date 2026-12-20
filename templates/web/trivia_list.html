@@ -37,6 +37,7 @@
             <div class="form-group">
                 <label>Target Issue</label>
                 <select name="target_issue_id">
+                    <option value="">No issue yet (attach later)</option>
                     {% for issue in issues %}
                     <option value="{{ issue.id }}">#{{ issue.issue_number }} {{ issue.title }} ({{ issue.edition_slug }})</option>
                     {% endfor %}

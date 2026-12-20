@@ -59,7 +59,7 @@ class TriviaManager:
             target_issue_id=target_issue_id,
             edition_slug=edition_slug,
         )
-        logger.info("Created trivia question %d for issue %d", poll_id, target_issue_id)
+        logger.info("Created trivia question %d for issue %s", poll_id, target_issue_id)
         return poll_id
 
     def create_poll(
@@ -87,7 +87,7 @@ class TriviaManager:
             target_issue_id=target_issue_id,
             edition_slug=edition_slug,
         )
-        logger.info("Created poll %d for issue %d", poll_id, target_issue_id)
+        logger.info("Created poll %d for issue %s", poll_id, target_issue_id)
         return poll_id
 
     # ------------------------------------------------------------------

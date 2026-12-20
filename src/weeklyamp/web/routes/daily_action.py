@@ -35,7 +35,7 @@ from weeklyamp.content.daily_action import (
     stop_for_subscriber,
     streak_for_subscriber,
 )
-from weeklyamp.web.deps import get_config, get_repo, render
+from weeklyamp.web.deps import _ink, get_config, get_repo, render
 from weeklyamp.web.sanitize import sanitize_html
 from weeklyamp.web.security import is_authenticated
 
@@ -176,6 +176,7 @@ async def daily_stop(s: str = Form("")) -> Response:
 # Admin — review desk
 # ---------------------------------------------------------------------
 
+
 _STATUS_COLORS = {
     "draft": "#9ca3af",
     "approved": "#16a34a",
@@ -222,24 +223,19 @@ def _render_admin(request, repo, config, message: str = "", error: str = "") -> 
         done = completion_count(repo, issue["id"])
         rows.append(
             f"<tr>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;white-space:nowrap;'>{issue['action_date']}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;'>"
-            f"<span style='background:{PILLARS.get(issue['pillar'], {}).get('color', '#999')};color:#fff;"
-            f"padding:2px 10px;border-radius:12px;font-size:11px;text-transform:uppercase;'>"
+            f"<td style='white-space:nowrap;'>{issue['action_date']}</td>"
+            f"<td><span class='badge' style='background:{_ink(PILLARS.get(issue['pillar'], {}).get('color', '#999'))};color:#fff;'>"
             f"{sanitize_html(issue['pillar'])}</span></td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;'>{sanitize_html(issue['subject'])}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;color:{color};font-weight:600;'>"
-            f"{sanitize_html(issue['status'])}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;text-align:right;'>{issue['recipients']}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;text-align:right;'>{done}</td>"
-            f"<td style='padding:10px;border-bottom:1px solid #eee;white-space:nowrap;'>"
-            f"<a href='/admin/daily-action/preview/{issue['id']}' target='_blank' "
-            f"style='color:#7c5cfc;text-decoration:none;margin-right:10px;'>Preview</a>"
+            f"<td>{sanitize_html(issue['subject'])}</td>"
+            f"<td style='color:{_ink(color)};font-weight:600;'>{sanitize_html(issue['status'])}</td>"
+            f"<td style='text-align:right;'>{issue['recipients']}</td>"
+            f"<td style='text-align:right;'>{done}</td>"
+            f"<td style='white-space:nowrap;'>"
+            f"<a href='/admin/daily-action/preview/{issue['id']}' target='_blank' style='margin-right:10px;'>Preview</a>"
             + (
                 f"<form method='post' action='/admin/daily-action/approve' style='display:inline;'>"
                 f"{csrf}<input type='hidden' name='issue_id' value='{issue['id']}'>"
-                f"<button type='submit' style='background:#16a34a;color:#fff;border:none;"
-                f"padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;'>Approve</button>"
+                f"<button type='submit' class='btn btn-sm btn-primary'>Approve</button>"
                 f"</form>"
                 if issue["status"] == "draft" else ""
             )
@@ -247,30 +243,27 @@ def _render_admin(request, repo, config, message: str = "", error: str = "") -> 
         )
 
     upcoming_rows = "".join(
-        f"<tr><td style='padding:8px;border-bottom:1px solid #eee;'>{u['date'].strftime('%a %d %b')}</td>"
-        f"<td style='padding:8px;border-bottom:1px solid #eee;'>{PILLARS.get(u['pillar'], {}).get('name', u['pillar'])}</td>"
-        f"<td style='padding:8px;border-bottom:1px solid #eee;color:#6b7280;'>{sanitize_html(u['status'])}</td>"
-        f"<td style='padding:8px;border-bottom:1px solid #eee;'>{sanitize_html(u['subject'])}</td></tr>"
+        f"<tr><td style='white-space:nowrap;'>{u['date'].strftime('%a %d %b')}</td>"
+        f"<td>{PILLARS.get(u['pillar'], {}).get('name', u['pillar'])}</td>"
+        f"<td style='color:var(--text-dim);'>{sanitize_html(u['status'])}</td>"
+        f"<td>{sanitize_html(u['subject'])}</td></tr>"
         for u in upcoming
     )
 
     bank_rows = "".join(
-        f"<span style='display:inline-block;margin:0 12px 8px 0;font-size:13px;color:#6b7280;'>"
+        f"<span style='display:inline-block;margin:0 12px 8px 0;font-size:13px;color:var(--text-dim);'>"
         f"<strong>{meta['name']}</strong> &middot; {bank_by_pillar.get(slug, 0)} actions</span>"
         for slug, meta in PILLARS.items()
     )
 
     banner = ""
     if message:
-        banner = (f"<div style='background:#dcfce7;color:#166534;padding:12px 16px;"
-                  f"border-radius:6px;margin-bottom:20px;'>{sanitize_html(message)}</div>")
+        banner = f"<div class='alert alert-success'>{sanitize_html(message)}</div>"
     elif error:
-        banner = (f"<div style='background:#fee2e2;color:#991b1b;padding:12px 16px;"
-                  f"border-radius:6px;margin-bottom:20px;'>{sanitize_html(error)}</div>")
+        banner = f"<div class='alert alert-error'>{sanitize_html(error)}</div>"
 
     enabled_note = "" if is_on(repo, config) else (
-        "<div style='background:#fef3c7;color:#92400e;padding:12px 16px;border-radius:6px;"
-        "margin-bottom:20px;'>The daily action is <strong>switched off</strong> "
+        "<div class='alert alert-warning'>The daily action is <strong>switched off</strong> "
         "on the Feature Flags screen. Drafts can be built and previewed here, "
         "but nothing will send.</div>"
     )
@@ -281,36 +274,31 @@ def _render_admin(request, repo, config, message: str = "", error: str = "") -> 
     at {da.deliver_by_hour}:00 in each reader's own time zone. Only approved actions send.</p>
   {banner}{enabled_note}
 
-  <div style="background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:20px;overflow-x:auto;margin-bottom:24px;">
-    <h2 style="font-size:16px;margin:0 0 12px;">Action bank</h2>
+  <div class="card">
+    <h3 style="margin:0 0 12px;">Action bank</h3>
     <div>{bank_rows}</div>
   </div>
 
-  <div style="background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:20px;overflow-x:auto;margin-bottom:24px;">
-    <h2 style="font-size:16px;margin:0 0 12px;">Next 8 days</h2>
-    <table style="width:100%;border-collapse:collapse;font-size:14px;">{upcoming_rows}</table>
+  <div class="card">
+    <h3 style="margin:0 0 12px;">Next 8 days</h3>
+    <div class="table-wrap"><table>{upcoming_rows}</table></div>
     <form method="post" action="/admin/daily-action/approve-all" style="margin-top:16px;float:right;">
-      {csrf}<button type="submit" style="background:#16a34a;color:#fff;border:none;padding:9px 18px;
-              border-radius:6px;cursor:pointer;font-size:14px;">Approve all upcoming drafts</button>
+      {csrf}<button type="submit" class="btn btn-primary">Approve all upcoming drafts</button>
     </form>
     <form method="post" action="/admin/daily-action/build" style="margin-top:16px;">
-      {csrf}<button type="submit" style="background:#7c5cfc;color:#fff;border:none;padding:9px 18px;
-              border-radius:6px;cursor:pointer;font-size:14px;">Build missing drafts</button>
+      {csrf}<button type="submit" class="btn btn-ghost">Build missing drafts</button>
     </form>
   </div>
 
-  <div style="background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:20px;overflow-x:auto;">
-    <h2 style="font-size:16px;margin:0 0 12px;">Recent</h2>
-    <table style="width:100%;border-collapse:collapse;font-size:14px;">
-      <tr style="text-align:left;color:#6b7280;font-size:12px;text-transform:uppercase;">
-        <th style="padding:10px;">Date</th><th style="padding:10px;">Pillar</th>
-        <th style="padding:10px;">Subject</th><th style="padding:10px;">Status</th>
-        <th style="padding:10px;text-align:right;">Sent</th>
-        <th style="padding:10px;text-align:right;">Done</th>
-        <th style="padding:10px;"></th>
+  <div class="card">
+    <h3 style="margin:0 0 12px;">Recent</h3>
+    <div class="table-wrap"><table>
+      <tr>
+        <th>Date</th><th>Pillar</th><th>Subject</th><th>Status</th>
+        <th style="text-align:right;">Sent</th><th style="text-align:right;">Done</th><th></th>
       </tr>
-      {"".join(rows) or "<tr><td style='padding:16px;color:#9ca3af;' colspan='7'>Nothing built yet.</td></tr>"}
-    </table>
+      {"".join(rows) or "<tr><td style='padding:16px;color:var(--text-dim);' colspan='7'>Nothing built yet.</td></tr>"}
+    </table></div>
   </div>""")
 
 

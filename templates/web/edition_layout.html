@@ -7,7 +7,7 @@
     <div style="display:flex;align-items:center;gap:12px">
         <span style="font-size:28px">{{ layout.edition.icon | safe }}</span>
         <div>
-            <h2 style="color:{{ layout.edition.color }};margin:0">{{ layout.edition.name }}</h2>
+            <h2 style="color:{{ layout.edition.color|ink }};margin:0">{{ layout.edition.name }}</h2>
             <p style="margin:0;color:var(--text-dim)">{{ layout.edition.tagline }} — {{ layout.total_sections }} total sections across all editions</p>
         </div>
     </div>
@@ -15,7 +15,7 @@
         <a href="/schedule" class="btn btn-sm" style="font-size:12px">Back to Schedule</a>
         {% for ed in editions %}
         <a href="/schedule/layout/{{ ed.slug }}" class="btn btn-sm"
-           style="font-size:12px;{% if ed.slug == layout.edition.slug %}background:{{ ed.color }};color:#fff{% else %}border:1px solid {{ ed.color }};color:{{ ed.color }}{% endif %};text-decoration:none">
+           style="font-size:12px;{% if ed.slug == layout.edition.slug %}background:{{ ed.color|ink }};color:#fff{% else %}border:1px solid {{ ed.color }};color:{{ ed.color|ink }}{% endif %};text-decoration:none">
             {{ ed.name }}
         </a>
         {% endfor %}

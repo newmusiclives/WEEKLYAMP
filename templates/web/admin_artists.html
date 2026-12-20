@@ -4,23 +4,20 @@
 {% block nav_admin_artists %}active{% endblock %}
 
 {% block content %}
-<div class="page-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;">
-    <div>
-        <h2 style="font-size:24px;font-weight:700;">Artist Profiles</h2>
-        <p style="color:var(--text-muted);font-size:14px;">Manage artist directory profiles. Approve and publish to make them public.</p>
-    </div>
+<div class="page-header">
+    <h2>Artist Profiles</h2>
+    <p>Manage artist directory profiles. Approve and publish to make them public.</p>
 </div>
 
 {% if submissions %}
-<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:24px;">
-    <h3 style="font-size:16px;font-weight:600;margin-bottom:12px;">Create from Approved Submissions</h3>
+<div class="card">
+    <h3 style="margin-bottom:12px;">Create from Approved Submissions</h3>
     <div style="display:flex;flex-wrap:wrap;gap:8px;">
         {% for sub in submissions %}
-        <button
+        <button class="btn btn-sm btn-ghost"
             hx-post="/admin/artists/0/create-from-submission/{{ sub.id }}"
             hx-target="#artists-table-wrapper"
-            hx-swap="innerHTML"
-            style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--accent);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit;">
+            hx-swap="innerHTML">
             + {{ sub.artist_name }} ({{ sub.genre or sub.submission_type }})
         </button>
         {% endfor %}
@@ -28,85 +25,7 @@
 </div>
 {% endif %}
 
-<div id="artists-table-wrapper">
-<div style="overflow-x:auto;">
-<table style="width:100%;border-collapse:collapse;font-size:14px;">
-    <thead>
-        <tr style="border-bottom:1px solid var(--border);text-align:left;">
-            <th style="padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Artist</th>
-            <th style="padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Slug</th>
-            <th style="padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Genres</th>
-            <th style="padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Approved</th>
-            <th style="padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Published</th>
-            <th style="padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Followers</th>
-            <th style="padding:12px 16px;font-weight:600;color:var(--text-muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% if profiles %}
-        {% for p in profiles %}
-        <tr style="border-bottom:1px solid var(--border);">
-            <td style="padding:12px 16px;font-weight:600;">
-                {{ p.artist_name }}
-            </td>
-            <td style="padding:12px 16px;">
-                <code style="font-size:12px;background:var(--bg-card-hover);padding:2px 8px;border-radius:4px;">{{ p.slug }}</code>
-            </td>
-            <td style="padding:12px 16px;color:var(--text-muted);font-size:13px;">{{ p.genres or '—' }}</td>
-            <td style="padding:12px 16px;">
-                {% if p.is_approved %}
-                <span style="color:#34d399;font-weight:600;">Yes</span>
-                {% else %}
-                <span style="color:var(--text-muted);">No</span>
-                {% endif %}
-            </td>
-            <td style="padding:12px 16px;">
-                {% if p.is_published %}
-                <span style="color:#34d399;font-weight:600;">Yes</span>
-                {% else %}
-                <span style="color:var(--text-muted);">No</span>
-                {% endif %}
-            </td>
-            <td style="padding:12px 16px;color:var(--accent);font-weight:600;">{{ p.follower_count }}</td>
-            <td style="padding:12px 16px;">
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    {% if not p.is_approved %}
-                    <button
-                        hx-post="/admin/artists/{{ p.id }}/approve"
-                        hx-target="#artists-table-wrapper"
-                        hx-swap="innerHTML"
-                        style="padding:6px 14px;border-radius:6px;background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.3);color:#34d399;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;">
-                        Approve
-                    </button>
-                    {% endif %}
-                    {% if p.is_approved and not p.is_published %}
-                    <button
-                        hx-post="/admin/artists/{{ p.id }}/publish"
-                        hx-target="#artists-table-wrapper"
-                        hx-swap="innerHTML"
-                        style="padding:6px 14px;border-radius:6px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--accent);font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;">
-                        Publish
-                    </button>
-                    {% endif %}
-                    {% if p.is_published %}
-                    <a href="/artists/{{ p.slug }}" target="_blank"
-                       style="padding:6px 14px;border-radius:6px;background:var(--bg-card-hover);border:1px solid var(--border);color:var(--text-muted);font-size:12px;font-weight:500;text-decoration:none;">
-                        View
-                    </a>
-                    {% endif %}
-                </div>
-            </td>
-        </tr>
-        {% endfor %}
-        {% else %}
-        <tr>
-            <td colspan="7" style="padding:40px 16px;text-align:center;color:var(--text-muted);">
-                No artist profiles yet. Create one from an approved submission above.
-            </td>
-        </tr>
-        {% endif %}
-    </tbody>
-</table>
-</div>
+<div class="card" id="artists-table-wrapper">
+{% include "partials/admin_artists_table.html" %}
 </div>
 {% endblock %}

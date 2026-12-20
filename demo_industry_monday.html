@@ -201,11 +201,11 @@ body { font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; color: 
             <div class="section-title" style="border-bottom:2px solid #b09a3a;">QUICK POLL</div>
             <div class="section-content">
                 <p style="font-size:17px;font-weight:bold;color:#1a1a1a;margin-bottom:16px;">Which of this fortnight's stories will matter most to indie artists in five years?</p>
-                <div id="poll-fun-ind-options" style="margin:16px 0;">
-                    <button onclick="votePoll('fun-ind', 0)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">UMG's push to restructure DSP deals</button>
-                    <button onclick="votePoll('fun-ind', 1)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">Create's stake in DistroKid</button>
-                    <button onclick="votePoll('fun-ind', 2)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">Suno vs. the labels (and Apple)</button>
-                    <button onclick="votePoll('fun-ind', 3)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">Spotify's 306M subscribers</button>
+                <div id="poll-fun-ind-options" data-poll-color="#b09a3a" style="margin:16px 0;">
+                    <button type="button" data-sample-poll="fun-ind" data-choice="0" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">UMG's push to restructure DSP deals</button>
+                    <button type="button" data-sample-poll="fun-ind" data-choice="1" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">Create's stake in DistroKid</button>
+                    <button type="button" data-sample-poll="fun-ind" data-choice="2" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">Suno vs. the labels (and Apple)</button>
+                    <button type="button" data-sample-poll="fun-ind" data-choice="3" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">Spotify's 306M subscribers</button>
                 </div>
                 <div id="poll-fun-ind-results" style="display:none;margin:16px 0;"></div>
             </div>
@@ -308,11 +308,11 @@ body { font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; color: 
             <div class="section-title" style="border-bottom:2px solid #b09a3a;">INDUSTRY POLL</div>
             <div class="section-content">
                 <p style="font-size:17px;font-weight:bold;color:#1a1a1a;margin-bottom:16px;">Where are catalogue valuations heading by year-end 2026?</p>
-                <div id="poll-ed-ind-options" style="margin:16px 0;">
-                    <button onclick="votePoll('ed-ind', 0)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">Up &mdash; sovereign wealth capital pushes multiples higher</button>
-                    <button onclick="votePoll('ed-ind', 1)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">Flat &mdash; this is the new normal</button>
-                    <button onclick="votePoll('ed-ind', 2)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">Down &mdash; AI-licensing uncertainty repricing risk</button>
-                    <button onclick="votePoll('ed-ind', 3)" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;" onmouseover="this.style.borderColor='#b09a3a'" onmouseout="this.style.borderColor='#e5e7eb'">Bifurcating &mdash; premium up, mid-tier down</button>
+                <div id="poll-ed-ind-options" data-poll-color="#b09a3a" style="margin:16px 0;">
+                    <button type="button" data-sample-poll="ed-ind" data-choice="0" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">Up &mdash; sovereign wealth capital pushes multiples higher</button>
+                    <button type="button" data-sample-poll="ed-ind" data-choice="1" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">Flat &mdash; this is the new normal</button>
+                    <button type="button" data-sample-poll="ed-ind" data-choice="2" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">Down &mdash; AI-licensing uncertainty repricing risk</button>
+                    <button type="button" data-sample-poll="ed-ind" data-choice="3" style="display:block;width:100%;text-align:left;padding:12px 16px;background:#fff;border:2px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:15px;color:#333;cursor:pointer;font-family:inherit;transition:all 0.2s;">Bifurcating &mdash; premium up, mid-tier down</button>
                 </div>
                 <div id="poll-ed-ind-results" style="display:none;margin:16px 0;"></div>
             </div>
@@ -421,42 +421,6 @@ body { font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; color: 
             <p><a href="#">Unsubscribe</a></p>
         </div>
     </div>
-<script>
-var pollData = {
-    'fun-ind': {
-        labels: ["UMG's push to restructure DSP deals", "Create's stake in DistroKid", 'Suno vs. the labels (and Apple)', "Spotify's 306M subscribers"],
-        votes: [318, 287, 412, 198],
-        color: '#b09a3a'
-    },
-    'ed-ind': {
-        labels: ['Up — sovereign wealth pushes multiples', 'Flat — new normal', 'Down — AI-licensing uncertainty', 'Bifurcating — premium up, mid-tier down'],
-        votes: [254, 178, 213, 389],
-        color: '#b09a3a'
-    }
-};
-function votePoll(pollId, choice) {
-    var data = pollData[pollId];
-    data.votes[choice]++;
-    var total = data.votes.reduce(function(a,b){return a+b},0);
-    var optionsEl = document.getElementById('poll-' + pollId + '-options');
-    var resultsEl = document.getElementById('poll-' + pollId + '-results');
-    optionsEl.style.display = 'none';
-    var html = '';
-    for (var i = 0; i < data.labels.length; i++) {
-        var pct = Math.round(data.votes[i] / total * 100);
-        var isSelected = (i === choice);
-        html += '<div style="margin-bottom:12px;">';
-        html += '<div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:14px;' + (isSelected ? 'font-weight:700;' : '') + '"><span>' + data.labels[i] + (isSelected ? ' &#10004;' : '') + '</span><span style="font-weight:700;color:' + data.color + ';">' + pct + '%</span></div>';
-        html += '<div style="background:#e5e7eb;border-radius:20px;height:10px;overflow:hidden;"><div style="background:' + data.color + ';height:100%;width:' + pct + '%;border-radius:20px;transition:width 0.6s ease;"></div></div>';
-        html += '</div>';
-    }
-    html += '<p style="font-size:13px;color:#999;margin-top:8px;">' + total.toLocaleString() + ' votes &middot; Thanks for voting!</p>';
-    resultsEl.innerHTML = html;
-    resultsEl.style.display = 'block';
-    var stored = JSON.parse(localStorage.getItem('weeklyamp_polls') || '{}');
-    stored[pollId] = { choice: choice, timestamp: new Date().toISOString() };
-    localStorage.setItem('weeklyamp_polls', JSON.stringify(stored));
-}
-</script>
+<script src="/static/sample-poll.js"></script>
 </body>
 </html>

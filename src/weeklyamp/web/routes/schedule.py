@@ -473,11 +473,18 @@ async def scheduled_sends_page(request: Request):
 @router.post("/scheduled-sends", response_class=HTMLResponse)
 async def create_scheduled_send(
     request: Request,
-    issue_id: int = Form(...),
+    issue_id: str = Form(""),
     edition_slug: str = Form(""),
-    subject: str = Form(...),
-    scheduled_at: str = Form(...),
+    subject: str = Form(""),
+    scheduled_at: str = Form(""),
 ):
+    # A missing field used to come back as raw JSON ("field required"),
+    # shown in the page as gibberish; say what's missing instead.
+    if not issue_id.strip().isdigit():
+        return HTMLResponse('<div class="alert alert-error">Pick an issue first. Only published issues can be scheduled.</div>')
+    if not subject.strip() or not scheduled_at.strip():
+        return HTMLResponse('<div class="alert alert-error">A send needs a subject line and a date and time.</div>')
+    issue_id = int(issue_id)
     config = get_config()
     repo = get_repo()
     from weeklyamp.delivery.scheduler import SendScheduler

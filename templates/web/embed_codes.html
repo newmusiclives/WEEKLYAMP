@@ -3,81 +3,79 @@
 {% block nav_embed %}active{% endblock %}
 
 {% block content %}
-<div style="padding:32px;">
-    <div style="margin-bottom:24px;">
-        <h2 style="font-size:24px;font-weight:700;">Embed Codes</h2>
-        <p style="color:#9ca3af;font-size:14px;margin-top:4px;">
-            Copy these snippets to embed TrueFans widgets on external websites
-        </p>
+<div>
+    <div class="page-header">
+        <h2>Embed Widgets</h2>
+        <p>Copy these snippets to put TrueFans widgets on other websites. Click a code box to select it all.</p>
     </div>
 
     <!-- Subscribe Widget (Dark) -->
-    <div style="background:#13131f;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:24px;margin-bottom:24px;">
-        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Subscribe Widget (Dark Theme)</h3>
-        <p style="font-size:13px;color:#9ca3af;margin-bottom:16px;">
+    <div class="card">
+        <h3 style="margin-bottom:8px;">Subscribe Widget (Dark Theme)</h3>
+        <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px;">
             Partners can paste this HTML on their site to drive newsletter signups.
         </p>
 
         <div style="margin-bottom:16px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Embed Code
             </label>
             <textarea readonly data-select-on-click rows="6"
-                      style="width:100%;padding:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#d1d5db;font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;">{{ subscribe_dark }}</textarea>
+                      style="width:100%;font-family:var(--font-mono);font-size:12px;resize:vertical;">{{ subscribe_dark }}</textarea>
         </div>
 
         <div style="margin-bottom:8px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Preview
             </label>
-            <div style="background:#0a0a12;padding:24px;border-radius:8px;border:1px solid rgba(255,255,255,0.05);">
+            <div style="background:#1C1B18;padding:24px;border-radius:10px;">
                 {{ subscribe_dark|safe }}
             </div>
         </div>
     </div>
 
     <!-- Subscribe Widget (Light) -->
-    <div style="background:#13131f;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:24px;margin-bottom:24px;">
-        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Subscribe Widget (Light Theme)</h3>
-        <p style="font-size:13px;color:#9ca3af;margin-bottom:16px;">
+    <div class="card">
+        <h3 style="margin-bottom:8px;">Subscribe Widget (Light Theme)</h3>
+        <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px;">
             For sites with a light background.
         </p>
 
         <div style="margin-bottom:16px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Embed Code
             </label>
             <textarea readonly data-select-on-click rows="6"
-                      style="width:100%;padding:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#d1d5db;font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;">{{ subscribe_light }}</textarea>
+                      style="width:100%;font-family:var(--font-mono);font-size:12px;resize:vertical;">{{ subscribe_light }}</textarea>
         </div>
 
         <div style="margin-bottom:8px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Preview
             </label>
-            <div style="background:#ffffff;padding:24px;border-radius:8px;">
+            <div style="background:#ffffff;padding:24px;border-radius:10px;border:1px solid var(--border);">
                 {{ subscribe_light|safe }}
             </div>
         </div>
     </div>
 
     <!-- Badge -->
-    <div style="background:#13131f;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:24px;margin-bottom:24px;">
-        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">"Featured In" Badge</h3>
-        <p style="font-size:13px;color:#9ca3af;margin-bottom:16px;">
+    <div class="card">
+        <h3 style="margin-bottom:8px;">"Featured In" Badge</h3>
+        <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px;">
             Artists and partners can embed this badge on their website.
         </p>
 
         <div style="margin-bottom:16px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Embed Code
             </label>
             <textarea readonly data-select-on-click rows="4"
-                      style="width:100%;padding:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#d1d5db;font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;">{{ badge }}</textarea>
+                      style="width:100%;font-family:var(--font-mono);font-size:12px;resize:vertical;">{{ badge }}</textarea>
         </div>
 
         <div>
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Preview
             </label>
             <div style="padding:16px;">
@@ -87,49 +85,49 @@
     </div>
 
     <!-- Milestone Progress -->
-    <div style="background:#13131f;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:24px;margin-bottom:24px;">
-        <h3 style="font-size:16px;font-weight:600;margin-bottom:8px;">Milestone Progress Widget</h3>
-        <p style="font-size:13px;color:#9ca3af;margin-bottom:16px;">
+    <div class="card">
+        <h3 style="margin-bottom:8px;">Milestone Progress Widget</h3>
+        <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px;">
             Shows current subscriber count and next milestone goal.
         </p>
 
         <div style="margin-bottom:16px;">
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Embed Code
             </label>
             <textarea readonly data-select-on-click rows="6"
-                      style="width:100%;padding:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#d1d5db;font-family:'JetBrains Mono',monospace;font-size:12px;resize:vertical;">{{ milestone }}</textarea>
+                      style="width:100%;font-family:var(--font-mono);font-size:12px;resize:vertical;">{{ milestone }}</textarea>
         </div>
 
         <div>
-            <label style="display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <label style="display:block;font:500 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px;">
                 Preview
             </label>
-            <div style="background:#0a0a12;padding:24px;border-radius:8px;border:1px solid rgba(255,255,255,0.05);">
+            <div style="background:#1C1B18;padding:24px;border-radius:10px;">
                 {{ milestone|safe }}
             </div>
         </div>
     </div>
 
     <!-- Direct links -->
-    <div style="background:#13131f;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:24px;">
-        <h3 style="font-size:16px;font-weight:600;margin-bottom:12px;">Direct Widget URLs</h3>
-        <div style="font-size:13px;color:#9ca3af;line-height:2;">
+    <div class="card">
+        <h3 style="margin-bottom:12px;">Direct Widget URLs</h3>
+        <div style="font-size:13px;line-height:2;">
             <div>
-                <strong style="color:#f0f0f5;">Subscribe form:</strong>
-                <code style="background:rgba(255,255,255,0.05);padding:2px 8px;border-radius:4px;font-size:12px;">
+                <strong>Subscribe form:</strong>
+                <code style="background:var(--bg-input);padding:2px 8px;border-radius:4px;font-size:12px;">
                     {{ site_domain }}/embed/subscribe
                 </code>
             </div>
             <div>
-                <strong style="color:#f0f0f5;">Subscribe form (light):</strong>
-                <code style="background:rgba(255,255,255,0.05);padding:2px 8px;border-radius:4px;font-size:12px;">
+                <strong>Subscribe form (light):</strong>
+                <code style="background:var(--bg-input);padding:2px 8px;border-radius:4px;font-size:12px;">
                     {{ site_domain }}/embed/subscribe?style=light
                 </code>
             </div>
             <div>
-                <strong style="color:#f0f0f5;">Badge:</strong>
-                <code style="background:rgba(255,255,255,0.05);padding:2px 8px;border-radius:4px;font-size:12px;">
+                <strong>Badge:</strong>
+                <code style="background:var(--bg-input);padding:2px 8px;border-radius:4px;font-size:12px;">
                     {{ site_domain }}/embed/badge
                 </code>
             </div>
