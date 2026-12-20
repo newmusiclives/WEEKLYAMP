@@ -29,6 +29,8 @@ def site(tmp_path, monkeypatch):
     monkeypatch.delenv("WEEKLYAMP_ADMIN_PASSWORD", raising=False)
     sec.invalidate_admin_hash_cache()
     ff.invalidate_cache()
+    from weeklyamp.web.routes import subscribe as sub
+    sub._subscribe_attempts.clear()      # the sign-up limit is per address and in memory: earlier tests in the same run can use it up
     repo = Repository(path)
 
     def flip(key, on):
