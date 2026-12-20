@@ -1,0 +1,8 @@
+{% macro story(s) %}
+<a class="net-story" href="/read/story/{{ s.id }}">
+    {% if s.media_url %}<img src="{{ s.media_url }}" alt="" loading="lazy">{% endif %}
+    <h3>{{ s.title }}</h3><p>{{ s.summary_short }}</p>
+</a>{% endmacro %}
+{% macro show(s, show_when) %}
+<li><a href="/read/story/{{ s.id }}"><b>{{ s.title }}</b></a><span>{{ show_when(s) }}{% if s.venue_name %}, {{ s.venue_name }}{% endif %}{% if s.price %}. {{ s.price }}{% endif %}</span>
+    {% if s.links.tickets %}<a class="btn sm" href="{{ s.links.tickets }}" rel="noopener">Tickets</a>{% endif %}</li>{% endmacro %}

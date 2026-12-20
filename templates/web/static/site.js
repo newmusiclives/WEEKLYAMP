@@ -51,3 +51,13 @@ document.querySelectorAll('.daily-addon').forEach(function (el) {
 document.querySelectorAll('[data-browser-timezone]').forEach(function (el) {
   try { el.value = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* left blank */ }
 });
+
+// An issue shown on a page: give the frame the height of the email inside it.
+document.querySelectorAll('iframe[data-fit]').forEach(function (f) {
+  function fit() {
+    try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (e) { /* keeps its own scroll */ }
+  }
+  f.addEventListener('load', fit);
+  window.addEventListener('resize', fit);
+  if (f.contentDocument && f.contentDocument.readyState === 'complete') fit();
+});

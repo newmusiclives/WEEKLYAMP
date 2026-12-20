@@ -178,6 +178,23 @@ def _daily_action_send():
         logger.exception("daily_action_send failed")
 
 
+def _network(job: str):
+    """The DISPATCH network: 'send' every ten minutes, 'daily' once a day."""
+    try:
+        from weeklyamp.network import sending
+        from weeklyamp.web.deps import get_config, get_repo
+        repo, cfg = get_repo(), get_config()
+        if job == "daily":
+            logger.info("network daily: %s", sending.daily(repo, cfg))
+            return
+        sending.welcome(repo, cfg)
+        result = sending.run_due(repo, cfg)
+        if result["sent"] or result["failed"]:
+            logger.info("network sends: %s", result)
+    except Exception:
+        logger.exception("network %s job failed", job)
+
+
 def _marketing_prospect_scan():
     """Weekly: AI identifies new sponsor prospects."""
     try:
@@ -310,6 +327,10 @@ def start_scheduler():
     _scheduler.add_job(_daily_action_draft, "cron", minute=5, id="daily_action_draft", name="Draft daily action")
     _scheduler.add_job(_daily_action_send, "cron", minute="*/10", id="daily_action_send", name="Send daily action")
     _scheduler.add_job(_amp_auto_draft, "cron", minute=10, id="amp_auto_draft", name="Draft next AMP issue")
+
+    # The DISPATCH network. Both do nothing until their feature flags are on.
+    _scheduler.add_job(_network, "cron", minute="*/10", args=["send"], id="network_send", name="Send network issues and letters")
+    _scheduler.add_job(_network, "cron", hour=9, args=["daily"], id="network_daily", name="Venue feeds, quiet readers, unsigned issues")
 
     # Marketing automation (only runs when agents.default_autonomy == "autonomous")
     _scheduler.add_job(_marketing_prospect_scan, "cron", day_of_week="mon", hour=9, id="marketing_prospect_scan", name="AI prospect identification")

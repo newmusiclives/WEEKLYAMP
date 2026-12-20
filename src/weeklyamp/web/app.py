@@ -264,6 +264,8 @@ def create_app() -> FastAPI:
             from weeklyamp.core import feature_flags as ff
             ff.set_config_defaults(config.features)
             ff.seed_from_config(repo, config.features)
+            from weeklyamp.network import cities as network_cities
+            network_cities.publish_paths(repo)
             logger.info("Database initialized at %s (backend=%s)", db_path, backend)
         except Exception:
             logger.exception("Failed to initialize database")
@@ -367,8 +369,12 @@ def create_app() -> FastAPI:
     @app.get("/")
     def landing(request: Request):
         from fastapi.responses import HTMLResponse as HR
+        from weeklyamp.core.feature_flags import FeatureFlag, enabled as _flag_on
         from weeklyamp.web.security import is_authenticated
         from jinja2 import Environment, FileSystemLoader
+        if _flag_on(FeatureFlag.NEW_SCHEDULE):
+            from weeklyamp.web.routes import network_public
+            return network_public.home(request)
         env = Environment(loader=FileSystemLoader(str(_TEMPLATES_DIR / "web")), autoescape=True)
         tpl = env.get_template("landing.html")
         authenticated = is_authenticated(request)
@@ -686,6 +692,8 @@ def create_app() -> FastAPI:
             _repo = _sitemap_repo()
             for ed in _repo.get_published_editions():
                 urls.append(f"{site_domain}/edition/{ed['id']}")
+            from weeklyamp.web.routes import network_public
+            urls += [f"{site_domain}{p}" for p in network_public.sitemap_paths(_repo)]
         except Exception:
             pass
         xml_urls = "\n".join(
@@ -943,6 +951,10 @@ def create_app() -> FastAPI:
     app.include_router(admin_account_routes.router, prefix="/admin")
     app.include_router(admin_feature_flags_routes.router, prefix="/admin")
     # Daily Action: public "mark it done" links plus the admin review desk.
+    from weeklyamp.web.routes import network_admin as network_admin_routes, network_public as network_public_routes
+    app.include_router(network_public_routes.router)
+    app.include_router(network_admin_routes.router, prefix="/admin/network")
+    app.include_router(network_admin_routes.city_router, prefix="/admin/city")
     app.include_router(daily_action_routes.router)
     app.include_router(daily_action_routes.admin_router, prefix="/admin")
     # AMP Magazine review desk (admin only; nothing public).
@@ -1019,5 +1031,8 @@ def create_app() -> FastAPI:
             limit=limit,
             event_types=[t for t in recent_types if t],
         ))
+
+    # Last, so a city can never take the place of another page.
+    app.include_router(network_public_routes.city_router)
 
     return app

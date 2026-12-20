@@ -93,6 +93,10 @@ def _with_saved_choices(subscriber: dict) -> dict:
 @router.get("/preferences/{token}", response_class=HTMLResponse, dependencies=[_TOKEN_RATE_LIMIT])
 async def preferences_page(token: str):
     """Show preference form for a subscriber."""
+    from weeklyamp.core.feature_flags import FeatureFlag, enabled
+    if enabled(FeatureFlag.NEW_SCHEDULE):
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(f"/d/me/{token}", status_code=302)
     subscriber = _validate_token(token)
     if not subscriber:
         return HTMLResponse(

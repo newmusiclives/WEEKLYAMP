@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ city.name }} live music | TrueFans DISPATCH</title>
+    <meta name="description" content="Live music in {{ city.name }}: who's playing this week, from TrueFans DISPATCH.">
+    <meta property="og:description" content="Live music in {{ city.name }}: who's playing this week, from TrueFans DISPATCH.">
+    <meta property="og:image" content="{{ site_domain }}/static/header-logo.png">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% import "partials/net_cards.html" as card %}
+
+<section class="hero"><div class="wrap net-hero"><div class="hero-content"><h1>{{ city.masthead or city.name }}</h1>
+<p class="lede">Who's playing in {{ city.name }}, every Thursday afternoon. Two minutes, free.</p>{% include "partials/net_signup.html" %}</div>
+<div><h2 class="net-h">Coming up</h2>{% if shows %}<ul class="net-shows">{% for s in shows[:8] %}{{ card.show(s, show_when) }}{% endfor %}</ul>{% else %}<p class="muted">Show listings are being gathered. Sign up and the first issue comes to you.</p>{% endif %}
+{% if latest %}<p style="margin-top:18px"><a class="btn" href="/read/issue/fan/{{ latest.issue_date }}?city={{ city.slug }}">Read the latest issue</a></p>{% endif %}</div></div></section>
+{% if shows|length > 8 %}<section class="section band"><div class="wrap"><h2 class="net-h">Later</h2><ul class="net-shows">{% for s in shows[8:] %}{{ card.show(s, show_when) }}{% endfor %}</ul></div></section>{% endif %}
+{% if stories %}<section class="section"><div class="wrap"><div class="section-head"><h2>{{ city.name }} stories</h2></div><div class="net-stories">{% for s in stories %}{{ card.story(s) }}{% endfor %}</div></div></section>{% endif %}
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

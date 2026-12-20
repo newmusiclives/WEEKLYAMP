@@ -124,10 +124,11 @@ class WelcomeManager:
                LEFT JOIN welcome_sequence_log wsl
                    ON wsl.subscriber_id = s.id AND wsl.step_id = ws.id
                WHERE s.status = 'active'
-                 AND s.subscribed_at >= datetime('now', '-7 days')
+                 AND s.subscribed_at >= ?
                  AND ws.is_active = 1
                  AND wsl.id IS NULL
                ORDER BY s.id, ws.step_number""",
+            ((datetime.utcnow() - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S"),),
         ).fetchall()
         conn.close()
 

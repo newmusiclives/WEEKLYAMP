@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ letter.name }} | DISPATCH letter</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% set msgs = {'brand':'Saved.','item':'Added. Listings go straight in; news gets a quick check first.','approve':'Approved. It now sends itself on your day whenever there\'s something new.','pause':'Paused. Nothing will send until you start it again.','resume':'Running again.','missing':'It needs a type and a title.','bad-email':'That reply address doesn\'t look right.'} %}
+<section class="hero net-tight"><div class="wrap stack-lg"><h1>{{ letter.name }}</h1>
+{% if saved in msgs %}<p class="note {{ 'err' if saved in ('missing','bad-email') else 'ok' }}" role="status">{{ msgs[saved] }}</p>{% endif %}
+<div class="net-stats">{% for n, l in [(report.subscribers,'Subscribers'),(report.delivered,'Letters delivered'),(report.open_pct|string + '%','Opened'),(report.clicks,'Clicks on your items'),(report.followers,'Followers on DISPATCH'),(report.brought,'Sign-ups you brought')] %}<div><b>{{ n }}</b><span>{{ l }}</span></div>{% endfor %}</div>
+<div class="grid-2">
+<div class="panel"><h2 class="net-h">Next letter</h2>
+{% if has_preview %}<p><a class="btn" href="/d/owner/{{ token }}/preview" target="_blank">See it</a></p>{% else %}<p>Nothing new to send, so nothing will go out. Add an item below.</p>{% endif %}
+<form method="post" class="net-actions">{% if not letter.first_approved %}<button class="btn primary" name="do" value="approve" {% if not has_preview %}disabled{% endif %}>Approve my first letter</button>{% elif letter.paused_at %}<button class="btn primary" name="do" value="resume">Start sending again</button>{% else %}<button class="btn" name="do" value="pause">Pause</button>{% endif %}</form>
+<p class="fine muted">After the first one you approve, it sends by itself. No new items means no letter.</p></div>
+<div class="panel"><h2 class="net-h">Your list is yours</h2><p>Share your sign-up page or print it as a QR code for the merch table.</p>
+<label class="field">Sign-up page<input class="form-input" id="join-url" readonly value="{{ join_url }}"></label>
+<p class="net-actions"><button class="btn" type="button" data-copy="#join-url">Copy</button><a class="btn" href="/d/owner/{{ token }}/subscribers.csv">Download subscribers</a></p></div></div>
+<form method="post" class="panel"><h2 class="net-h">Add an item</h2>
+<div class="grid-2"><label class="field">Type<select class="form-input" name="type">{% for t in (['show','release','story'] if letter.kind == 'artist' else ['show','venue news']) %}<option value="{{ t }}">{{ 'News' if t in ('story','venue news') else t|title }}</option>{% endfor %}</select></label>
+<label class="field">Title<input class="form-input" name="title" required maxlength="160"></label>
+<label class="field">{{ 'Venue, for a show' if letter.kind == 'artist' else 'Artist, for a show' }}<input class="form-input" name="other"></label>
+<label class="field">Date and time, for a show<input class="form-input" type="datetime-local" name="event_start"></label>
+<label class="field">Ticket link<input class="form-input" type="url" name="tickets"></label><label class="field">Price<input class="form-input" name="price"></label>
+<label class="field">Listen link<input class="form-input" type="url" name="listen"></label><label class="field">Support link<input class="form-input" type="url" name="support"></label>
+<label class="field">Photo link<input class="form-input" type="url" name="media_url"></label><label class="field">Photo credit<input class="form-input" name="media_credit"></label></div>
+<label class="field">In a sentence, 25 words at most<input class="form-input" name="summary"></label><label class="field">The full news, if there's more<textarea class="form-input" name="body" rows="5"></textarea></label>
+<label class="net-check"><input type="checkbox" name="rights" value="1" required> I have the right to share these words and this photo</label><button class="btn primary" name="do" value="item">Add it</button></form>
+<form method="post" class="panel"><h2 class="net-h">How it looks and when it goes</h2><div class="grid-2">
+<label class="field">Colour<input class="form-input" type="color" name="color" value="{{ letter.color }}"></label><label class="field">Logo link<input class="form-input" type="url" name="logo_url" value="{{ letter.logo_url }}"></label>
+<label class="field">Day<select class="form-input" name="send_day">{% for d in ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'] %}<option value="{{ loop.index0 }}" {% if letter.send_day == loop.index0 %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+<label class="field">Hour, your readers' time<select class="form-input" name="send_hour">{% for h in range(7,21) %}<option value="{{ h }}" {% if letter.send_hour == h %}selected{% endif %}>{{ (h - 1) % 12 + 1 }}{{ 'am' if h < 12 else 'pm' }}</option>{% endfor %}</select></label>
+<label class="field">Replies go to<input class="form-input" type="email" name="reply_to" value="{{ letter.reply_to }}"></label><label class="field">A question for your fans, if you like<input class="form-input" name="question" value="{{ letter.question }}"></label></div>
+<label class="field">How you talk to fans, in three sentences<textarea class="form-input" name="voice_note" rows="3">{{ letter.voice_note }}</textarea></label><button class="btn primary" name="do" value="brand">Save</button></form>
+{% if items %}<div class="panel"><h2 class="net-h">Your items</h2>{% for i in items %}<div class="net-row"><span><b>{{ i.title }}</b> <span class="muted">{{ i.type }}{% if show_when(i) %}, {{ show_when(i) }}{% endif %}</span></span><span class="tag">{{ {'approved':'Ready','live':'Ready','review':'Being checked','expired':'Finished'}.get(i.status, i.status) }}</span></div>{% endfor %}</div>{% endif %}
+</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

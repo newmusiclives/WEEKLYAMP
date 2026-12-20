@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscribe to TrueFans DISPATCH</title>
+    <meta name="description" content="Sign up for TrueFans DISPATCH: music news centered on artists. Free, and never more than three emails a week unless you ask.">
+    <meta property="og:description" content="Sign up for TrueFans DISPATCH: music news centered on artists. Free, and never more than three emails a week unless you ask.">
+    <meta property="og:image" content="{{ site_domain }}/static/header-logo.png">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero"><div class="wrap net-hero">
+    <div class="hero-content"><h1>Subscribe <em>free</em></h1><p class="lede">Three fields, then you're in.</p>{% include "partials/net_signup.html" %}</div>
+    <ul class="net-week">{% for e in editions.values() %}<li style="--c:{{ e.color }}"><b>{{ e.name }}</b><span>{{ e.day_name }}s. {{ e.job }}</span></li>{% endfor %}</ul>
+</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

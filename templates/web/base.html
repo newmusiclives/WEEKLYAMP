@@ -36,6 +36,12 @@
                     <span class="icon">&#128276;</span> Notifications
                 </a>
 
+                {% if ff("new_schedule") or ff("mixer") or ff("local_pool") %}
+                <a href="/admin/network" class="{% block nav_network %}{% endblock %}">
+                    <span class="icon">&#9881;</span> Network
+                </a>
+                {% endif %}
+
                 <details class="nav-group" data-group="content">
                 <summary class="nav-section-label">Content</summary>
                 <a href="/research/" class="{% block nav_research %}{% endblock %}">

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ name }} | TrueFans DISPATCH</title>
+    <meta name="description" content="Stories and shows on {{ name }} from TrueFans DISPATCH.">
+    <meta property="og:description" content="Stories and shows on {{ name }} from TrueFans DISPATCH.">
+    <meta property="og:image" content="{{ site_domain }}/static/header-logo.png">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% import "partials/net_cards.html" as card %}
+
+<section class="hero net-tight"><div class="wrap stack"><h1>{{ name }}</h1>
+{% if support %}<p><a class="btn primary lg" href="{{ support }}" rel="noopener">Support {{ name }}</a></p>{% endif %}</div></section>
+{% if shows %}<section class="section net-tight"><div class="wrap"><h2 class="net-h">Coming up</h2><ul class="net-shows">{% for s in shows %}{{ card.show(s, show_when) }}{% endfor %}</ul></div></section>{% endif %}
+{% if stories %}<section class="section net-tight"><div class="wrap"><h2 class="net-h">Stories</h2><div class="net-stories">{% for s in stories %}{{ card.story(s) }}{% endfor %}</div></div></section>{% endif %}
+<section class="section band"><div class="wrap narrow"><div class="panel"><h2 class="net-h">{% if kind == 'genre' %}Get DISPATCH{% else %}Follow {{ name }}{% endif %}</h2>{% if kind != 'genre' %}<p class="muted">Sign up here and news of {{ name }} comes to you first.</p>{% endif %}{% include "partials/net_signup.html" %}</div></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

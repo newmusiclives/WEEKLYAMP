@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Network | TrueFans DISPATCH{% endblock %}
+{% block nav_network %}active{% endblock %}
+{% block head %}<style>
+.nw-tabs{display:flex;flex-wrap:wrap;gap:4px 18px;border-bottom:1px solid var(--border);margin-bottom:1.5rem}.nw-tabs a{padding:8px 0;text-decoration:none;color:var(--text-dim);border-bottom:3px solid transparent}.nw-tabs a.on{color:var(--text);border-color:currentColor;font-weight:600}
+.nw-card{padding:1.25rem;margin-bottom:1.25rem}.nw-card h3{margin:0 0 1rem}.nw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 1rem;align-items:end}.nw-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.nw-checks{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 14px}.nw-checks label{display:inline-flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;margin:0}.nw-checks input{width:auto}
+.nw-stats{display:flex;flex-wrap:wrap;gap:16px 44px;margin-bottom:1.5rem}.nw-stats b{display:block;font-size:2rem;line-height:1.1}.nw-stats span{color:var(--text-dim);font-size:.85rem}.nw-why{color:var(--text-dim);font-size:.82rem}.nw-scroll{overflow-x:auto}.nw-scroll table{width:100%}
+</style>{% endblock %}
+{% block content %}
+<div class="page-header"><h2>{% block heading %}Network{% endblock %}</h2><p>{% block lead %}{% endblock %}</p></div>
+{% if actor().is_owner %}<nav class="nw-tabs" aria-label="Network">{% for t, href, label in [('overview','','This week'),('pool','/pool','Pool'),('issues','/issues','Issues'),('preview','/preview','Reader preview'),('questions','/questions','Questions'),('sponsors','/sponsors','Sponsors'),('cities','/cities','Cities'),('letters','/letters','Letters'),('reports','/reports','Reports'),('settings','/settings','Settings')] %}<a href="/admin/network{{ href }}" {% if tab == t or (tab == 'item' and t == 'pool') or (tab == 'issue' and t == 'issues') %}class="on"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% endif %}
+{% if msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}{% if err %}<div class="alert alert-error">{{ err }}</div>{% endif %}
+{% block body %}{% endblock %}{% endblock %}

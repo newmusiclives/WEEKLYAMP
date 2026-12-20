@@ -2167,6 +2167,239 @@ CREATE TABLE IF NOT EXISTS daily_action_sends (
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (61);
 """,
+    62: """
+-- v62: the DISPATCH network (docs/BUILD.md phases 1 to 6). New tables only, so
+-- nothing existing changes. To reverse: drop the tables created here, then
+-- DELETE FROM schema_version WHERE version = 62;
+CREATE TABLE IF NOT EXISTS pool_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    source_ref TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    summary_short TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    scope TEXT NOT NULL DEFAULT 'national',
+    venue_id TEXT NOT NULL DEFAULT '',
+    venue_name TEXT NOT NULL DEFAULT '',
+    artist_ids TEXT NOT NULL DEFAULT '',
+    artist_names TEXT NOT NULL DEFAULT '',
+    genres TEXT NOT NULL DEFAULT '',
+    audience TEXT NOT NULL DEFAULT '',
+    event_start TEXT NOT NULL DEFAULT '',
+    expiry TEXT NOT NULL DEFAULT '',
+    cluster_id TEXT NOT NULL DEFAULT '',
+    links_json TEXT NOT NULL DEFAULT '',
+    price TEXT NOT NULL DEFAULT '',
+    media_url TEXT NOT NULL DEFAULT '',
+    media_credit TEXT NOT NULL DEFAULT '',
+    template_link TEXT NOT NULL DEFAULT '',
+    review_reason TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    source_name TEXT NOT NULL DEFAULT '',
+    source_text TEXT NOT NULL DEFAULT '',
+    dedupe_key TEXT NOT NULL DEFAULT '',
+    rights_ok INTEGER NOT NULL DEFAULT 0,
+    core_pick INTEGER NOT NULL DEFAULT 0,
+    featured INTEGER NOT NULL DEFAULT 0,
+    paid_only INTEGER NOT NULL DEFAULT 0,
+    evergreen INTEGER NOT NULL DEFAULT 0,
+    effort_minutes INTEGER NOT NULL DEFAULT 0,
+    raw_content_id INTEGER NOT NULL DEFAULT 0,
+    trust INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_pool_items_status ON pool_items(status, expiry);
+CREATE INDEX IF NOT EXISTS idx_pool_items_dedupe ON pool_items(dedupe_key);
+CREATE TABLE IF NOT EXISTS reader_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscriber_id INTEGER UNIQUE NOT NULL,
+    city TEXT NOT NULL DEFAULT '',
+    home_edition TEXT NOT NULL DEFAULT '',
+    quiet_days TEXT NOT NULL DEFAULT '',
+    less_like TEXT NOT NULL DEFAULT '',
+    signup_source TEXT NOT NULL DEFAULT '',
+    source_ref TEXT NOT NULL DEFAULT '',
+    last_open TEXT NOT NULL DEFAULT '',
+    last_click TEXT NOT NULL DEFAULT '',
+    winback_at TEXT NOT NULL DEFAULT '',
+    upgrade_line_month TEXT NOT NULL DEFAULT '',
+    weekly_cap INTEGER NOT NULL DEFAULT 3,
+    paid_tier TEXT NOT NULL DEFAULT 'free',
+    engagement_state TEXT NOT NULL DEFAULT 'active',
+    breaking_alerts INTEGER NOT NULL DEFAULT 0,
+    unopened_streak INTEGER NOT NULL DEFAULT 0,
+    referred_by INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS reader_follows (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscriber_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(subscriber_id, kind, ref)
+);
+CREATE TABLE IF NOT EXISTS reader_consents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscriber_id INTEGER NOT NULL,
+    list TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    revoked_at TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS reader_affinity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscriber_id INTEGER NOT NULL,
+    tag TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    UNIQUE(subscriber_id, tag)
+);
+CREATE TABLE IF NOT EXISTS city_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    timezone TEXT NOT NULL DEFAULT 'America/New_York',
+    state TEXT NOT NULL DEFAULT 'setup',
+    masthead TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '',
+    operator_name TEXT NOT NULL DEFAULT '',
+    operator_email TEXT NOT NULL DEFAULT '',
+    feeds_json TEXT NOT NULL DEFAULT '',
+    price_list TEXT NOT NULL DEFAULT '',
+    operator_member_id INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS network_issues (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    edition TEXT NOT NULL,
+    issue_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft',
+    subject TEXT NOT NULL DEFAULT '',
+    intro TEXT NOT NULL DEFAULT '',
+    signed_by TEXT NOT NULL DEFAULT '',
+    approved_at TEXT NOT NULL DEFAULT '',
+    correction TEXT NOT NULL DEFAULT '',
+    number INTEGER NOT NULL DEFAULT 0,
+    lead_item_id INTEGER NOT NULL DEFAULT 0,
+    item_ids TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(edition, issue_date)
+);
+CREATE TABLE IF NOT EXISTS network_sends (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscriber_id INTEGER NOT NULL,
+    slot_key TEXT NOT NULL,
+    token TEXT UNIQUE NOT NULL,
+    status TEXT NOT NULL DEFAULT 'sending',
+    edition TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    item_ids TEXT NOT NULL DEFAULT '',
+    also_slots TEXT NOT NULL DEFAULT '',
+    provider_id TEXT NOT NULL DEFAULT '',
+    send_at TEXT NOT NULL DEFAULT '',
+    sent_at TEXT NOT NULL DEFAULT '',
+    opened_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(subscriber_id, slot_key)
+);
+CREATE TABLE IF NOT EXISTS reader_seen (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscriber_id INTEGER NOT NULL,
+    item_id INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'full',
+    corrected INTEGER NOT NULL DEFAULT 0,
+    seen_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(subscriber_id, item_id, kind)
+);
+CREATE TABLE IF NOT EXISTS network_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event TEXT NOT NULL,
+    subscriber_id INTEGER NOT NULL DEFAULT 0,
+    send_id INTEGER NOT NULL DEFAULT 0,
+    item_id INTEGER NOT NULL DEFAULT 0,
+    block_id INTEGER NOT NULL DEFAULT 0,
+    placement_id INTEGER NOT NULL DEFAULT 0,
+    edition TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    value TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_network_events ON network_events(event, created_at);
+CREATE TABLE IF NOT EXISTS sponsor_placements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sponsor_id INTEGER NOT NULL DEFAULT 0,
+    price_cents INTEGER NOT NULL DEFAULT 0,
+    operator_ok INTEGER NOT NULL DEFAULT 0,
+    staff_ok INTEGER NOT NULL DEFAULT 0,
+    sponsor_ok INTEGER NOT NULL DEFAULT 0,
+    tier TEXT NOT NULL DEFAULT 'local',
+    position TEXT NOT NULL DEFAULT 'mid',
+    status TEXT NOT NULL DEFAULT 'draft',
+    sponsor_name TEXT NOT NULL DEFAULT '',
+    cities TEXT NOT NULL DEFAULT '',
+    edition TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    venue_id TEXT NOT NULL DEFAULT '',
+    starts_on TEXT NOT NULL DEFAULT '',
+    ends_on TEXT NOT NULL DEFAULT '',
+    headline TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    link TEXT NOT NULL DEFAULT '',
+    button TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL DEFAULT '',
+    token TEXT UNIQUE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS owner_letters (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    ref TEXT NOT NULL,
+    name TEXT NOT NULL,
+    token TEXT UNIQUE NOT NULL,
+    send_day INTEGER NOT NULL DEFAULT 4,
+    send_hour INTEGER NOT NULL DEFAULT 10,
+    color TEXT NOT NULL DEFAULT '#17624A',
+    city TEXT NOT NULL DEFAULT '',
+    logo_url TEXT NOT NULL DEFAULT '',
+    voice_note TEXT NOT NULL DEFAULT '',
+    reply_to TEXT NOT NULL DEFAULT '',
+    question TEXT NOT NULL DEFAULT '',
+    paused_at TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 0,
+    first_approved INTEGER NOT NULL DEFAULT 0,
+    newsletter_id INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(kind, ref)
+);
+CREATE TABLE IF NOT EXISTS network_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subscriber_id INTEGER NOT NULL,
+    tier TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    stripe_customer TEXT NOT NULL DEFAULT '',
+    stripe_subscription TEXT NOT NULL DEFAULT '',
+    payment_failed_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(subscriber_id, tier)
+);
+CREATE TABLE IF NOT EXISTS front_row_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    month TEXT NOT NULL,
+    artist_ref TEXT NOT NULL,
+    subscriber_id INTEGER NOT NULL,
+    cents INTEGER NOT NULL DEFAULT 0,
+    paid_out_at TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(month, artist_ref, subscriber_id)
+);
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (62);
+""",
 }
 
 

@@ -149,6 +149,8 @@ _PUBLIC_PREFIXES = (
     # Daily Action "Mark it done" links are clicked from an email by a
     # reader who has never logged in.
     "/daily",
+    # The new site: the archive, and every link in a network email.
+    "/read", "/d",
     "/verify", "/newsletters", "/api/", "/feed.xml", "/feed.json", "/feed/", "/t/", "/preferences/",
     "/webhooks/inbound", "/artists", "/trivia/leaderboard", "/advertise",
     "/resources", "/refer", "/contests", "/contribute", "/embed",
@@ -626,6 +628,20 @@ def clear_advertiser_session(response: Response) -> Response:
     return response
 
 
+# City pages live at the top level (/tucson), so which are public depends on
+# which cities are open. Loaded at startup and whenever a city is saved.
+_public_cities: frozenset = frozenset()
+
+
+def set_public_cities(slugs) -> None:
+    global _public_cities
+    _public_cities = frozenset(slugs)
+
+
+def is_city_path(path: str) -> bool:
+    return path.strip("/") in _public_cities
+
+
 def _has_route(request: Request) -> bool:
     """True if some route or mount would handle this request's path."""
     from starlette.routing import Match
@@ -650,7 +666,7 @@ def _is_public(path: str) -> bool:
     stripped before comparison so the boundary check behaves the same
     regardless of whether the author included the slash.
     """
-    if path in _PUBLIC_EXACT:
+    if path in _PUBLIC_EXACT or is_city_path(path):
         return True
     for prefix in _PUBLIC_PREFIXES:
         normalized = prefix.rstrip("/") or "/"
@@ -949,7 +965,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     # Routes that need to be loaded in a same-origin iframe
     _FRAMEABLE_PATHS = {"/publish/preview"}
     # AMP review desk shows the DISPATCH and Beehiiv renders side by side.
-    _FRAMEABLE_PREFIXES = ("/admin/amp/preview/",)
+    _FRAMEABLE_PREFIXES = ("/admin/amp/preview/", "/read/issue/")
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
@@ -1110,6 +1126,8 @@ class ComingSoonMiddleware(BaseHTTPMiddleware):
     _ALWAYS_ALLOW = (
         "/health", "/static", "/login", "/logout", "/favicon.ico",
         "/coming-soon", "/t", "/license", "/advertise", "/daily",
+        # Links in a network email, including its way out.
+        "/d", "/unsubscribe", "/resubscribe",
     )
 
     def __init__(self, app, enabled: bool = False, token: str = "") -> None:

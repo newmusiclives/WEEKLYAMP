@@ -166,6 +166,10 @@ class PgCursor:
         self._cur = cur
         self.lastrowid: Optional[int] = None
 
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount
+
     def fetchone(self) -> Optional[dict]:
         row = self._cur.fetchone()
         return dict(row) if row else None

@@ -4,8 +4,8 @@
             <a href="/" class="brand"><span>True<em>Fans</em> Dispatch</span></a>
             <nav class="nav-links" aria-label="Main">
                 <a href="/#editions"{% if nav_current == 'editions' %} aria-current="page"{% endif %}>Editions</a>
-                <a href="/samples"{% if nav_current == 'samples' %} aria-current="page"{% endif %}>Samples</a>
-                <a href="/newsletters/archive"{% if nav_current == 'archive' %} aria-current="page"{% endif %}>Archive</a>
+                {% if network %}<a href="/read">Read</a>{% else %}<a href="/samples"{% if nav_current == 'samples' %} aria-current="page"{% endif %}>Samples</a>
+                <a href="/newsletters/archive"{% if nav_current == 'archive' %} aria-current="page"{% endif %}>Archive</a>{% endif %}
                 <a href="/advertise"{% if nav_current == 'advertise' %} aria-current="page"{% endif %}>Advertise</a>
                 <a href="/license"{% if nav_current == 'license' %} aria-current="page"{% endif %}>License a city</a>
             </nav>
@@ -17,8 +17,8 @@
         </div>
         <nav class="mobile-menu" id="mobile-menu" aria-label="Main" hidden>
             <a href="/#editions">Editions</a>
-            <a href="/samples">Samples</a>
-            <a href="/newsletters/archive">Archive</a>
+            {% if network %}<a href="/read">Read</a>{% else %}<a href="/samples">Samples</a>
+            <a href="/newsletters/archive">Archive</a>{% endif %}
             <a href="/advertise">Advertise</a>
             <a href="/license">License a city</a>
             <a href="/submit">Submit music</a>

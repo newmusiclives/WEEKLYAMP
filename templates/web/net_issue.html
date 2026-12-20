@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ subject }} | {{ ed.name }}</title>
+    <meta name="description" content="{{ ed.name }} from TrueFans DISPATCH, {{ long_date(issue.issue_date) }}.">
+    <meta property="og:description" content="{{ ed.name }} from TrueFans DISPATCH, {{ long_date(issue.issue_date) }}.">
+    <meta property="og:image" content="{{ site_domain }}/static/header-logo.png">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% import "partials/net_cards.html" as card %}
+
+<section class="hero net-tight"><div class="wrap">
+    <p class="muted">{{ ed.name }}{% if issue.number %}, No. {{ issue.number }}{% endif %}. {{ long_date(issue.issue_date) }}{% if issue.signed_by %}. Approved by {{ issue.signed_by }}{% endif %}</p>
+    {% if issue.correction %}<p class="note err" style="margin-top:14px"><b>Correction:</b> {{ issue.correction }}</p>{% endif %}
+    <div class="net-read"><iframe src="{{ src }}" title="{{ subject }}" data-fit></iframe>
+    <aside><div class="panel"><h2 class="net-h">Get {{ ed.name }} every {{ ed.day_name }}</h2>{% include "partials/net_signup.html" %}</div>
+    <h2 class="net-h">In this issue</h2><ul class="net-list">{% for p in picks %}<li><a href="/read/story/{{ p.item.id }}">{{ p.item.title }}</a></li>{% endfor %}</ul></aside></div>
+</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

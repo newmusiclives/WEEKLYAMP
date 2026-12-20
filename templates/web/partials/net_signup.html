@@ -1,0 +1,18 @@
+{# The three-field sign-up. Needs: form, cities, editions. #}
+<form method="post" action="/subscribe" class="net-signup" id="sign-up">
+    {% if form.error %}<p class="note err" role="alert">{{ form.error }}</p>{% endif %}
+    <label class="field">Email
+        <input type="email" name="email" class="form-input" required autocomplete="email" value="{{ form.email }}"></label>
+    <label class="field">City
+        {% if cities %}<select name="city" class="form-input">
+            <option value="">Not listed yet</option>
+            {% for c in cities %}<option value="{{ c.slug }}" {% if form.city == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>{% else %}<input type="text" name="other_city" class="form-input" autocomplete="address-level2" maxlength="60">{% endif %}</label>
+    <label class="field">Your edition
+        <select name="home" class="form-input">{% for e in editions.values() %}{% if e.slug != 'fan' or cities %}
+            <option value="{{ e.slug }}" {% if form.home == e.slug %}selected{% endif %}>{{ e.name }}</option>{% endif %}{% endfor %}</select></label>
+    <input type="hidden" name="source" value="{{ form.source }}"><input type="hidden" name="source_ref" value="{{ form.source_ref }}">
+    <input type="hidden" name="code" value="{{ form.code }}"><input type="hidden" name="timezone" value="" data-browser-timezone>
+    <button class="btn primary lg" type="submit">Subscribe free</button>
+    <p class="fine muted">Every sign-up includes the Magazine on Wednesdays. Never more than three emails a week unless you ask for more. <a href="/privacy">Privacy</a></p>
+</form>

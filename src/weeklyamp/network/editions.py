@@ -1,0 +1,136 @@
+"""The five editions, when they go out, and the settings staff can change."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+SETTINGS_KEY = "network_settings"
+
+
+@dataclass(frozen=True)
+class Edition:
+    slug: str            # the newsletter_editions slug, so existing choices carry over
+    name: str
+    job: str
+    readers: str
+    weekday: int         # Monday = 0
+    hour: int            # reader's local time
+    limit: int
+    audience: frozenset
+    blocks: int
+    color: str           # cover colour
+    on_color: str        # text on it
+    per_city: bool = False
+
+    @property
+    def day_name(self) -> str:
+        return ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")[self.weekday]
+
+
+ALL = frozenset({"fan", "artist", "industry", "venue"})
+
+# Order is the order readers see. fan and artist keep their old slugs: This
+# Weekend replaces the Fan Edition and The Setlist replaces the Artist Edition.
+EDITIONS: dict[str, Edition] = {e.slug: e for e in (
+    Edition("magazine", "DISPATCH Magazine",
+            "The weekly read: what happened in music, why it matters to artists and fans, and one thing to do about it.",
+            "Everyone who loves music", 2, 7, 12, ALL, 2, "#E3B23C", "#15140F"),
+    Edition("fan", "This Weekend",
+            "Who's playing this weekend, one artist and one song. Two minutes.",
+            "Fans", 3, 15, 8, frozenset({"fan"}), 1, "#FF5A3C", "#15140F", per_city=True),
+    Edition("artist", "The Setlist",
+            "Five actions for the week, thirty minutes each at most, with links and templates.",
+            "Artists", 6, 18, 5, frozenset({"artist"}), 1, "#BFE8D2", "#15140F"),
+    Edition("industry", "Industry Brief",
+            "Who's drawing, who's breaking and who's booking.",
+            "Bookers, managers and labels", 1, 7, 6, frozenset({"industry"}), 1, "#D4F23F", "#15140F"),
+    Edition("venue", "Venue Edition",
+            "Booking, door deals, production, licensing and filling the room.",
+            "People who run venues", 1, 9, 6, frozenset({"venue"}), 1, "#5AA9FF", "#15140F"),
+)}
+
+GENRES = ("Americana", "Blues", "Classical", "Country", "Electronic", "Folk", "Funk", "Gospel",
+          "Hip-Hop", "Indie", "Jazz", "Latin", "Metal", "Pop", "Punk", "R&B", "Reggae", "Rock",
+          "Singer-Songwriter", "Soul", "World")
+TYPES = ("show", "release", "story", "opportunity", "action", "venue news")
+SCOPES = ("local", "regional", "national", "online")
+
+DEFAULTS: dict = {
+    "points_follow_artist": 40, "points_core_pick": 30, "points_follow_venue": 25,
+    "points_show_soon": 20, "points_follow_genre": 15, "points_affinity": 10,
+    "points_featured": 10, "points_teased": -15,
+    "max_per_artist": 2, "min_items": 3, "min_gap_hours": 12, "default_cap": 3,
+    "local_share_pct": 50, "story_days": 14, "late_send_hours": 6,
+    "daily_send_limit": 0,          # 0 = no limit; set it while the domain warms up
+    "spot_check_every": 10,
+    "editor_name": "Paul Saunders",
+    "paused_all": False, "paused_editions": [], "paused_cities": [],
+    "limits": {},                   # edition slug -> item limit override
+}
+
+
+def get_settings(repo) -> dict:
+    try:
+        saved = json.loads(repo.get_admin_setting(SETTINGS_KEY) or "{}")
+    except (ValueError, TypeError):
+        saved = {}
+    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+
+
+def save_settings(repo, changes: dict) -> dict:
+    merged = {**get_settings(repo), **{k: v for k, v in changes.items() if k in DEFAULTS}}
+    repo.set_admin_setting(SETTINGS_KEY, json.dumps(merged))
+    return merged
+
+
+def item_limit(edition: Edition, settings: dict) -> int:
+    return int(settings.get("limits", {}).get(edition.slug) or edition.limit)
+
+
+def ensure_editions(repo) -> None:
+    """Give the Magazine a newsletter_editions row. Inactive, and made by
+    the first new-style sign-up, so today's edition lists don't change."""
+    ed = EDITIONS["magazine"]
+    with repo_conn(repo) as conn:
+        if not conn.execute("SELECT id FROM newsletter_editions WHERE slug = 'magazine'").fetchone():
+            conn.execute(
+                "INSERT INTO newsletter_editions (slug, name, tagline, description, audience, color, sort_order, is_active) "
+                "VALUES ('magazine', ?, ?, ?, 'everyone', ?, 0, 0)",
+                (ed.name, "The weekly read", ed.job, ed.color),
+            )
+
+
+class repo_conn:
+    """``with repo_conn(repo) as conn``: commit on success, always close."""
+
+    def __init__(self, repo):
+        self.repo = repo
+
+    def __enter__(self):
+        self.conn = self.repo._conn()
+        return self.conn
+
+    def __exit__(self, exc_type, *_):
+        try:
+            if exc_type is None:
+                self.conn.commit()
+            else:
+                self.conn.rollback()
+        finally:
+            self.conn.close()
+
+
+def rows(repo, sql: str, params: tuple = ()) -> list[dict]:
+    with repo_conn(repo) as conn:
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def one(repo, sql: str, params: tuple = ()) -> dict | None:
+    found = rows(repo, sql, params)
+    return found[0] if found else None
+
+
+def run(repo, sql: str, params: tuple = ()) -> int | None:
+    with repo_conn(repo) as conn:
+        return conn.execute(sql, params).lastrowid

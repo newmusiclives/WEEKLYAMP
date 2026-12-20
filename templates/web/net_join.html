@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ letter.name }} | via DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% import "partials/net_cards.html" as card %}
+
+<section class="hero" style="--c:{{ letter.color }}"><div class="wrap narrow stack-lg">
+{% if letter.logo_url %}<img class="net-logo" src="{{ letter.logo_url }}" alt="">{% endif %}<h1>News from {{ letter.name }}</h1>
+<form method="post" class="panel net-join">{% if error %}<p class="note err" role="alert">{{ error }}</p>{% endif %}
+<label class="field">Email<input class="form-input" type="email" name="email" required autocomplete="email" value="{{ email }}"></label>
+<label class="net-check"><input type="checkbox" name="dispatch" value="1"> Also send me DISPATCH Magazine, free on Wednesdays</label>
+<input type="hidden" name="timezone" value="" data-browser-timezone><button class="btn primary lg">Sign up</button>
+<p class="fine muted">Sent by DISPATCH for {{ letter.name }}. Leave any time. <a href="/privacy">Privacy</a></p></form>
+{% if shows %}<div><h2 class="net-h">Coming up</h2><ul class="net-shows">{% for s in shows %}{{ card.show(s, show_when) }}{% endfor %}</ul></div>{% endif %}</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

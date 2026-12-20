@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} | TrueFans DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero"><div class="wrap narrow stack-lg"><h1>{{ title }}</h1><p class="lede">{{ text }}</p>
+{% if button %}<p><a class="btn primary lg" href="{{ button[1] }}">{{ button[0] }}</a></p>{% endif %}</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

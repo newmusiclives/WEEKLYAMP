@@ -2,11 +2,11 @@
         <div class="wrap footer-inner">
             <a href="/" class="brand"><span>True<em>Fans</em> Dispatch</span></a>
             <nav aria-label="Footer">
-                <a href="/newsletters">Newsletters</a>
-                <a href="/samples">Samples</a>
+                {% if network %}<a href="/read">Read</a>{% else %}<a href="/newsletters">Newsletters</a>
+                <a href="/samples">Samples</a>{% endif %}
                 <a href="/subscribe">Subscribe</a>
                 <a href="/submit">Submit your music</a>
-                <a href="/newsletters/archive">Archive</a>
+                {% if not network %}<a href="/newsletters/archive">Archive</a>{% endif %}
                 <a href="/advertise">Advertise</a>
                 <a href="/license">License a city</a>
                 <a href="/unsubscribe">Unsubscribe</a>

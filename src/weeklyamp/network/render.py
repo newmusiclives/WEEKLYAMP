@@ -1,0 +1,200 @@
+"""One email template for every edition and every artist or venue letter."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime
+from typing import Optional
+
+from weeklyamp.network.editions import EDITIONS, one, rows
+from weeklyamp.network.mixer import Pick, Send, is_local
+
+
+def _paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n", text or "") if p.strip()]
+
+
+def _when(item: dict) -> str:
+    if not item["event_start"]:
+        return ""
+    t = datetime.fromisoformat(item["event_start"])
+    clock = t.strftime("%I:%M%p").lstrip("0").replace(":00", "").lower()
+    return f"{t.strftime('%a, %b')} {t.day}, {clock}"
+
+
+def long_date(d) -> str:
+    return f"{d.strftime('%A, %B')} {d.day}, {d.year}"
+
+
+def _take(left: list[Pick], test, n: int = 99) -> list[Pick]:
+    got = [p for p in left if test(p)][:n]
+    for p in got:
+        left.remove(p)
+    return got
+
+
+def sections(edition: str, picks: list[Pick], reader: dict, lead_id: int = 0, city_name: str = "") -> list[dict]:
+    """Sort a send's items into its edition's fixed sections. Empty ones are dropped."""
+    left = list(picks)
+    out: list[dict] = []
+
+    def add(title: str, got: list[Pick], style: str = "card") -> None:
+        if got:
+            out.append({"title": title, "picks": got, "style": style})
+
+    kind = lambda *t: (lambda p: p.item["type"] in t)     # noqa: E731
+    if edition == "artist":
+        add("Five actions for this week", left, "action")
+        return out
+    if edition == "fan":
+        shows = [p for p in left if p.item["type"] == "show"]
+        add("Top shows this weekend", _take(left, lambda p: p in shows[:3]))
+        add("One artist to discover", _take(left, kind("release", "story"), 1), "feature")
+        add("The rest of the weekend", _take(left, kind("show")), "line")
+        add("Also worth your time", left)
+        return out
+    if edition == "industry":
+        add("Who's drawing", _take(left, kind("show")))
+        add("Who's booking", _take(left, kind("opportunity")))
+        add("Who's breaking", left)
+        return out
+    if edition == "venue":
+        add(f"In {city_name}" if city_name else "Near you", _take(left, lambda p: is_local(p.item, reader["city"])))
+        add("The Door", _take(left, kind("story"), 1), "feature")
+        add("Booking Desk", _take(left, kind("show", "release", "opportunity")))
+        add("Packed House", left)
+        return out
+    # The Magazine
+    lead = _take(left, lambda p: p.item["id"] == lead_id, 1) or _take(left, kind("story"), 1)
+    add("", lead, "lead")
+    add("Featured artist", _take(left, lambda p: p.item["featured"], 1), "feature")
+    add("From your follows", _take(left, lambda p: any(r.startswith("follows the") for r in p.reasons)))
+    if reader["city_live"]:
+        add(f"In {city_name}", _take(left, lambda p: is_local(p.item, reader["city"])))
+    add("New releases", _take(left, kind("release")))
+    add("Shows coming up", _take(left, kind("show")), "line")
+    add("More this week", left)
+    return out
+
+
+def blocks_for(repo, edition: str) -> tuple[list[dict], list[dict]]:
+    """(questions to ask now, results to show). Built on the Trivia & Polls module."""
+    want = EDITIONS[edition].blocks
+    active = rows(repo, "SELECT * FROM trivia_polls WHERE status = 'active' AND edition_slug IN (?, '') "
+                        "ORDER BY edition_slug DESC, id DESC", (edition,))
+    # A quiz states a fact, so it needs the link that proves it. Older ones have none and wait for one.
+    active = [p for p in active if p["question_type"] != "trivia" or "http" in (p["explanation"] or "")]
+    chosen: list[dict] = []
+    if want == 2:                                     # the Magazine: one quiz, one poll
+        for kind in ("trivia", "poll"):
+            chosen += [p for p in active if p["question_type"] == kind][:1]
+    else:
+        chosen = active[:want]
+    done = rows(repo, "SELECT * FROM trivia_polls WHERE status = 'closed' AND edition_slug = ? ORDER BY id DESC LIMIT 1", (edition,))
+    for p in chosen + done:
+        p["options"] = json.loads(p["options_json"] or "[]")
+    for p in done:
+        votes = {r["o"]: r["n"] for r in rows(repo, "SELECT selected_option_index AS o, COUNT(*) AS n FROM trivia_poll_votes "
+                                                    "WHERE trivia_poll_id = ? GROUP BY selected_option_index", (p["id"],))}
+        total = sum(votes.values())
+        p["total"] = total
+        p["bars"] = [{"text": o, "pct": round(100 * votes.get(i, 0) / total) if total else 0,
+                      "right": i == p["correct_option_index"]} for i, o in enumerate(p["options"])]
+    return chosen, [p for p in done if p["total"]]
+
+
+def edition_first_of_month(slot) -> bool:
+    return slot.edition in EDITIONS and slot.when.day <= 7
+
+
+def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: dict, settings: dict,
+                token: str = "", flags: Optional[dict] = None, corrections: Optional[list[dict]] = None,
+                referral: Optional[dict] = None, upgrade: bool = False) -> dict:
+    """Returns {'subject', 'html', 'text', 'from_name', 'reply_to'}."""
+    from jinja2 import Environment, FileSystemLoader
+    from weeklyamp.delivery.templates import _get_template_dir
+
+    flags = flags or {}
+    site = config.site_domain.rstrip("/")
+    personal = reader.get("unsubscribe_token") or ""
+    city = one(repo, "SELECT * FROM city_records WHERE slug = ?", (reader["city"],)) if reader["city"] else None
+    city_name = city["name"] if city else ""
+
+    def link(item: dict, kind: str) -> str:
+        url = item["links"].get(kind) or (item["source_url"] if kind == "read" else "") or \
+            (item["template_link"] if kind == "template" else "")
+        if kind == "read":
+            url = f"{site}/read/story/{item['id']}"
+        if not url:
+            return ""
+        return f"{site}/d/c/{token}/{item['id']}/{kind}" if token else url
+
+    def ad_link(ad: dict) -> str:
+        url = ad["link"] if ad["link"].startswith("http") else site + ad["link"]
+        return f"{site}/d/s/{token}/{ad['id']}" if token and ad["id"] else url
+
+    parts, first = [], send.parts[0][0]
+    questions, results = [], []
+    for slot, picks in send.parts:
+        if slot.letter:
+            parts.append({"letter": slot.letter, "name": slot.letter["name"],
+                          "sections": [{"title": "", "picks": picks, "style": "card"}]})
+            if slot.letter.get("question") and slot.letter["kind"] == "artist":
+                parts[-1]["question"] = slot.letter["question"]
+            continue
+        issue = issues.get((slot.edition, slot.key.split(":")[1])) or {}
+        parts.append({"edition": EDITIONS[slot.edition], "name": EDITIONS[slot.edition].name, "issue": issue,
+                      "sections": sections(slot.edition, picks, reader, issue.get("lead_item_id", 0), city_name)})
+        if flags.get("interactive_blocks"):
+            q, r = blocks_for(repo, slot.edition)
+            questions += [x for x in q if x["id"] not in {y["id"] for y in questions}]
+            results += r
+
+    suggest = []
+    if token and not first.letter and not reader["follows"]["artist"]:
+        # A reader who follows nobody gets three artists to start with.
+        found: dict = {}
+        for r in rows(repo, "SELECT artist_ids, artist_names FROM pool_items WHERE status IN ('approved', 'live') AND artist_ids != '' "
+                            "AND (city = '' OR city = ?) ORDER BY featured DESC, id DESC LIMIT 30", (reader["city"],)):
+            found.setdefault(r["artist_ids"].split(",")[0], r["artist_names"].split(",")[0].strip())
+        suggest = [{"name": n, "url": f"{site}/d/f/{token}/{a}"} for a, n in list(found.items())[:3]]
+    another = None
+    if token and edition_first_of_month(first):
+        nxt = {"magazine": "fan", "fan": "magazine", "artist": "industry", "industry": "venue", "venue": "industry"}[first.edition]
+        if nxt not in reader["editions"] and (nxt != "fan" or reader["city_live"]):
+            another = EDITIONS[nxt]
+
+    letter = first.letter
+    edition = EDITIONS.get(first.edition)
+    issue = parts[0].get("issue") or {}
+    lead = send.picks()[0].item if send.picks() else None
+    for part in parts:
+        for sec in part["sections"]:
+            if sec["style"] == "lead":
+                lead = sec["picks"][0].item
+    words = sum(len((p.item["body"] if s["style"] in ("lead", "feature") else p.item["summary_short"]).split())
+                for part in parts for s in part["sections"] for p in s["picks"])
+    subject = (issue.get("subject") or (lead["title"] if lead else "")
+               or f"{parts[0]['name']}: {long_date(send.when)}")
+    if letter:
+        subject = lead["title"] if lead else f"News from {letter['name']}"
+    ctx = dict(
+        subject=subject, parts=parts, letter=letter, edition=edition, issue=issue, lead=lead, reader=reader,
+        when=long_date(send.when), minutes=max(1, round(words / 200)), ads=ads, questions=questions, results=results,
+        folded=send.folded, corrections=corrections or [], site=site, token=token, city_name=city_name, city=city,
+        link=link, ad_link=ad_link, show_when=_when, paragraphs=_paragraphs, referral=referral, upgrade=upgrade,
+        suggest=suggest, another=another,
+        accent=(letter["color"] if letter else edition.color), editor=issue.get("signed_by") or "",
+        masthead=(city["masthead"] if city and first.edition == "fan" else ""),
+        unsubscribe=f"{site}/unsubscribe?token={personal}", preferences=f"{site}/d/me/{personal}",
+        postal=config.newsletter.postal_address,
+        less=(lambda i: f"{site}/d/less/{token}/{i['id']}") if token else (lambda i: ""),
+        answer=(lambda q, n: f"{site}/d/a/{token}/{q['id']}/{n}") if token else (lambda q, n: "#"),
+    )
+    env = Environment(loader=FileSystemLoader(str(_get_template_dir())), autoescape=True)
+    html = env.get_template("network_email.html.j2").render(**ctx)
+    text = env.get_template("network_email.txt.j2").render(**ctx)
+    return {"subject": subject, "html": html, "text": re.sub(r"\n{3,}", "\n\n", text).strip(),
+            "from_name": f"{letter['name']} via DISPATCH" if letter else "TrueFans DISPATCH",
+            "reply_to": letter["reply_to"] if letter else ""}

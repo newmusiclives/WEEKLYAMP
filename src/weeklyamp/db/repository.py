@@ -20,6 +20,10 @@ class _PgCursorAdapter:
         self._cur = cur
         self.lastrowid = lastrowid
 
+    @property
+    def rowcount(self) -> int:
+        return self._cur.rowcount
+
     def fetchone(self):
         return self._cur.fetchone()
 
@@ -1956,11 +1960,10 @@ class Repository:
             "UPDATE subscribers SET email_verified = 1, verification_token = '', status = 'active' WHERE verification_token = ? AND verification_token != ''",
             (token,),
         )
+        changed = cur.rowcount
         conn.commit()
-        # Check if any row was actually updated
-        changed = conn.execute("SELECT changes() as c").fetchone()
         conn.close()
-        return (changed["c"] if changed else 0) > 0
+        return changed > 0
 
     def unsubscribe_by_token(self, token: str) -> bool:
         conn = self._conn()
@@ -1968,10 +1971,10 @@ class Repository:
             "UPDATE subscribers SET status = 'unsubscribed' WHERE unsubscribe_token = ? AND unsubscribe_token != ''",
             (token,),
         )
+        changed = cur.rowcount            # not SQLite's changes(): Postgres has no such function
         conn.commit()
-        changed = conn.execute("SELECT changes() as c").fetchone()
         conn.close()
-        return (changed["c"] if changed else 0) > 0
+        return changed > 0
 
     def set_subscriber_tokens(self, subscriber_id: int, verification_token: str, unsubscribe_token: str) -> None:
         conn = self._conn()

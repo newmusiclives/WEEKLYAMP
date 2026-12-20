@@ -1,0 +1,27 @@
+{% autoescape false %}{% if corrections %}{% for c in corrections %}Correction: {{ c.title }} ({{ show_when(c) }}) has been cancelled.
+{% endfor %}
+{% endif %}{% for part in parts %}{{ part.name|upper }}
+
+{% if part.issue and part.issue.intro %}{{ part.issue.intro }}
+
+{% endif %}{% for s in part.sections %}{% if s.title %}== {{ s.title }} ==
+
+{% endif %}{% for p in s.picks %}{{ p.item.title }}{% if show_when(p.item) %} ({{ show_when(p.item) }}{% if p.item.venue_name %}, {{ p.item.venue_name }}{% endif %}){% endif %}
+
+{% if p.teaser %}For Front Row members.
+{% else %}{{ p.item.summary_short }}
+{{ link(p.item, 'tickets') or link(p.item, 'act') or link(p.item, 'read') }}
+{% endif %}
+{% endfor %}{% endfor %}{% endfor %}{% if folded %}== From your follows ==
+
+{% for p in folded %}{{ p.item.title }}
+{{ p.item.summary_short }}
+{{ link(p.item, 'tickets') or link(p.item, 'read') }}
+
+{% endfor %}{% endif %}{% for pos, ad in ads.items() %}{% if ad.sponsor_name %}Sponsored by {{ ad.sponsor_name }}: {% endif %}{{ ad.headline }}
+{{ ad_link(ad) }}
+
+{% endfor %}You get this because you signed up at {{ site }}.
+Preferences: {{ preferences }}
+Unsubscribe: {{ unsubscribe }}
+TrueFans DISPATCH, {{ postal }}{% endautoescape %}

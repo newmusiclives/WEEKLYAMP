@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ p.sponsor_name }} | DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero net-tight"><div class="wrap narrow stack-lg"><h1>{{ p.sponsor_name }}</h1><p class="lede">{{ ed.name }}, {{ long_date(p.starts_on) }} to {{ long_date(p.ends_on) }}{% if p.cities %}, {{ p.cities|replace('-',' ')|title }}{% endif %}</p>
+<div class="net-ad"><p class="muted">Sponsored by {{ p.sponsor_name }}</p>{% if p.image_url %}<img src="{{ p.image_url }}" alt="">{% endif %}<h2 class="net-h">{{ p.headline }}</h2><p>{{ p.body }}</p><p><a class="btn" href="{{ p.link }}" rel="noopener">{{ p.button or 'Learn more' }}</a></p></div>
+{% if p.sponsor_ok %}<p class="note ok">You've approved this copy. Any change comes back to you first.</p>{% else %}<form method="post"><button class="btn primary lg">Approve this copy</button></form><p class="muted">Nothing runs until you approve it. To change something, reply to the person who sent you this page.</p>{% endif %}
+<div class="net-stats">{% for n, l in [(report.delivered,'Delivered'),(report.opened,'Opened'),(report.open_pct|string + '%','Open rate'),(report.clicked,'Clicked your placement'),(report.click_pct|string + '%','Click rate')] %}<div><b>{{ n }}</b><span>{{ l }}</span></div>{% endfor %}</div></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

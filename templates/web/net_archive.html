@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Read DISPATCH | TrueFans DISPATCH</title>
+    <meta name="description" content="Every issue and story from TrueFans DISPATCH: music news centered on artists, with every source linked.">
+    <meta property="og:description" content="Every issue and story from TrueFans DISPATCH: music news centered on artists, with every source linked.">
+    <meta property="og:image" content="{{ site_domain }}/static/header-logo.png">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% import "partials/net_cards.html" as card %}
+
+<section class="hero net-tight"><div class="wrap stack-lg"><h1>Read <em>DISPATCH</em></h1>
+<form class="net-search" action="/read" method="get" role="search"><label class="field">Search stories and artists<input class="form-input" type="search" name="q" value="{{ q }}"></label><button class="btn primary">Search</button></form>
+{% if q %}<div><h2 class="net-h">{{ found|length }} {{ 'story' if found|length == 1 else 'stories' }} for "{{ q }}"</h2>
+{% if found %}<div class="net-stories">{% for s in found %}{{ card.story(s) }}{% endfor %}</div>{% else %}<p class="muted">Nothing matches. Try an artist's name or a single word.</p>{% endif %}</div>{% endif %}
+</div></section>
+<section class="section net-tight"><div class="wrap">
+    <nav class="net-tabs" aria-label="Editions"><a href="/read" {% if not edition %}aria-current="page"{% endif %}>All issues</a>{% for e in editions.values() %}<a href="/read?edition={{ e.slug }}" {% if edition == e.slug %}aria-current="page"{% endif %}>{{ e.name }}</a>{% endfor %}</nav>
+    {% if issues %}<ol class="net-issues">{% for i in issues %}<li style="--c:{{ editions[i.edition].color }}"><a href="/read/issue/{{ i.edition }}/{{ i.issue_date }}"><span class="muted">{{ editions[i.edition].name }}{% if i.number %}, No. {{ i.number }}{% endif %}. {{ long_date(i.issue_date) }}</span><b>{{ i.subject }}</b></a></li>{% endfor %}</ol>
+    {% else %}<p class="muted">No issues here yet. Subscribe and the first one comes to you.</p>{% endif %}
+</div></section>
+{% if topics %}<section class="section band"><div class="wrap"><div class="section-head"><h2>By genre</h2></div><div class="net-cities small">{% for t in topics %}<a href="/read/genre/{{ t|lower|replace('&','-')|replace(' ','-') }}">{{ t }}</a>{% endfor %}</div></div></section>{% endif %}
+<section class="section"><div class="wrap narrow"><div class="panel"><h2 class="net-h">Get the next one</h2>{% include "partials/net_signup.html" %}</div></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

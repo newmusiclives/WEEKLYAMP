@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrueFans DISPATCH: music news centered on artists</title>
+    <meta name="description" content="What happened in music this week, what it means for the people who make it, and one thing you can do about it. Free, every Wednesday.">
+    <meta property="og:description" content="What happened in music this week, what it means for the people who make it, and one thing you can do about it. Free, every Wednesday.">
+    <meta property="og:image" content="{{ site_domain }}/static/header-logo.png">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% import "partials/net_cards.html" as card %}
+
+{% set mag = latest.magazine %}
+<section class="hero"><div class="wrap net-hero">
+    <div class="hero-content">
+        <h1>Music news, from the artist's <em>side</em></h1>
+        <p class="lede">What happened in music this week, what it means for the people who make it, and one thing you can do about it. Free, every Wednesday.</p>
+        {% include "partials/net_signup.html" %}
+    </div>
+    {% if mag %}<a class="net-cover" href="/read/issue/magazine/{{ mag.issue_date }}">
+        <span class="net-mast">TrueFans<b>DISPATCH</b></span>
+        <span class="net-strip"><span>Magazine{% if mag.number %}, No. {{ mag.number }}{% endif %}</span><span>{{ long_date(mag.issue_date) }}</span></span>
+        {% if mag.lead.media_url %}<img src="{{ mag.lead.media_url }}" alt="">{% endif %}
+        <span class="net-line">{{ mag.lead.title or mag.subject }}</span>
+        <span class="net-sub">{{ mag.lead.summary_short }}</span>
+        <span class="net-go">Read this issue</span>
+    </a>{% else %}<div class="net-cover"><span class="net-mast">TrueFans<b>DISPATCH</b></span><span class="net-strip"><span>Magazine</span><span>Wednesdays</span></span>
+        <span class="net-line">The first issue is on its way</span><span class="net-sub">Sign up and it comes to you.</span></div>{% endif %}
+</div></section>
+
+<section class="section band" id="editions"><div class="wrap">
+    <div class="section-head"><h2>Five editions, one a day at most</h2><p class="lede">The Magazine is for everyone. Add the one written for what you do.</p></div>
+    <div class="net-editions">
+    {% for e in editions.values() %}
+        <article class="net-edition" style="--c:{{ e.color }}">
+            <p class="net-day">{{ e.day_name }}s</p>
+            <h3>{{ e.name }}</h3>
+            <p>{{ e.job }}</p>
+            <p class="muted">For: {{ e.readers[0]|lower }}{{ e.readers[1:] }}{% if e.per_city %}, city by city{% endif %}</p>
+            {% if latest[e.slug] %}<a href="/read/issue/{{ e.slug }}/{{ latest[e.slug].issue_date }}">Read the latest</a>{% endif %}
+        </article>{% endfor %}
+    </div>
+</div></section>
+
+{% if stories %}<section class="section"><div class="wrap">
+    <div class="section-head"><h2>Latest stories</h2></div>
+    <div class="net-stories">{% for s in stories %}{{ card.story(s) }}{% endfor %}</div>
+    <p style="margin-top:28px"><a class="btn" href="/read">Everything we've published</a></p>
+</div></section>{% endif %}
+
+{% if cities %}<section class="section band"><div class="wrap">
+    <div class="section-head"><h2>Your city</h2><p class="lede">This Weekend tells you who's playing. At least half of every city issue is local.</p></div>
+    <div class="net-cities">{% for c in cities %}<a href="/{{ c.slug }}">{{ c.name }}</a>{% endfor %}</div>
+</div></section>{% endif %}
+
+<section class="section"><div class="wrap"><div class="stage">
+    <h2>Make music? Send us your <em>news</em></h2>
+    <p class="lede">Every issue features at least one independent artist, with a link for readers to support them directly.</p>
+    <div class="actions"><a href="/submit" class="btn gold lg">Submit your music</a></div>
+</div></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

@@ -116,7 +116,7 @@ def get_repo() -> Repository:
     return Repository(db_path, database_url, backend)
 
 
-def render(template_name: str, **ctx) -> str:
+def render(template_name: str, /, **ctx) -> str:
     tpl = _env.get_template(template_name)
     cfg = load_config()
     ctx.setdefault("plausible_domain", cfg.analytics.plausible_domain)

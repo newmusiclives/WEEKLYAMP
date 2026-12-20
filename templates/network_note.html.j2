@@ -1,0 +1,12 @@
+{%- set t = "'Schibsted Grotesk',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" -%}
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ subject }}</title></head>
+<body style="margin:0;background:#D9D7CF;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#D9D7CF;"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF;">
+<tr><td style="background:#15140F;padding:22px 32px;font:800 30px/1 'Big Shoulders Display','Arial Narrow',Impact,sans-serif;color:#F1F0EC;">TrueFans DISPATCH</td></tr>
+<tr><td style="background:#E3B23C;height:6px;font-size:0;">&nbsp;</td></tr>
+<tr><td style="padding:30px 32px 34px;"><div style="font:800 32px/1.08 'Big Shoulders Display','Arial Narrow',Impact,sans-serif;color:#15140F;">{{ subject }}</div>
+{% for p in paragraphs %}<p style="font:400 17px/1.6 {{ t }};color:#2B2A24;margin:14px 0 0;">{{ p }}</p>{% endfor %}
+<p style="margin:24px 0 0;"><a href="{{ button[1] }}" style="display:inline-block;background:#17624A;color:#FFFFFF;font:700 16px/1 {{ t }};text-decoration:none;padding:14px 22px;border-radius:999px;">{{ button[0] }}</a></p></td></tr>
+<tr><td style="background:#15140F;padding:22px 32px;font:400 13px/1.6 {{ t }};color:#A6A396;">You get this because you signed up for TrueFans DISPATCH. <a href="{{ preferences }}" style="color:#F1F0EC;">Preferences</a> &nbsp; <a href="{{ unsubscribe }}" style="color:#F1F0EC;">Unsubscribe</a><br>TrueFans DISPATCH, {{ postal }}</td></tr>
+</table></td></tr></table></body></html>

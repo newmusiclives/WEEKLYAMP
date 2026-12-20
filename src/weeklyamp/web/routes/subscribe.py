@@ -72,8 +72,11 @@ def _edition_choices(repo) -> tuple[list[dict], bool]:
 
 
 @router.get("/subscribe", response_class=HTMLResponse)
-async def subscribe_form():
+async def subscribe_form(request: Request):
     repo = _get_repo()
+    if _flag_on(FeatureFlag.NEW_SCHEDULE, repo=repo):
+        from weeklyamp.web.routes import network_public
+        return network_public.sign_up_page(request)
     editions, addon = _edition_choices(repo)
     tpl = _env.get_template("subscribe.html")
     return tpl.render(editions=editions, daily_addon=addon)
@@ -82,6 +85,9 @@ async def subscribe_form():
 @router.post("/subscribe", response_class=HTMLResponse)
 async def subscribe_process(request: Request):
     repo = _get_repo()
+    if _flag_on(FeatureFlag.NEW_SCHEDULE, repo=repo):
+        from weeklyamp.web.routes import network_public
+        return await network_public.sign_up(request)
     editions, addon = _edition_choices(repo)
     form = await request.form()
 
@@ -215,10 +221,25 @@ async def unsubscribe(request: Request):
     repo = _get_repo()
     success = repo.unsubscribe_by_token(token)
     if success:
-        from weeklyamp.delivery.ghl_email import drop_subscriber_tags
-        drop_subscriber_tags(repo, load_config().ghl, token)
+        _left(repo, token)
         return tpl.render(success=True)
     return HTMLResponse(tpl.render(error="This link has already been used or is invalid."), status_code=400)
+
+
+def _left(repo, token: str) -> None:
+    from weeklyamp.delivery.ghl_email import drop_subscriber_tags
+    from weeklyamp.network.readers import left
+    drop_subscriber_tags(repo, load_config().ghl, token)
+    left(repo, token)
+
+
+@router.post("/unsubscribe")
+async def unsubscribe_one_click(token: str = ""):
+    """The mail app's own Unsubscribe button (RFC 8058) posts here."""
+    repo = _get_repo()
+    if token and repo.unsubscribe_by_token(token):
+        _left(repo, token)
+    return JSONResponse({"unsubscribed": True})
 
 
 @router.post("/unsubscribe/survey", response_class=HTMLResponse)

@@ -34,3 +34,27 @@ Companion to `docs/BUILD.md`. What Paul has decided, and what was chosen while b
 - Migration v61 adds one table (`daily_action_sends`). The migration says how to reverse it.
 - New flags arrive off by themselves. `referrals` is on in production and needs switching off by hand.
 - `amp_magazine` stays on until Phase 1. Switching it off also closes the AMP area to the team member whose login is AMP only.
+
+## Phases 1 to 6 (2026-12-20)
+
+Built behind flags in `src/weeklyamp/network/`, with screens at `/admin/network` and `/admin/city`. With every flag off the site is unchanged. `python3 ops/preview.py` opens all of it on this computer with sample data.
+
+Flags and what they need:
+
+- `new_schedule` switches the public site to the new one. Sending needs `mixer` as well.
+- `local_pool` opens city pages. `artist_letters` and `venue_whats_on` open owners' pages.
+- `network_sponsors` allows regional and national bookings. Local ones need no flag.
+- `paid_front_row` and `paid_industry_pro` show the upgrade, but charge nothing until Stripe's keys are set.
+- `amp_magazine` is still on. Turn it off when `new_schedule` goes on; that also closes the AMP area to the team member whose login is AMP only.
+
+Chosen while building (change any of these):
+
+- An edition needs a signed issue to send. Reader-chosen items fill the rest, so nothing unsigned goes out.
+- A letter sends by itself after its owner approves the first one, and only when there is news.
+- Shows from CONNECT, STAGE and venue calendars publish without review; releases get one check in ten; everything else is read in full.
+- A failed send is retried for up to six hours, then skipped.
+- The new footer says issues are written with AI help and names the person who approved them.
+
+Server settings still empty: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `DISPATCH_HOOK_SECRET`, and the email settings the Network page lists.
+
+Not built: breaking alerts (decision 8), the Magazine's lead magnet and the words of its welcome series, and sponsors' weekly reports by email (each sponsor has a live page instead).

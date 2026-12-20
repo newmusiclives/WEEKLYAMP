@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Results | TrueFans DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+<section class="hero"><div class="wrap narrow stack-lg"><h1>{{ question }}</h1>
+<div class="panel">{% for b in bars %}<div class="net-bar{{ ' mine' if loop.index0 == mine }}"><p><b>{{ b.text }}</b> {% if loop.index0 == mine %}(your answer){% endif %}<span>{{ b.pct }}%</span></p><i style="width:{{ b.pct }}%"></i></div>{% endfor %}
+<p class="fine muted">{{ total }} {{ 'answer' if total == 1 else 'answers' }} so far. Final results run in the next issue.</p></div></div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

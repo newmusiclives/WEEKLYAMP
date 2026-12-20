@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your DISPATCH</title>
+    <meta name="robots" content="noindex">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% set msgs = {'preferences':'Saved.','genres':'Your genres are saved.','follows':'Unfollowed.','letters':'You won\'t get that letter again.','interests':'Your interests are reset.','cancelled':'Cancelled. It stays on until the end of the month you paid for.','cancel-failed':'That didn\'t cancel. Try again, or reply to any issue and we\'ll do it.','none':'Pick at least one edition, or unsubscribe at the bottom of this page. Everything else is saved.','not-deleted':'Nothing was deleted. Type the word delete to confirm.'} %}
+<section class="hero net-tight"><div class="wrap narrow stack-lg">
+<h1>{{ "You're in" if new else "Your DISPATCH" }}</h1>
+<p class="lede">{% if new %}Your first issue comes {{ editions[reader.home_edition].day_name if reader.home_edition in editions else 'Wednesday' }}. Tap the music you like and we'll put it first.{% else %}{{ reader.email }}{% endif %}</p>
+{% if joined %}<p class="note ok" role="status">Thank you. It can take a minute to show here.</p>{% endif %}
+{% if saved in msgs %}<p class="note {{ 'err' if saved in ('none','not-deleted','cancel-failed') else 'ok' }}" role="status">{{ msgs[saved] }}</p>{% endif %}
+{% if reader.status != 'active' %}<p class="note err">You're unsubscribed, so nothing is being sent. <a href="/resubscribe?token={{ token }}">Start again</a></p>{% endif %}
+
+<form method="post" class="panel">{% set liked = follows|selectattr('kind','equalto','genre')|map(attribute='ref')|list %}
+<h2 class="net-h">Music you like</h2><div class="net-chips">{% for g in genres %}<label><input type="checkbox" name="genres" value="{{ g }}" {% if g|lower in liked %}checked{% endif %}><span>{{ g }}</span></label>{% endfor %}</div>
+<button class="btn primary" name="do" value="genres">Save genres</button></form>
+
+<form method="post" class="panel"><h2 class="net-h">What you get</h2>
+{% for e in editions.values() %}<div class="net-pick" style="--c:{{ e.color }}"><label class="net-check"><input type="checkbox" name="editions" value="{{ e.slug }}" {% if e.slug in mine %}checked{% endif %}><span><b>{{ e.name }}</b> {{ e.day_name }}s. {{ e.job }}</span></label>
+<label class="net-home"><input type="radio" name="home" value="{{ e.slug }}" {% if reader.home_edition == e.slug %}checked{% endif %}> Home edition</label></div>{% endfor %}
+<p class="fine muted">Your home edition always arrives. If you're over your weekly limit, the others fold into it.</p>
+<div class="grid-2"><label class="field">City<select class="form-input" name="city"><option value="{{ reader.city if reader.city not in cities|map(attribute='slug')|list else '' }}">{{ reader.city|replace('-',' ')|title if reader.city and reader.city not in cities|map(attribute='slug')|list else 'Not listed' }}</option>{% for c in cities %}<option value="{{ c.slug }}" {% if reader.city == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+<label class="field">Most emails in a week<select class="form-input" name="cap">{% for n in range(1,8) %}<option {% if (reader.weekly_cap or 3) == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></div>
+<fieldset class="net-days"><legend>No email on</legend>{% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<label><input type="checkbox" name="quiet" value="{{ loop.index0 }}" {% if loop.index0|string in (reader.quiet_days or '').split(',') %}checked{% endif %}><span>{{ d }}</span></label>{% endfor %}</fieldset>
+<button class="btn primary" name="do" value="save">Save</button></form>
+
+{% if daily %}<form method="post" class="panel"><h2 class="net-h">The Single Daily Action</h2><p>One short thing to do for your music, every day, in your inbox by 9am. It's on top of your weekly limit.</p>{% if 'daily-action' in mine %}<button class="btn" name="do" value="stop_daily">Stop the daily action</button>{% else %}<button class="btn primary" name="do" value="daily">Add it</button>{% endif %}</form>{% endif %}
+
+{% set people = follows|rejectattr('kind','equalto','genre')|list %}{% if people or letters %}<div class="panel"><h2 class="net-h">You follow</h2>{% for f in people %}<form method="post" class="net-row"><span>{{ f.ref|replace('-',' ')|title }} <span class="muted">{{ f.kind }}</span></span><input type="hidden" name="what" value="{{ f.kind }}:{{ f.ref }}"><button class="btn sm" name="do" value="unfollow">Unfollow</button></form>{% endfor %}
+{% for l in letters %}<form method="post" class="net-row"><span>{{ l.name }}'s letter</span><input type="hidden" name="what" value="{{ l.list }}"><button class="btn sm" name="do" value="leave_letter">Stop this letter</button></form>{% endfor %}</div>{% endif %}
+
+{% for key, t in tiers.items() %}<div class="panel"><h2 class="net-h">{{ t.name }}: ${{ '%d'|format(t.cents // 100) }} a month{% if t.reader_pays_fee %} <span class="muted">plus ${{ '%.2f'|format(fee(t.cents) / 100) }} card fee</span>{% endif %}</h2>
+<ul class="ticks">{% for w in t.what %}<li>{{ w }}</li>{% endfor %}</ul>{% if key == 'front_row' %}<p class="muted">92% goes to the artists we feature, 8% to TrueFans.</p>{% endif %}
+{% if subs.get(key) in ('active','past due') %}<form method="post"><input type="hidden" name="tier" value="{{ key }}"><p>You're a member.{% if subs[key] == 'past due' %} Your last payment didn't go through; we'll try again.{% endif %}</p><button class="btn" name="do" value="cancel">Cancel</button></form>{% elif subs.get(key) == 'ending' %}<p>Ends at the close of the month you paid for.</p>{% else %}<p><a class="btn primary" href="/d/upgrade/{{ token }}/{{ key }}">Join {{ t.name }}</a></p>{% endif %}</div>{% endfor %}
+
+{% if not new %}<div class="panel"><h2 class="net-h">What we know about you</h2>
+<p>We note what you open, click and answer, and use it to choose what you see. It's never sold.</p>
+<p>{% if tags %}Right now it says you like: {{ tags|map('replace',':',' ')|map('replace','-',' ')|join(', ') }}.{% else %}Right now it says nothing.{% endif %}{% if less %} You asked for less: {{ less|map('replace',':',' ')|map('replace','-',' ')|join(', ') }}.{% endif %}</p>
+<form method="post" class="net-actions"><button class="btn" name="do" value="reset">Reset my interests</button><button class="btn" name="do" value="export">Download my data</button></form>
+<details><summary>Delete my data</summary><form method="post" class="net-row"><label class="field">This can't be undone. Type delete to confirm.<input class="form-input" name="sure" autocomplete="off"></label><button class="btn" name="do" value="delete">Delete everything</button></form></details>
+<p><a href="/unsubscribe?token={{ token }}">Unsubscribe from everything</a></p></div>{% endif %}
+</div></section>
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>

@@ -18,6 +18,8 @@ from typing import Optional
 # What a member can work on. ``paths`` are URL prefixes (segment-bounded).
 AREAS: dict[str, dict] = {
     "amp": {"label": "AMP Magazine", "paths": ("/admin/amp",), "home": "/admin/amp", "icon": "&#9733;"},
+    # A Local Operator. Which city is set on the city itself (Network, Cities).
+    "city": {"label": "My city", "paths": ("/admin/city",), "home": "/admin/city", "icon": "&#9873;"},
 }
 
 ROLES: dict[str, dict] = {

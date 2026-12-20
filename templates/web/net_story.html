@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ item.title }} | TrueFans DISPATCH</title>
+    <meta name="description" content="{{ item.summary_short }}">
+    <meta property="og:description" content="{{ item.summary_short }}">
+    <meta property="og:image" content="{{ site_domain }}/static/header-logo.png">
+    <meta property="og:type" content="article"><meta property="og:title" content="{{ item.title }}">
+    <link rel="canonical" href="{{ site_domain }}/read/story/{{ item.id }}">
+{% include "partials/site_head.html" %}
+    <link rel="stylesheet" href="/static/network.css">
+{% include "partials/analytics.html" %}
+</head>
+<body>
+{% include "partials/site_nav.html" %}
+<main id="main">
+{% import "partials/net_cards.html" as card %}
+
+<script type="application/ld+json">{{ ld|safe }}</script>
+<article class="net-article"><header class="net-top"><div class="wrap narrow">
+    {% if item.status == 'cancelled' %}<p class="note err"><b>Cancelled.</b> This show isn't going ahead.</p>{% endif %}
+    <h1>{{ item.title }}</h1><p class="lede">{{ item.summary_short }}</p>
+    {% if show_when(item) %}<p class="net-when">{{ show_when(item) }}{% if item.venue_name %}, {{ item.venue_name }}{% endif %}{% if item.price %}. {{ item.price }}{% endif %}</p>{% endif %}
+</div></header>
+<div class="wrap narrow net-body">
+    {% if item.media_url %}<figure><img src="{{ item.media_url }}" alt="{{ item.artist_names }}">{% if item.media_credit %}<figcaption>Photo: {{ item.media_credit }}</figcaption>{% endif %}</figure>{% endif %}
+    {% for p in paragraphs %}<p>{{ p }}</p>{% endfor %}
+    {% if item.status != 'cancelled' %}<p class="net-actions">{% for k, label in [('tickets','Get tickets'),('listen','Listen'),('act','Take action')] %}{% if item.links[k] %}<a class="btn" href="{{ item.links[k] }}" rel="noopener">{{ label }}</a>{% endif %}{% endfor %}
+    {% if item.links.support %}<a class="btn primary" href="{{ item.links.support }}" rel="noopener">Support {{ item.artist_names.split(',')[0] or 'the artist' }}</a>{% endif %}</p>{% endif %}
+    <p class="fine muted">{% if item.source_url %}Source: <a href="{{ item.source_url }}" rel="noopener">{{ item.source_name or item.source_url }}</a>. {% endif %}{% for a in item.artists %}<a href="/read/artist/{{ a }}">More on {{ item.artist_names.split(',')[loop.index0] if loop.index0 < item.artist_names.split(',')|length else a }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+</div></article>
+<section class="section band"><div class="wrap narrow"><div class="panel"><h2 class="net-h">Stories like this, every Wednesday</h2>{% include "partials/net_signup.html" %}</div></div></section>
+{% if related %}<section class="section"><div class="wrap"><div class="section-head"><h2>Read next</h2></div><div class="net-stories">{% for s in related %}{{ card.story(s) }}{% endfor %}</div></div></section>{% endif %}
+</main>
+{% include "partials/site_footer.html" %}
+</body>
+</html>
