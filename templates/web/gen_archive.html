@@ -1,0 +1,9 @@
+{% set title = "Every issue | General DISPATCH" %}
+{% include "partials/gen_top.html" %}
+<main id="main"><section class="gen-sec"><div class="gen-wrap">
+    <h1 class="gen-h">Every issue</h1>
+    <nav class="gen-tabs" aria-label="Editions"><a href="/general/read" {% if not edition %}aria-current="page"{% endif %}>All</a>{% for e in editions.values() %}<a href="/general/read?edition={{ e.slug }}" {% if edition == e.slug %}aria-current="page"{% endif %}>{{ e.name }}</a>{% endfor %}</nav>
+    {% if issues %}<ol class="gen-issues">{% for i in issues %}<li style="--c:{{ editions[i.edition].color }}"><a href="/general/issue/{{ i.edition }}/{{ i.issue_date }}"><span class="gen-kicker">{{ editions[i.edition].name }}{% if i.number %}, No. {{ i.number }}{% endif %}, {{ long_date(i.issue_date) }}</span><b>{{ i.subject or (i.lead.title if i.lead else 'Read the issue') }}</b></a></li>{% endfor %}</ol>
+    {% else %}<p class="gen-lede">No issues yet. The first one is on its way.</p>{% endif %}
+</div></section></main>
+{% include "partials/gen_bottom.html" %}

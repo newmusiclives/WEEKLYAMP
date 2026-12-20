@@ -68,6 +68,25 @@ Not built yet, checked against BUILD.md on December 20, 2026:
 - Reuse beyond the social post: video scripts, quote cards, RADIO segments, podcast and book collections.
 - The monthly prize draw for quiz streaks (the list of who qualifies is there), and printing readers' best replies.
 
+## The General DISPATCH (Paul, December 20, 2026)
+
+Not in the build doc: Paul asked for "a similar system but for general businesses", called the General DISPATCH, following the same pattern with a different design. His answers:
+
+- **Readers:** both business owners and the people who live in a town, as separate editions. Town Edition (Fridays, written town by town) and Business Edition (Tuesdays, national with a local section).
+- **How businesses pay:** the same three sponsor spots, sold locally, regionally and nationally, with the same 70/30 split for local operators.
+- **Music:** a local music section in each issue ("Live music nearby" and "Music means business"), plus TrueFans in the house spots.
+- **Design:** the same layout as the DISPATCH Magazine with its own look: serif headlines, navy on warm paper, terracotta for Town and steel blue for Business.
+
+How it's built:
+
+- One engine. The two editions sit beside the music ones with `brand = general`. They share the pool, mixer, weekly cap, sponsors, cities, sending and reports. Music stories never go in General editions, and General stories and offers never go in music ones. Pool items for General readers are marked "Town readers" or "Business owners".
+- Switched by `general_dispatch`, off on the live site. When it's off, every General page 404s, its editions are hidden from the admin, and nothing warns about unsigned General issues.
+- Public pages at `/general`: sign-up, every issue, a form where a business posts an offer, and the sponsor tiers. Offers always wait for a person to approve them.
+- Cross-promotion: businesses' offers run in Local deals and on the Business Edition's cross-promotion board. Town readers are invited to This Weekend, the music edition, and owners to the Town Edition. A General reader's From TrueFans note points to the music DISPATCH. One sponsor booking can now cover several editions across both families.
+- Admin: Network, General DISPATCH tab (readers, offers waiting, issues, sponsors). Settings has the town that web copies are written for.
+
+Still to decide: whether the General DISPATCH has its own flagship, like the Magazine; prices for its sponsor spots; who signs it; and its own domain.
+
 ## Blocks and sponsors in every issue (Paul, December 20, 2026)
 
 - Every edition now carries a quiz, a poll, last issue's results and a note From TrueFans, set between the stories, not bunched at the end. This replaces the build doc's one block for This Weekend, The Setlist, Industry and Venue. They still need `interactive_blocks` on, which is off on the live site.

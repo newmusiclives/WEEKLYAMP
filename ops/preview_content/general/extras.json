@@ -1,0 +1,157 @@
+{
+  "shows": [
+    {
+      "when": "2026-12-31T19:00",
+      "title": "New Year's Eve with LOCASH",
+      "artist": "LOCASH, with Austin Van at dinner",
+      "venue": "Sandia Ballroom, Sandia Resort & Casino",
+      "town": "Albuquerque",
+      "price": "See ticket link",
+      "link": "https://www.sandiacasino.com/event/new-years-eve-with-locash/",
+      "what": "A seated dinner and countdown to 2027, with the country duo LOCASH on stage at 10 p.m. Cocktail hour starts at 7 p.m., and it's 21 and over with ID.",
+      "source": "https://www.sandiacasino.com/event/new-years-eve-with-locash/"
+    },
+    {
+      "when": "2027-01-14T19:30",
+      "title": "Keller Williams",
+      "artist": "Keller Williams",
+      "venue": "KiMo Theatre",
+      "town": "Albuquerque",
+      "price": "$28-$50",
+      "link": "https://www.ampconcerts.org/event/464853/keller-williams",
+      "what": "One musician building whole songs live by looping guitar, bass and drum samples, a style he calls acoustic dance music. All ages.",
+      "source": "https://www.ampconcerts.org/event/464853/keller-williams"
+    },
+    {
+      "when": "2027-01-17T19:30",
+      "title": "Eric Johanson",
+      "artist": "Eric Johanson",
+      "venue": "Spirit Stage, 807 4th St SW",
+      "town": "Albuquerque",
+      "price": "$22 advance, $27 day of show",
+      "link": "https://www.ampconcerts.org/event/467917/eric-johanson",
+      "what": "Hard-edged blues-rock from a New Orleans guitarist whose album The Deep and the Dirty topped Billboard's blues chart. All ages.",
+      "source": "https://www.ampconcerts.org/event/467917/eric-johanson"
+    },
+    {
+      "when": "2027-01-21T19:30",
+      "title": "DakhaBrakha",
+      "artist": "DakhaBrakha",
+      "venue": "KiMo Theatre",
+      "town": "Albuquerque",
+      "price": "$57-$77",
+      "link": "https://artsandculture.cabq.gov/18557/18558",
+      "what": "A Kyiv quartet that mixes Ukrainian folk with sounds from around the world, plus jazz, rock and punk. Their 2025 album Ptakh was made before and during the full-scale invasion.",
+      "source": "https://www.cabq.gov/artsculture/kimo/current-events"
+    },
+    {
+      "when": "2027-01-23T18:00",
+      "title": "Music in Corrales: Natasha Paremski",
+      "artist": "Natasha Paremski",
+      "venue": "Old San Ysidro Church, 966 Old Church Road",
+      "town": "Corrales",
+      "price": "$32",
+      "link": "https://www.musicincorrales.org/ticket/natasha-paremski/",
+      "what": "The classical pianist plays the historic Old Church as part of Music in Corrales' 40th season. Open seating, so arrive early.",
+      "source": "https://www.musicincorrales.org/ticket/natasha-paremski/"
+    },
+    {
+      "when": "2027-01-23T19:00",
+      "title": "Bands of Enchantment Season 6 Red Carpet Premiere",
+      "artist": "Emi Grace, Sisterbaby, Clarq, Metamorfos, Turquoise Steel and more",
+      "venue": "KiMo Theatre",
+      "town": "Albuquerque",
+      "price": "Free (reservation encouraged)",
+      "link": "https://artsandculture.cabq.gov/boe2026/18641",
+      "what": "The launch of the sixth season of the Emmy-winning local music series, with screenings and live music. The reservation page showed sold out when we checked.",
+      "source": "https://artsandculture.cabq.gov/boe2026/18641"
+    },
+    {
+      "when": "2027-01-27T14:00",
+      "title": "Kalos at Taylor Ranch Library",
+      "artist": "Kalos",
+      "venue": "Taylor Ranch Library, 5700 Bogart NW",
+      "town": "Albuquerque",
+      "price": "Free (registration required)",
+      "link": "https://www.ampconcerts.org/event/468543/kalos",
+      "what": "A Celtic folk trio with fiddle, accordion and guitar, mixing Scottish reels with Cajun and New England tunes. Paid for by the New Mexico Music Commission and the library Friends.",
+      "source": "https://www.ampconcerts.org/event/468543/kalos"
+    },
+    {
+      "when": "2027-01-31T19:30",
+      "title": "Jesse Cook",
+      "artist": "Jesse Cook",
+      "venue": "KiMo Theatre",
+      "town": "Albuquerque",
+      "price": "$39-$58",
+      "link": "https://www.ampconcerts.org/event/466199/jesse-cook",
+      "what": "Spanish guitar and rumba flamenco from a guitarist who has toured for three decades, with his band. All ages.",
+      "source": "https://www.ampconcerts.org/event/466199/jesse-cook"
+    }
+  ],
+  "quiz": {
+    "gd-town": {
+      "question": "Where does the biggest share of Corrales' retail gross receipts tax come from, according to the mayor?",
+      "options": ["Shops along Corrales Road", "Residents ordering goods for delivery", "Food trucks and vendor booths"],
+      "correct": 1,
+      "explanation": "Residents' online and phone orders delivered to Corrales. Source: https://corralescomment.com/2026/12/11/higher-prices-give-corrales-200k-summer-tax-boost/"
+    },
+    "gd-business": {
+      "question": "For 2026 payments, what is the new threshold for filing a Form 1099-NEC?",
+      "options": ["$600", "$1,000", "$2,000"],
+      "correct": 2,
+      "explanation": "$2,000, up from $600. Source: https://www.irs.gov/instructions/i1099mec"
+    }
+  },
+  "poll": {
+    "gd-town": {
+      "question": "Wildlife Rescue wants to build an animal hospital on the south end of Corrales. How do you feel about it?",
+      "options": ["All for it", "Like it, but want to know more about traffic", "Not sure yet", "Against it"]
+    },
+    "gd-business": {
+      "question": "What's your outlook for your business over the next six months?",
+      "options": ["Better", "About the same", "Worse", "Too uncertain to say"]
+    }
+  },
+  "closed_poll": {
+    "gd-town": {
+      "question": "What would you most like more of in Corrales?",
+      "options": ["Live music and events", "Places to eat and shop", "Trails and open space", "Things for kids and teens"]
+    },
+    "gd-business": {
+      "question": "Where do most of your new customers find you?",
+      "options": ["Word of mouth", "Google and maps", "Social media", "Walking past"]
+    }
+  },
+  "intro": {
+    "gd-town": {
+      "subject": "A wildlife hospital for Corrales, a stolen food truck, and your Christmas week list",
+      "text": "Good morning, Corrales. It's the last full week before Christmas, and the village news has a little of everything: a $4 million plan to build a wildlife hospital on the south end, ditch water that should flow by gravity again next season, and a summer tax boost driven in part by our own online orders.\n\nThere's a request, too. Lenny Mamuya's Karibu Café truck was stolen from his driveway, and he needs eyes on the road. And the mayor has asked every household to take ten minutes to make sure an emergency alert can actually reach them. We've laid out how.\n\nThen go and enjoy yourself. A new pet mayor is in office, the Old Church has a concert coming, and there's free music on Corrales Road most weekend afternoons."
+    },
+    "gd-business": {
+      "subject": "Confidence slips, wages rise, and the state will help pay for your next show",
+      "text": "Small-business owners ended November in a cautious mood. NFIB's optimism index fell to its lowest point in two years, and finding good staff is still the top complaint. This issue starts there, then turns to what you can do about it.\n\nCloser to home, a Bernalillo brewery won a $75,000 state grant, and we explain how that program works and who can use it. Albuquerque's minimum wage rises on January 1, the 1099 threshold just jumped to $2,000, and a new state order will put meters on business wells in the valley.\n\nWe also look at why music is good business: what arts audiences spend beyond the ticket, and a $2,500 state grant that New Mexico businesses can use to put on live music."
+    }
+  },
+  "lead": {
+    "gd-town": "town-wildlife-hospital",
+    "gd-business": "biz-optimism-low"
+  },
+  "gaps": [
+    "Wildlife hospital site: the Corrales Comment's Dec. 11 story lists the address as 186 Caminito Alegre, while its Dec. 14 story describes the land as two lots at Cabezon Road and Los Arboles Verdes Road. We said only 'the southern end of the village.' We also couldn't find a construction timeline, village approvals still needed, or the names of the legislators who pledged support.",
+    "Council Dec. 15 meeting: we found the agenda (easements, job descriptions, 2027 calendar) and the mayor's report that the Hazard Mitigation Plan was approved, but no published vote results on the easements or job descriptions, and no names or prices for the two easement properties.",
+    "Well metering order: we could not find the State Engineer's own text of the Middle Rio Grande metering order. Deadlines and coverage come from Mayor Hashimoto's Dec. 11 message; the Nov. 13 date comes from EDF. Whether existing household wells are covered is not stated in either source.",
+    "Karibu Café theft: the Corrales Comment did not give the date the truck was taken, and we found no later update on whether it was recovered as of Dec. 20.",
+    "Siphon: no cost, builder or capacity was reported. Testing was planned for mid-December; we found no confirmation that it passed.",
+    "Giving Tree deadline: the mayor's Dec. 11 message said Monday, Dec. 21; his Dec. 18 message says Tuesday, Dec. 22. We used the later date.",
+    "Library survey: no closing date was given.",
+    "New Mexico statewide minimum wage ($12.00 since Jan. 1, 2023) is sourced to the payroll company OnPay; the Department of Workforce Solutions page refused our request. We did not check Rio Rancho or Bernalillo for local ordinances beyond OnPay's list, and we could not confirm from the city's own page which workers the Albuquerque ordinance covers.",
+    "Albuquerque tipped wage: the city page lists $7.215 an hour; OnPay lists $7.20. We used the city's figure.",
+    "Shows: Bandsintown, Concertfix and Today in ABQ pages were blocked or missing, so we found few shows inside Corrales, Rio Rancho or Bernalillo for late December and January. Most listings are in Albuquerque (KiMo Theatre, Spirit Stage, Sandia Resort). We found no published January dates at the Rio Rancho Events Center or Santa Ana Star Casino music rooms (only comedy).",
+    "Sandia Bar weekend music is a recurring Visit Albuquerque listing without named acts or an end date, so we mentioned it in stories but did not list a dated show.",
+    "Corrales Bistro Brewery: some listings mark it permanently closed; we did not mention it. Kaktus Brewing and Casa Vieja Brewery are said to host music, but we found no current dated calendar.",
+    "New Year's Eve with LOCASH: an aggregator listed $120 and 18+, but Sandia's own page says 21+ and gives no price. We used Sandia's page and 'See ticket link' for price.",
+    "AEP6 spending figures ($38.46 per attendee) are from 2022 and cover nonprofit arts and culture events, not commercial bars or clubs; the story says so.",
+    "Data center poll was commissioned by advocacy-minded business groups (Santa Fe Green Chamber of Commerce, New Mexico Sustainable Business); the story says so. Source NM's Nov. 25 story on $1M in state creative arts grants was blocked (403), so we didn't use it."
+  ]
+}

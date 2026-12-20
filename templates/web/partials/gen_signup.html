@@ -1,0 +1,18 @@
+{# Sign-up. Needs: form, towns. #}
+<form method="post" action="/general/join" class="gen-form">
+    {% if form.error %}<p class="gen-note err" role="alert">{{ form.error }}</p>{% endif %}
+    <label class="gen-field">Email<input type="email" name="email" required maxlength="254" value="{{ form.email }}" autocomplete="email" placeholder="you@example.com"></label>
+    <fieldset class="gen-choose"><legend>What would you like?</legend>
+        <label><input type="checkbox" name="gd-town" value="1" {% if form.town_ed %}checked{% endif %}><span><b>Town Edition</b> Fridays. Your town this week.</span></label>
+        <label><input type="checkbox" name="gd-business" value="1" {% if form.business_ed %}checked{% endif %}><span><b>Business Edition</b> Tuesdays. For people who run a business.</span></label>
+    </fieldset>
+    <label class="gen-field">Your town<select name="town">
+        <option value="">Not listed yet</option>
+        {% for c in towns %}<option value="{{ c.slug }}" {% if form.town == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select></label>
+    <label class="gen-field">Not listed? Tell us where you are<input name="other_town" maxlength="60" placeholder="Town and state"></label>
+    <input type="hidden" name="source" value="{{ form.source }}"><input type="hidden" name="source_ref" value="{{ form.source_ref }}">
+    <input type="hidden" name="timezone" value="" data-browser-timezone>
+    <button class="gen-btn">Sign up free</button>
+    <p class="gen-fine">Free. No spam. One click to leave.</p>
+</form>

@@ -23,6 +23,8 @@ CONNECT["venue"] = ("Turn tonight's crowd into the artist's fans", "TrueFans CON
 SEEKING = {"headline": "This space is looking for a sponsor", "button": "See sponsor options", "link": "/advertise",
            "body": "Put your business in front of readers who love music. One sponsor per category in each issue, with a live report of opens and clicks.",
            "label": "Your name here"}
+FROM_TRUEFANS_GENERAL = {"headline": "Love live music? There's a free DISPATCH for that", "button": "Get TrueFans DISPATCH", "link": "/subscribe",
+                         "body": "TrueFans DISPATCH brings you the shows in your town and the artists worth knowing, every week, free."}
 FROM_TRUEFANS = {"headline": "Know someone who'd read this?", "button": "Send them the sign-up page", "link": "/subscribe",
                  "body": "DISPATCH is free. Forward this to one friend who loves live music. Every new reader helps more artists get heard."}
 
@@ -34,6 +36,9 @@ def house(position: str, edition: str) -> dict:
         ad = {"headline": c[0], "body": c[1], "button": c[2], "link": "https://truefansconnect.com", "label": "From TrueFans"}
     else:
         ad = dict(SEEKING)
+        if EDITIONS.get(edition) and EDITIONS[edition].brand == "general":
+            ad.update(body="Put your business in front of the people in your town, or in every town we reach. One sponsor per category in each issue, with a live report of opens and clicks.",
+                      link="/general#advertise")
     return {**ad, "id": 0, "sponsor_name": "", "image_url": ""}
 
 

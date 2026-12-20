@@ -1,0 +1,29 @@
+{% extends "network/_base.html" %}
+{% block nav_network %}{% endblock %}{% block nav_general %}active{% endblock %}
+{% block heading %}General DISPATCH{% endblock %}
+{% block lead %}The sister network for towns and businesses. It runs on the same pool, mixer, sponsors and sending as TrueFans DISPATCH, so issues, sponsors and cities are managed on the other tabs.{% endblock %}
+{% block body %}
+<div class="nw-stats">{% for e in general.values() %}<div><b>{{ counts.get(e.slug, 0) }}</b><span>{{ e.name }} readers</span></div>{% endfor %}<div><b>{{ stories }}</b><span>Stories ready for it</span></div><div><b>{{ offers|selectattr('status','equalto','review')|list|length }}</b><span>Offers waiting</span></div></div>
+{% if not settings.sample_town %}<div class="alert alert-warning">Web copies of the Town Edition need a town. Set one under <a href="/admin/network/settings">Settings</a>.</div>{% endif %}
+
+<div class="card nw-card"><h3>Editions</h3><div class="nw-scroll"><table><thead><tr><th>Edition</th><th>Goes out</th><th>For</th><th>Stories in it</th></tr></thead><tbody>
+{% for e in general.values() %}<tr><td><b>{{ e.name }}</b></td><td>{{ e.day_name }}s, {{ e.hour }}am reader's time</td><td>{{ e.readers }}</td><td>Up to {{ e.limit }}, plus a quiz, a poll and three sponsor spots{% if e.per_city %}. Written town by town{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="text-muted" style="margin-top:10px">Pool items marked <b>Town readers</b> or <b>Business owners</b> go here and never in the music editions. Shows near a reader's town go in its music section. <a href="/general" target="_blank" rel="noopener">The public page</a></p></div>
+
+<div class="card nw-card"><h3>Offers from businesses</h3>
+{% if offers %}<div class="nw-scroll"><table><thead><tr><th>Offer</th><th>Town</th><th>For</th><th>Status</th><th></th></tr></thead><tbody>
+{% for o in offers %}<tr><td><b>{{ o.title }}</b><div class="nw-why">{{ o.summary_short }}</div></td><td>{{ o.city or 'Everywhere' }}</td><td>{{ o.audience }}</td>
+<td><span class="badge {{ 'badge-pending' if o.status == 'review' else 'badge-approved' }}">{{ o.status }}</span></td><td><a class="btn btn-secondary btn-sm" href="/admin/network/item/{{ o.id }}">Open</a></td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="text-muted">None yet. Businesses post them on the public page, and staff can add them in the Pool as type "offer".</p>{% endif %}</div>
+
+<div class="card nw-card"><h3>Recent issues</h3>
+{% if issues %}<div class="nw-scroll"><table><thead><tr><th>Date</th><th>Edition</th><th>Subject</th><th>Status</th></tr></thead><tbody>
+{% for i in issues %}<tr><td>{{ long_date(i.issue_date) }}</td><td>{{ general[i.edition].name }}</td><td><a href="/admin/network/issues/{{ i.id }}">{{ i.subject or 'Untitled' }}</a></td><td>{{ 'signed by ' ~ i.signed_by if i.status == 'approved' else i.status }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="text-muted">No issues yet. Start one on the This week tab.</p>{% endif %}</div>
+
+<div class="card nw-card"><h3>Sponsors booked</h3>
+{% if placements %}<div class="nw-scroll"><table><thead><tr><th>Sponsor</th><th>Edition</th><th>Spot</th><th>Tier</th><th>Dates</th></tr></thead><tbody>
+{% for p in placements %}<tr><td>{{ p.sponsor_name }}</td><td>{{ general[p.edition].name }}</td><td>{{ p.position }}</td><td>{{ p.tier }}</td><td>{{ p.starts_on }} to {{ p.ends_on }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="text-muted">None yet. Book them on the Sponsors tab: they're the same three spots, sold locally, regionally and nationally.</p>{% endif %}</div>
+{% endblock %}

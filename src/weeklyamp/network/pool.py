@@ -21,7 +21,10 @@ logger = logging.getLogger(__name__)
 # Higher wins when two sources disagree about the same show.
 TRUST = {"connect": 3, "stage": 3, "staff": 3, "artist": 2, "venue_feed": 2, "research": 1}
 AUDIENCE_BY_TYPE = {"show": "fan", "release": "fan,artist", "story": "fan,artist,industry",
-                    "opportunity": "artist", "action": "artist", "venue news": "fan,venue"}
+                    "opportunity": "artist", "action": "artist", "venue news": "fan,venue",
+                    "offer": "residents,owners"}
+# fan, artist, industry, venue read TrueFans DISPATCH; residents and owners read the General DISPATCH.
+AUDIENCES = ("fan", "artist", "industry", "venue", "residents", "owners")
 _AUTO_SOURCES = {"connect", "stage", "venue_feed"}
 _GENRE = {g.lower(): g for g in GENRES}
 
@@ -84,7 +87,7 @@ def normalize(raw: dict, source: str) -> dict:
     if item["venue_name"] and not item["venue_id"]:
         item["venue_id"] = slugify(item["venue_name"])
     item["city"] = slugify(item["city"])
-    audience = [a for a in _csv(raw.get("audience")) if a in ("fan", "artist", "industry", "venue")]
+    audience = [a for a in _csv(raw.get("audience")) if a in AUDIENCES]
     item["audience"] = ",".join(audience) or AUDIENCE_BY_TYPE[item["type"]]
     if raw.get("scope") in SCOPES:
         item["scope"] = raw["scope"]
@@ -107,6 +110,8 @@ def normalize(raw: dict, source: str) -> dict:
                         item["venue_id"], item["event_start"][:10]))
     else:
         key = "|".join((item["type"], item["source_url"] or slugify(item["title"]), item["city"]))
+        if {"residents", "owners"} & set(_csv(item["audience"])):
+            key += "|" + item["audience"]       # the General DISPATCH writes a town piece and an owners' piece from one source
     item["dedupe_key"] = hashlib.sha256(key.encode()).hexdigest()[:32]
     if not item["cluster_id"] and item["type"] == "show":
         item["cluster_id"] = item["dedupe_key"][:16]

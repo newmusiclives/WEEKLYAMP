@@ -1,0 +1,10 @@
+{% set title = subject ~ " | General DISPATCH " ~ ed.name %}
+{% include "partials/gen_top.html" %}
+<main id="main"><section class="gen-sec"><div class="gen-wrap">
+    <p class="gen-kicker">{{ ed.name }}{% if issue.number %}, No. {{ issue.number }}{% endif %}. {{ long_date(issue.issue_date) }}{% if issue.signed_by %}. Approved by {{ issue.signed_by }}{% endif %}</p>
+    {% if issue.correction %}<p class="gen-note err"><b>Correction:</b> {{ issue.correction }}</p>{% endif %}
+    <div class="gen-read"><iframe src="{{ src }}" title="{{ subject }}" data-fit></iframe>
+    <aside><div class="gen-panel"><h2>Get the {{ ed.name }} every {{ ed.day_name }}</h2>{% include "partials/gen_signup.html" %}</div>
+    <h2 class="gen-h small">In this issue</h2><ul class="gen-list">{% for p in picks %}<li>{{ p.item.title }}</li>{% endfor %}</ul></aside></div>
+</div></section></main>
+{% include "partials/gen_bottom.html" %}

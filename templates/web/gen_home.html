@@ -1,0 +1,71 @@
+{% set title = "General DISPATCH: news for your town and its businesses" %}
+{% include "partials/gen_top.html" %}
+<main id="main">
+<section class="gen-hero"><div class="gen-wrap gen-split">
+    <div>
+        <p class="gen-kicker">Free every week</p>
+        <h1>The news that keeps a town and its businesses going.</h1>
+        <p class="gen-lede">The General DISPATCH is two short weekly reads. One is for the people who live in your town. The other is for the people who run its businesses. Both are free, both are checked claim by claim, and both are paid for by sponsors, from the shop down the road to companies that work nationwide.</p>
+    </div>
+    <div class="gen-panel" id="join"><h2>Get it in your inbox</h2>{% include "partials/gen_signup.html" %}</div>
+</div></section>
+
+<section class="gen-sec" id="editions"><div class="gen-wrap">
+    <h2 class="gen-h">Two editions</h2>
+    <div class="gen-cards">
+    {% for e in editions.values() %}
+        <article class="gen-card" style="--c:{{ e.color }}">
+            <p class="gen-kicker">{{ e.day_name }}s, {{ e.readers|lower }}</p>
+            <h3>{{ e.name }}</h3>
+            <p>{{ e.job }}</p>
+            {% if e.slug == 'gd-town' %}<ul><li>Around town: the council, the roads, the schools</li><li>Local deals from local businesses</li><li>Live music nearby, with the dates</li></ul>
+            {% else %}<ul><li>The national and regional news that changes your week</li><li>One thing to do this week, in under an hour</li><li>The cross-promotion board, and why backing local music pays</li></ul>{% endif %}
+        </article>
+    {% endfor %}
+    </div>
+    <p class="gen-fine">Every issue also has a quiz, a one-tap poll, last week's results, and three sponsor spots. Local first: once a town has enough local news, at least half of its Town Edition is local.</p>
+</div></section>
+
+{% if issues %}<section class="gen-sec tint"><div class="gen-wrap">
+    <h2 class="gen-h">Latest issues</h2>
+    <ol class="gen-issues">{% for i in issues %}<li style="--c:{{ editions[i.edition].color }}"><a href="/general/issue/{{ i.edition }}/{{ i.issue_date }}"><span class="gen-kicker">{{ editions[i.edition].name }}, {{ long_date(i.issue_date) }}</span><b>{{ i.subject or (i.lead.title if i.lead else 'Read the issue') }}</b></a></li>{% endfor %}</ol>
+    <p><a class="gen-link" href="/general/read">Every issue</a></p>
+</div></section>{% endif %}
+
+<section class="gen-sec" id="offer"><div class="gen-wrap gen-split">
+    <div>
+        <h2 class="gen-h">Businesses that back each other</h2>
+        <p class="gen-lede">Got an offer for your neighbors, or for other businesses? Post it here. If it's a fit, it runs in Local deals or on the Business Edition's cross-promotion board, free.</p>
+        <p>The best swaps are simple: a café puts a gym's class times by the till, the gym gives the café's regulars a free week. Venues and musicians belong on the board too. A business that hosts a show, or sponsors the local scene, gets seen by the people who'll come back.</p>
+        <p class="gen-fine">Every offer is read by a person before it runs. No offer is ever sold as news.</p>
+    </div>
+    <form method="post" action="/general/offer" class="gen-panel gen-form">
+        <h3>Post an offer</h3>
+        {% if offer_error %}<p class="gen-note err" role="alert">{{ offer_error }}</p>{% endif %}
+        {% set o = offer or {} %}
+        <label class="gen-field">Business name<input name="business" required maxlength="80" value="{{ o.business }}"></label>
+        <label class="gen-field">Your email (not published)<input type="email" name="email" required maxlength="254" value="{{ o.email }}"></label>
+        <label class="gen-field">Town<select name="town"><option value="">Everywhere we reach</option>{% for c in towns %}<option value="{{ c.slug }}" {% if o.town == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label class="gen-field">The offer, in a few words<input name="title" required maxlength="90" value="{{ o.title }}" placeholder="Free coffee with any haircut this month"></label>
+        <label class="gen-field">The details<textarea name="details" required maxlength="400" rows="3">{{ o.details }}</textarea></label>
+        <label class="gen-field">Link (optional)<input type="url" name="link" maxlength="300" value="{{ o.link }}" placeholder="https://"></label>
+        <div class="gen-two">
+            <label class="gen-field">Ends on (optional)<input type="date" name="ends" value="{{ o.ends }}"></label>
+            <label class="gen-field">Who is it for?<select name="for"><option value="">Everyone</option><option value="residents" {% if o['for'] == 'residents' %}selected{% endif %}>People in town</option><option value="owners" {% if o['for'] == 'owners' %}selected{% endif %}>Other businesses</option></select></label>
+        </div>
+        <button class="gen-btn">Send it to us</button>
+    </form>
+</div></section>
+
+<section class="gen-sec ink" id="advertise"><div class="gen-wrap">
+    <h2 class="gen-h">Sponsor the General DISPATCH</h2>
+    <div class="gen-cards three">
+        <article><h3>Local</h3><p>One town's Town Edition, or the local section of the Business Edition. Booked with the town's local operator, who keeps 70% of what local sponsors pay.</p></article>
+        <article><h3>Regional</h3><p>Every town in a state or a region, in one booking, with one report.</p></article>
+        <article><h3>National</h3><p>Every town and every Business Edition reader. Booked ahead of local sponsors only when the local operator agrees.</p></article>
+    </div>
+    <p>Three spots in every issue: top, middle and bottom. One sponsor per category in each issue, so you're never next to a competitor. Every sponsor gets a live report of sends, opens and clicks.</p>
+    <p><a class="gen-btn light" href="/advertise?from=general">Talk to us about sponsoring</a></p>
+</div></section>
+</main>
+{% include "partials/gen_bottom.html" %}

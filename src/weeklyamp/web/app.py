@@ -971,6 +971,8 @@ def create_app() -> FastAPI:
     # Daily Action: public "mark it done" links plus the admin review desk.
     from weeklyamp.web.routes import network_admin as network_admin_routes, network_public as network_public_routes
     app.include_router(network_public_routes.router)
+    from weeklyamp.web.routes import general_public as general_public_routes
+    app.include_router(general_public_routes.router)
     app.include_router(network_admin_routes.router, prefix="/admin/network")
     app.include_router(network_admin_routes.city_router, prefix="/admin/city")
     app.include_router(daily_action_routes.router)

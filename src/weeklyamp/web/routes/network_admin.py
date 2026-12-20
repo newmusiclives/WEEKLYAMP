@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FLAG_METADATA, FeatureFlag as F, enabled
 from weeklyamp.network import billing, cities, pool, readers as rd, reports, sending, sponsors
-from weeklyamp.network.editions import DEFAULTS, EDITIONS, GENRES, SCOPES, TYPES, get_settings, one, rows, run, save_settings
+from weeklyamp.network.editions import DEFAULTS, EDITIONS, GENRES, SCOPES, TYPES, get_settings, one, rows, run, save_settings, visible
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import get_actor
 
@@ -30,7 +30,7 @@ DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sun
 
 def page(request: Request, tab: str, **ctx) -> HTMLResponse:
     from weeklyamp.network.render import _when, long_date
-    return HTMLResponse(render(f"network/{tab}.html", tab=tab, csrf_token=request.cookies.get("_csrf", ""), editions=EDITIONS,
+    return HTMLResponse(render(f"network/{tab}.html", tab=tab, csrf_token=request.cookies.get("_csrf", ""), editions=visible(),
                                msg=request.query_params.get("msg", ""), err=request.query_params.get("err", ""), show_when=_when, days=DAYS,
                                long_date=lambda d: long_date(datetime.fromisoformat(d)), **ctx))
 
@@ -67,7 +67,7 @@ async def overview(request: Request):
     n = lambda sql, *p: one(repo, sql, p)["n"]      # noqa: E731
     week = []
     for d in (today + timedelta(days=i) for i in range(7)):
-        for e in EDITIONS.values():
+        for e in visible(repo).values():
             if e.weekday == d.weekday():
                 week.append({"ed": e, "date": d.isoformat(),
                              "issue": one(repo, "SELECT * FROM network_issues WHERE edition = ? AND issue_date = ?", (e.slug, d.isoformat()))})
@@ -205,7 +205,7 @@ async def issues_page(request: Request):
     repo = get_repo()
     return page(request, "issues", issues=rows(repo, "SELECT * FROM network_issues ORDER BY issue_date DESC, id DESC LIMIT 100"),
                 next_dates={e.slug: next((date.today() + timedelta(days=i)).isoformat() for i in range(7)
-                                         if (date.today() + timedelta(days=i)).weekday() == e.weekday) for e in EDITIONS.values()})
+                                         if (date.today() + timedelta(days=i)).weekday() == e.weekday) for e in visible(repo).values()})
 
 
 @router.post("/issues")
@@ -358,7 +358,7 @@ def _sponsor_ctx(repo, request: Request, city: str = "") -> dict:
     for p in booked:
         p["ready"], p["report"] = sponsors.is_ready(p), reports.sponsor_report(repo, p)
     grid = []
-    for e in EDITIONS.values():
+    for e in visible(repo).values():
         for w in range(4):
             d = (start + timedelta(days=e.weekday + 7 * w)).isoformat()
             grid.append({"ed": e, "date": d, "slots": {pos: [p for p in booked if p["edition"] == e.slug and p["position"] == pos and p["starts_on"] <= d <= p["ends_on"]]
@@ -387,8 +387,14 @@ async def sponsor_save(request: Request):
             return go("/admin/network/sponsors", err="Regional and national sponsors are switched off. Turn on their feature flag first.")
         if not f["link"]:
             return go("/admin/network/sponsors", err="The sponsor needs a web link.")
-        new, bad = sponsors.book(repo, **f)
-        return go("/admin/network/sponsors", "" if bad else "Booked. Approve the copy, then send the sponsor their page.", bad)
+        chosen = [e for e in form.getlist("edition") if e in EDITIONS] or [f["edition"]]
+        done, refused = [], []
+        for ed in chosen:                                   # one booking per edition, so each has its own report
+            new, bad = sponsors.book(repo, **{**f, "edition": ed})
+            (refused.append(f"{EDITIONS[ed].name if ed in EDITIONS else ed}: {bad}") if bad else done.append(ed))
+        msg = (f"Booked in {len(done)} edition{'s' if len(done) != 1 else ''}. Approve the copy, then send the sponsor their page."
+               if done else "")
+        return go("/admin/network/sponsors", msg, " ".join(refused))
     pid = int(str(form.get("id") or 0))
     if do in ("staff_ok", "operator_ok"):
         run(repo, f"UPDATE sponsor_placements SET {do} = 1 WHERE id = ?", (pid,))
@@ -505,6 +511,8 @@ async def settings_save(request: Request):
         elif isinstance(default, str):
             changes[k] = v[:80]
     changes["sample_venue"] = " ".join(str(form.get("sample_venue") or "").split())[:80]
+    if "sample_town" in form:
+        changes["sample_town"] = pool.slugify(str(form.get("sample_town") or ""))[:60]
     changes["limits"] = {e.slug: int(form[f"limit_{e.slug}"]) for e in EDITIONS.values()
                          if str(form.get(f"limit_{e.slug}") or "").isdigit() and 0 < int(form[f"limit_{e.slug}"]) <= 30}
     changes["default_cap"] = min(7, max(1, changes.get("default_cap", 3)))
@@ -548,3 +556,27 @@ async def city_desk_save(request: Request):
             run(repo, "UPDATE sponsor_placements SET operator_ok = 1 WHERE id = ?", (p["id"],))
             return go(here, "Agreed.")
     return go(here, err="That didn't work.")
+
+
+# ---- the General DISPATCH desk ----
+
+@router.get("/general", response_class=HTMLResponse)
+async def general_desk(request: Request):
+    """The General DISPATCH at a glance: its editions, readers, offers waiting and recent issues."""
+    from weeklyamp.network.editions import GENERAL
+    if not enabled(F.GENERAL_DISPATCH):
+        raise HTTPException(404)
+    repo = get_repo()
+    counts = {r["slug"]: r["n"] for r in rows(
+        repo, "SELECT ne.slug, COUNT(*) AS n FROM subscriber_editions se JOIN newsletter_editions ne ON ne.id = se.edition_id "
+              "JOIN subscribers s ON s.id = se.subscriber_id AND s.status = 'active' GROUP BY ne.slug")}
+    slugs = list(GENERAL)
+    marks = ", ".join("?" * len(slugs))
+    offers = rows(repo, "SELECT * FROM pool_items WHERE type = 'offer' ORDER BY CASE WHEN status = 'review' THEN 0 ELSE 1 END, id DESC LIMIT 40")
+    stories = rows(repo, "SELECT COUNT(*) AS n FROM pool_items WHERE status IN ('approved', 'live') AND "
+                         "(audience LIKE '%residents%' OR audience LIKE '%owners%')")[0]["n"]
+    issues = rows(repo, f"SELECT * FROM network_issues WHERE edition IN ({marks}) ORDER BY issue_date DESC, id DESC LIMIT 12", tuple(slugs))
+    placements = rows(repo, f"SELECT * FROM sponsor_placements WHERE edition IN ({marks}) AND status != 'cancelled' "
+                            "ORDER BY starts_on DESC LIMIT 20", tuple(slugs))
+    return page(request, "general", general=GENERAL, counts=counts, offers=offers, stories=stories, issues=issues,
+                placements=placements, settings=get_settings(repo))

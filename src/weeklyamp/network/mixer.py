@@ -97,6 +97,20 @@ def blocked(item: dict, reader: dict, slot: Slot) -> str:
         mine = want in item["artists"] if slot.letter["kind"] == "artist" else want == item["venue_id"]
         return "" if mine else "not theirs"
     edition = EDITIONS[slot.edition]
+    if edition.brand == "general":
+        # The General DISPATCH: its own readers' stories, actions and offers, plus live music
+        # near the reader in the next five weeks, never the music editions' stories.
+        if item["type"] == "show":
+            if not is_local(item, reader["city"]):
+                return "another city"
+            if item["event_start"] and item["event_start"] >= (slot.when + timedelta(days=35)).replace(tzinfo=None).isoformat():
+                return "too far ahead"
+            return ""
+        if item["type"] not in ("story", "action", "offer", "opportunity", "venue news"):
+            return "wrong type"
+        return "" if edition.audience & set(item["audience_list"]) else "another audience"
+    if item["type"] == "offer":
+        return "wrong type"
     if (slot.edition == "artist") != (item["type"] == "action"):
         return "wrong type"
     if slot.edition == "fan" and item["type"] not in ("show", "release", "story"):
@@ -131,6 +145,8 @@ def score(item: dict, reader: dict, slot: Slot, s: dict) -> tuple[int, list[str]
             add("points_core_pick", "core pick")
         elif not slot.letter:
             why.append("core pick")
+    if not why and EDITIONS.get(slot.edition) and EDITIONS[slot.edition].brand == "general" and is_local(item, reader["city"]):
+        add("points_follow_genre", "in your town")       # the General DISPATCH reader's town is their follow
     if not why:
         return 0, []
     if item["type"] == "show" and item["event_start"]:
@@ -158,13 +174,13 @@ def _fill(picks: list[Pick], slot: Slot, reader: dict, s: dict) -> tuple[list[Pi
     rest: list[Pick] = []
     by_cluster: dict[str, Pick] = {}
     per_artist: dict[str, int] = {}
-    city_rule = not slot.letter and reader["city_live"] and slot.edition in ("fan", "magazine")
+    city_rule = not slot.letter and reader["city_live"] and slot.edition in ("fan", "magazine", "gd-town", "gd-business")
     local_goal = -(-slot.limit * int(s["local_share_pct"]) // 100)
     local_ready = sum(is_local(p.item, reader["city"]) for p in picks) >= local_goal
     max_national = slot.limit - local_goal if city_rule and local_ready else slot.limit
     # The Magazine is national with a local section: local gets its share, not the whole issue.
     others = sum(not is_local(p.item, reader["city"]) for p in picks)
-    max_local = slot.limit - min(others, slot.limit - local_goal) if city_rule and slot.edition == "magazine" else slot.limit
+    max_local = slot.limit - min(others, slot.limit - local_goal) if city_rule and slot.edition in ("magazine", "gd-business") else slot.limit
     picks = sorted(picks, key=lambda p: p.item["id"] != slot.lead)      # the lead always runs; the rest keep their order
 
     national = locals_ = teasers = 0

@@ -1,4 +1,7 @@
-"""The five editions, when they go out, and the settings staff can change."""
+"""The editions, when they go out, and the settings staff can change.
+
+Two families share one engine: TrueFans DISPATCH (music) and the General DISPATCH
+(towns and businesses). The General editions stay hidden until `general_dispatch` is on."""
 
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ class Edition:
     color: str           # cover colour
     on_color: str        # text on it
     per_city: bool = False
+    brand: str = "music"   # music = TrueFans DISPATCH; general = the General DISPATCH
 
     @property
     def day_name(self) -> str:
@@ -48,12 +52,33 @@ EDITIONS: dict[str, Edition] = {e.slug: e for e in (
     Edition("venue", "Venue Edition",
             "Booking, door deals, production, licensing and filling the room.",
             "People who run venues", 1, 9, 10, frozenset({"venue"}), 2, "#5AA9FF", "#15140F"),
+    # The General DISPATCH: the same engine, written for a town and for the people who run its businesses.
+    # Their limits count shows and offers, which are a line or two each, so they're higher than the music editions'.
+    Edition("gd-town", "Town Edition",
+            "Your town this week: local news, places to go, the businesses that make it, and live music nearby.",
+            "People who live there", 4, 7, 20, frozenset({"residents"}), 2, "#D9572B", "#FFFFFF", per_city=True, brand="general"),
+    Edition("gd-business", "Business Edition",
+            "For people who run a business: the news that changes your week, one thing to do about it, and local partners worth knowing.",
+            "Business owners", 1, 7, 16, frozenset({"owners"}), 2, "#1F5F8B", "#FFFFFF", brand="general"),
 )}
+MUSIC = {k: e for k, e in EDITIONS.items() if e.brand == "music"}
+GENERAL = {k: e for k, e in EDITIONS.items() if e.brand == "general"}
+BRANDS = {"music": "TrueFans DISPATCH", "general": "General DISPATCH"}
+
+
+def visible(repo=None) -> dict:
+    """Every edition staff and readers can see: the General ones only once switched on."""
+    from weeklyamp.core.feature_flags import enabled
+    try:
+        on = enabled("general_dispatch", repo=repo)
+    except Exception:          # no database yet
+        on = False
+    return EDITIONS if on else MUSIC
 
 GENRES = ("Americana", "Blues", "Classical", "Country", "Electronic", "Folk", "Funk", "Gospel",
           "Hip-Hop", "Indie", "Jazz", "Latin", "Metal", "Pop", "Punk", "R&B", "Reggae", "Rock",
           "Singer-Songwriter", "Soul", "World")
-TYPES = ("show", "release", "story", "opportunity", "action", "venue news")
+TYPES = ("show", "release", "story", "opportunity", "action", "venue news", "offer")   # offer: a business's deal, General DISPATCH only
 SCOPES = ("local", "regional", "national", "online")
 
 DEFAULTS: dict = {
@@ -66,6 +91,7 @@ DEFAULTS: dict = {
     "spot_check_every": 10,
     "editor_name": "Paul Saunders",
     "sample_venue": "",             # the venue named on web copies of the Venue Edition
+    "sample_town": "",              # the town (city slug) web copies of the General DISPATCH are written for
     "paused_all": False, "paused_editions": [], "paused_cities": [],
     "limits": {},                   # edition slug -> item limit override
 }
@@ -90,16 +116,19 @@ def item_limit(edition: Edition, settings: dict) -> int:
 
 
 def ensure_editions(repo) -> None:
-    """Give the Magazine a newsletter_editions row. Inactive, and made by
-    the first new-style sign-up, so today's edition lists don't change."""
-    ed = EDITIONS["magazine"]
+    """Give the Magazine and the General DISPATCH editions newsletter_editions rows. Inactive,
+    and made by the first new-style sign-up, so today's edition lists don't change."""
     with repo_conn(repo) as conn:
-        if not conn.execute("SELECT id FROM newsletter_editions WHERE slug = 'magazine'").fetchone():
-            conn.execute(
-                "INSERT INTO newsletter_editions (slug, name, tagline, description, audience, color, sort_order, is_active) "
-                "VALUES ('magazine', ?, ?, ?, 'everyone', ?, 0, 0)",
-                (ed.name, "The weekly read", ed.job, ed.color),
-            )
+        for n, (slug, tagline, audience) in enumerate((("magazine", "The weekly read", "everyone"),
+                                                       ("gd-town", "Your town this week", "residents"),
+                                                       ("gd-business", "For people who run a business", "owners"))):
+            ed = EDITIONS[slug]
+            if not conn.execute("SELECT id FROM newsletter_editions WHERE slug = ?", (slug,)).fetchone():
+                conn.execute(
+                    "INSERT INTO newsletter_editions (slug, name, tagline, description, audience, color, sort_order, is_active) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
+                    (slug, ed.name, tagline, ed.job, audience, ed.color, 0 if slug == "magazine" else 90 + n),
+                )
 
 
 class repo_conn:

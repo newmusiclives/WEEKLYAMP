@@ -41,7 +41,8 @@ from weeklyamp.network.editions import EDITIONS, ensure_editions, one, rows, run
 TODAY = date.today()
 NOW = datetime.now(timezone.utc)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
-FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row", "daily_action")
+FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row", "daily_action",
+         "general_dispatch")
 
 CONTENT = ROOT / "ops" / "preview_content"
 # The newest core pick wins a tie, so each line runs from first choice to last.
@@ -89,6 +90,74 @@ class Nowhere:
 
     def send(self, reader, message, unsubscribe):
         return f"preview-{random.random()}"
+
+
+def general(repo, first: str, last: str, far: str, add, people: list) -> tuple[dict, dict]:
+    """The General DISPATCH sample: Corrales, its real sourced stories and shows, sample offers and readers.
+    Returns ({edition: (subject, intro)}, {edition: lead item id})."""
+    import json
+    folder = CONTENT / "general"
+    if not (folder / "extras.json").exists():
+        return {}, {}
+    extras = json.loads((folder / "extras.json").read_text(encoding="utf-8"))
+    cities.save_city(repo, name="Corrales", timezone="America/Denver", state="live", masthead="This Weekend in Corrales",
+                     operator_name="Sample Operator", operator_email="operator@example.com", price_list="Top slot $120 a week. Middle $80. Bottom $50.")
+    from weeklyamp.network.editions import save_settings
+    save_settings(repo, {"sample_town": "corrales"})
+    made = {}
+    for n, path in enumerate(sorted(folder.glob("*.md"))):
+        head, body = path.read_text(encoding="utf-8").split("\n\n", 1)
+        f = dict(line.split(": ", 1) for line in head.splitlines())
+        f["scope"] = "local" if f.get("city") else "national"
+        if "effort_minutes" in f:
+            f["effort_minutes"] = int(f["effort_minutes"])
+        made[path.stem] = add(expiry=far, core_pick=1, **{"source_name": "", **f, "body": body.strip()})
+        run(repo, "UPDATE pool_items SET created_at = ? WHERE id = ?", (str(NOW.replace(tzinfo=None) - timedelta(days=6, minutes=n))[:19], made[path.stem]))
+    for sh in extras.get("shows", []):
+        i = add(False, type="show", title=sh["title"], artist_names=sh.get("artist", ""), venue_name=f"{sh['venue']}, {sh['town']}", core_pick=1,
+                event_start=sh["when"], price=sh.get("price", ""), body=sh.get("what", ""), audience="fan", summary_short=" ".join(sh.get("what", "").split()[:25]),
+                links={"tickets": sh["link"]} if sh.get("link") else {}, source_name=sh["venue"], source_url=sh.get("source") or sh.get("link", ""),
+                city="corrales", scope="local")
+        pool.update_item(repo, i, {"status": "approved", "review_reason": ""})
+    # Offers on the cross-promotion board. These are invented, so every one says sample.
+    for title, body, aud in (
+            ("Sample offer: a free coffee with any bike tune-up", "A sample of what a business posts. A bike shop and a cafe send each other's customers over, all month.", "residents,owners"),
+            ("Sample offer: host a Saturday afternoon set", "A sample. A restaurant with a patio is looking for a local duo for two hours, and will feed the band and share the bill.", "owners"),
+            ("Sample offer: ten percent off for Village volunteers", "A sample. A garden center thanks anyone who shows a volunteer badge, through January.", "residents")):
+        add(type="offer", title=title, summary_short=body[:200], body=body, audience=aud, city="corrales", scope="local", expiry=far,
+            source_name="Sample business", links={"act": "https://example.com/offer"})
+    q = "INSERT INTO trivia_polls (question_type, question_text, options_json, correct_option_index, explanation, edition_slug, status) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    for ed in ("gd-town", "gd-business"):
+        z = extras.get("quiz", {}).get(ed)
+        if z:
+            run(repo, q, ("trivia", z["question"], json.dumps(z["options"]), z["correct"], z["explanation"], ed, "active"))
+        for key, status in (("poll", "active"), ("closed_poll", "closed")):
+            z = extras.get(key, {}).get(ed)
+            if z:
+                run(repo, q, ("poll", z["question"], json.dumps(z["options"]), -1, "", ed, status))
+    from weeklyamp.network.sponsors import CONNECT
+    for ed in ("gd-town", "gd-business"):
+        c = CONNECT["industry" if ed == "gd-business" else "fan"]
+        for f in (dict(sponsor_name="The Long Way Home", category="books", position="top", price_cents=20000, link="https://paulksaunders.com", button="Read a preview",
+                       headline="A book and an album, written together",
+                       body="Sixteen truths about building a career that lasts, with sixteen songs by Storm & Star, one for each chapter."),
+                  dict(sponsor_name="TrueFans CONNECT", category="artist platform", position="mid", price_cents=30000, link="https://truefansconnect.com", button=c[2],
+                       headline=c[0], body=c[1])):
+            i, why = sponsors.book(repo, starts_on=first, ends_on=last, edition=ed, tier="national", **f)
+            assert i, why
+            run(repo, "UPDATE sponsor_placements SET staff_ok = 1, sponsor_ok = 1, operator_ok = 1 WHERE id = ?", (i,))
+    for k in range(18):
+        home = ("gd-town", "gd-business")[k % 3 == 0]
+        i, _ = rd.sign_up(repo, email=f"towns{k}@example.com", city="corrales", home=home, source="website", zone="America/Denver")
+        if k % 4 == 0:
+            rd.set_editions(repo, i, ["gd-town", "gd-business"], among=["gd-town", "gd-business"])
+        for ed, pattern in (("gd-town", (0, 1, 1, 2, 0, 1)), ("gd-business", (1, 0, 2, 1, 1, 0))):
+            run(repo, "INSERT INTO trivia_poll_votes (trivia_poll_id, subscriber_id, selected_option_index) "
+                      "SELECT id, ?, ? FROM trivia_polls WHERE status = 'closed' AND edition_slug = ?", (i, pattern[k % 6], ed))
+        people.append(i)
+    words = {ed: (v["subject"], v["text"]) for ed, v in extras.get("intro", {}).items()}
+    leads = {ed: made.get(name, 0) for ed, name in extras.get("lead", {}).items()}
+    return words, leads
 
 
 def build(repo, config):
@@ -205,11 +274,15 @@ def build(repo, config):
         "artist": ("Five things, about an hour and a half", "This week is for being found. Start by looking yourself up, finish by giving people somewhere to leave their name. In between, thank three of the ones who already did. None of it costs anything."),
         "industry": ("$10 billion at the top, 258 tickets at the bottom", "Pollstar's year-end numbers are the biggest ever. They also show how little of that reached the smallest rooms. This week we read them alongside two lawsuits, a monopoly verdict still waiting for its remedy, and two sets of results.\n\nThere's also something to fix before January 1: the rate you pay songwriters on records goes up. Every figure has its source underneath."),
         "venue": ("The Sandia Bar, and 55 decibels at the fence", "This week starts in Corrales. The Sandia Bar has free live music every Saturday and Sunday afternoon, and the village council is deciding how loud that can be. We look at whether the slot pays, then at what the draft says and how to measure your own patio before anybody else does.\n\nAfter that: one show worked out under three deals, the price on your poster, the license letter, and what to do when people buy their tickets later than they used to.")}
-    later = {"magazine": "Next week's Magazine (draft)", "fan": "Christmas weekend in Tucson", "artist": "Next week's five (draft)", "industry": "Next week's Brief (draft)", "venue": "Next week's Venue Edition (draft)"}
+    gwords, gleads = general(repo, first, (MONDAY + timedelta(days=13)).isoformat(), far, add, people)
+    words.update(gwords)
+    later = {"gd-town": "Next week's Town Edition (draft)", "gd-business": "Next week's Business Edition (draft)", "magazine": "Next week's Magazine (draft)", "fan": "Christmas weekend in Tucson", "artist": "Next week's five (draft)", "industry": "Next week's Brief (draft)", "venue": "Next week's Venue Edition (draft)"}
     for e in EDITIONS.values():
+        if e.slug not in words:
+            continue
         for week in (0, 7):
             day = MONDAY + timedelta(days=e.weekday + week)
-            run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, lead_item_id) VALUES (?, ?, ?, ?, ?)", (e.slug, day.isoformat(), *(words[e.slug] if not week else (later[e.slug], "")), lead if e.slug == "magazine" else 0))
+            run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, lead_item_id) VALUES (?, ?, ?, ?, ?)", (e.slug, day.isoformat(), *(words[e.slug] if not week else (later[e.slug], "")), lead if e.slug == "magazine" else gleads.get(e.slug, 0) if not week else 0))
             i = one(repo, "SELECT id FROM network_issues ORDER BY id DESC LIMIT 1")["id"]
             if week == 0 and day <= TODAY:
                 bad = sending.approve_issue(repo, i, "Sample Editor", datetime.combine(day - timedelta(days=1), datetime.min.time(), timezone.utc))
@@ -237,7 +310,7 @@ def serve(config):
     security.get_actor = network_admin.get_actor = lambda request: team.OWNER
     app = create_app()
     note = (b'<div style="background:#B3261E;color:#fff;font:600 14px/1.4 sans-serif;padding:8px 16px;text-align:center">'
-            b'Preview on this computer. The stories and Tucson shows are real, with their sources. Sponsors, readers, numbers and anything marked sample are invented. No email can send. '
+            b'Preview on this computer. The stories and the Tucson and Corrales shows are real, with their sources. Sponsors, readers, numbers and anything marked sample are invented. No email can send. '
             b'<a href="/" style="color:#fff">Site</a> &nbsp; <a href="/admin/network" style="color:#fff">Admin</a></div>')
 
     async def labelled(scope, receive, send):

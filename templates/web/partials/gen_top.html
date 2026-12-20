@@ -1,0 +1,27 @@
+{# The General DISPATCH's own head and masthead. Needs: title. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <meta name="description" content="The General DISPATCH: free weekly news for your town and for the people who run its businesses.">
+    <link rel="stylesheet" href="/static/gen.css">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <meta name="theme-color" content="#FAF7F2">
+{% include "partials/analytics.html" %}
+</head>
+<body class="gen">
+<a class="gen-skip" href="#main">Skip to the content</a>
+<header class="gen-mast">
+    <div class="gen-wrap gen-mast-row">
+        <a class="gen-word" href="/general">General <span>DISPATCH</span></a>
+        <nav aria-label="General DISPATCH">
+            <a href="/general#editions">Editions</a>
+            <a href="/general/read">Read</a>
+            <a href="/general#offer">Post an offer</a>
+            <a href="/general#advertise">Advertise</a>
+            <a class="gen-music" href="/">Music? TrueFans DISPATCH</a>
+        </nav>
+    </div>
+</header>

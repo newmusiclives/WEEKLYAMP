@@ -104,6 +104,24 @@ def sections(edition: str, picks: list[Pick], reader: dict, lead_id: int = 0, ci
             out.append({"title": title, "picks": got, "style": style, "full": full and style != "line"})
 
     kind = lambda *t: (lambda p: p.item["type"] in t)     # noqa: E731
+    here = city_name or "town"
+    if edition == "gd-town":
+        lead = _take(left, lambda p: p.item["id"] == lead_id, 1) or _take(left, kind("story"), 1)
+        add("", lead, "lead")
+        add(f"Around {here}", _take(left, lambda p: p.item["type"] == "story" and is_local(p.item, reader["city"])))
+        add("Local deals", _take(left, kind("offer")))
+        add("Live music nearby", _take(left, kind("show")), "line")
+        add("Worth knowing", left)
+        return out
+    if edition == "gd-business":
+        lead = _take(left, lambda p: p.item["id"] == lead_id, 1) or _take(left, kind("story"), 1)
+        add("", lead, "lead")
+        add(f"In {city_name}" if city_name else "Near you", _take(left, lambda p: p.item["type"] in ("story", "venue news") and is_local(p.item, reader["city"])))
+        add("One thing to do this week", _take(left, kind("action")), "action")
+        add("Cross-promotion board", _take(left, kind("offer", "opportunity")))
+        add("Music means business", _take(left, kind("show")), "line")
+        add("The business this week", left)
+        return out
     if edition == "artist":
         add("Five actions for this week", left, "action")
         return out
@@ -222,8 +240,10 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         suggest = [{"name": n, "url": f"{site}/d/f/{token}/{a}"} for a, n in list(found.items())[:3]]
     another = None
     if token and edition_first_of_month(first):
-        nxt = {"magazine": "fan", "fan": "magazine", "artist": "industry", "industry": "venue", "venue": "industry"}[first.edition]
-        if nxt not in reader["editions"] and (nxt != "fan" or reader["city_live"]):
+        nxt = {"magazine": "fan", "fan": "magazine", "artist": "industry", "industry": "venue", "venue": "industry",
+               # the General DISPATCH points town readers at the music, and owners at their town
+               "gd-town": "fan" if reader["city_live"] else "gd-business", "gd-business": "gd-town"}.get(first.edition, "")
+        if nxt and nxt not in reader["editions"] and (EDITIONS[nxt].per_city is False or reader["city_live"]):
             another = EDITIONS[nxt]
 
     letter = first.letter
@@ -242,7 +262,8 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         subject = lead["title"] if lead else f"News from {letter['name']}"
     # Quiz, middle sponsor, last issue's answers, poll and a note from TrueFans sit between
     # the stories, one after each, in this order. What doesn't fit goes after the last story.
-    from weeklyamp.network.sponsors import FROM_TRUEFANS
+    from weeklyamp.network.sponsors import FROM_TRUEFANS, FROM_TRUEFANS_GENERAL
+    general = bool(edition and edition.brand == "general")
     quiz = [q for q in questions if q["question_type"] == "trivia"][:1]
     breaks = [{"kind": "question", "q": q} for q in quiz]
     if ads.get("mid"):
@@ -250,9 +271,9 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
     breaks += [{"kind": "result", "r": r} for r in results]
     breaks += [{"kind": "question", "q": q} for q in questions if q not in quiz]
     if ads:
-        breaks.append({"kind": "ad", "ad": {**FROM_TRUEFANS, "id": 0, "sponsor_name": "", "image_url": "", "label": "From TrueFans"}})
+        breaks.append({"kind": "ad", "ad": {**(FROM_TRUEFANS_GENERAL if general else FROM_TRUEFANS), "id": 0, "sponsor_name": "", "image_url": "", "label": "From TrueFans"}})
     ctx = dict(
-        breaks=breaks,
+        breaks=breaks, brand_name="General DISPATCH" if general else "TrueFans DISPATCH",
         subject=subject, parts=parts, letter=letter, edition=edition, issue=issue, lead=lead, reader=reader,
         when=long_date(send.when), minutes=max(1, round(words / 176)), ads=ads, questions=questions, results=results,
         folded=send.folded, corrections=corrections or [], site=site, token=token, city_name=city_name, city=city,
@@ -267,8 +288,8 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         answer=(lambda q, n: f"{site}/d/a/{token}/{q['id']}/{n}") if token else (lambda q, n: "#"),
     )
     env = Environment(loader=FileSystemLoader(str(_get_template_dir())), autoescape=True)
-    html = env.get_template("network_email.html.j2").render(**ctx)
+    html = env.get_template("general_email.html.j2" if general else "network_email.html.j2").render(**ctx)
     text = env.get_template("network_email.txt.j2").render(**ctx)
     return {"subject": subject, "html": html, "text": re.sub(r"\n{3,}", "\n\n", text).strip(),
-            "from_name": f"{letter['name']} via DISPATCH" if letter else "TrueFans DISPATCH",
+            "from_name": f"{letter['name']} via DISPATCH" if letter else ("General DISPATCH" if general else "TrueFans DISPATCH"),
             "reply_to": letter["reply_to"] if letter else ""}

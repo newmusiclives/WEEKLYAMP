@@ -36,7 +36,8 @@ def edition_health(repo, days: int = 7, now=None, city: str = "") -> list[dict]:
               "JOIN subscribers s ON s.id = se.subscriber_id AND s.status = 'active' "
               + ("JOIN reader_profiles p ON p.subscriber_id = s.id AND p.city = ? " if city else "") + "GROUP BY ne.slug", extra)}
     out = []
-    for slug, e in EDITIONS.items():
+    from weeklyamp.network.editions import visible
+    for slug, e in visible(repo).items():
         d = delivered.get(slug, 0)
         out.append({"edition": e, "readers": readers.get(slug, 0), "target": TARGETS.get(slug, 1000), "delivered": d,
                     "open_pct": _pct(seen.get(("opened", slug), 0), d), "click_pct": _pct(seen.get(("clicked", slug), 0), d)})

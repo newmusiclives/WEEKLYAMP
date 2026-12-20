@@ -23,7 +23,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 
 from weeklyamp.core.feature_flags import FeatureFlag as F, enabled, require_feature
 from weeklyamp.network import billing, cities, pool, readers as rd, render as layout, reports, sending
-from weeklyamp.network.editions import EDITIONS, GENRES, get_settings, one, rows, run
+from weeklyamp.network.editions import EDITIONS, GENRES, MUSIC, get_settings, one, rows, run, visible
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import is_authenticated, is_city_path, rate_limit
 
@@ -50,7 +50,8 @@ PIXEL = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c0
 
 
 def page(name: str, request: Request, status: int = 200, /, **ctx) -> HTMLResponse:
-    return HTMLResponse(render(name, network=True, authenticated=is_authenticated(request), editions=EDITIONS,
+    ctx.setdefault("editions", MUSIC)          # the music site shows music editions; the General DISPATCH has its own pages
+    return HTMLResponse(render(name, network=True, authenticated=is_authenticated(request),
                                show_when=_when, long_date=_long, **ctx), status_code=status)
 
 
@@ -76,11 +77,12 @@ def open_cities(repo) -> list[dict]:
     return [c for c in cities.all_cities(repo) if c["state"] in ("live", "warm-up")] if enabled(F.LOCAL_POOL, repo=repo) else []
 
 
-def published(repo, edition: str = "", limit: int = 30) -> list[dict]:
-    """Issues that have gone out, newest first."""
+def published(repo, edition: str = "", limit: int = 30, among=None) -> list[dict]:
+    """Issues that have gone out, newest first: one edition's, or any of `among` (the music editions)."""
+    slugs = [edition] if edition else list(among or MUSIC)
     found = rows(repo, "SELECT * FROM network_issues WHERE status = 'approved' AND issue_date <= ?"
-                 + (" AND edition = ?" if edition else "") + " ORDER BY issue_date DESC, id DESC LIMIT ?",
-                 (_today(), *((edition,) if edition else ()), limit))
+                 f" AND edition IN ({', '.join('?' * len(slugs))}) ORDER BY issue_date DESC, id DESC LIMIT ?",
+                 (_today(), *slugs, limit))
     for i in found:
         i["lead"] = one(repo, f"SELECT * FROM pool_items WHERE id = ? AND {PUBLIC}", (i["lead_item_id"],)) or {}
     return found
@@ -102,7 +104,7 @@ def upcoming(repo, where: str = "1 = 1", params: tuple = (), limit: int = 12) ->
 
 def home(request: Request) -> HTMLResponse:
     repo = get_repo()
-    latest = {slug: (published(repo, slug, 1) or [None])[0] for slug in EDITIONS}
+    latest = {slug: (published(repo, slug, 1) or [None])[0] for slug in MUSIC}
     return page("net_home.html", request, latest=latest, stories=stories(repo, limit=6), cities=open_cities(repo),
                 form=_form(request))
 
@@ -125,7 +127,7 @@ async def sign_up(request: Request) -> Response:
     repo, form = get_repo(), await request.form()
     get = lambda k, n=120: str(form.get(k) or "").strip()[:n]          # noqa: E731
     email = get("email", 254).lower()
-    home_ed = get("home") if get("home") in EDITIONS else "magazine"
+    home_ed = get("home") if get("home") in MUSIC else "magazine"
     back = dict(email=email, home=home_ed, city=get("city"), source=get("source") or "website", source_ref=get("source_ref"), code=get("code"))
     ip = _get_client_ip(request)
     if _is_subscribe_rate_limited(ip):
@@ -193,7 +195,7 @@ async def join(request: Request, kind: str, ref: str):
 @router.get("/read", response_class=HTMLResponse, dependencies=[_NEW])
 async def archive(request: Request, edition: str = "", q: str = ""):
     repo = get_repo()
-    edition = edition if edition in EDITIONS else ""
+    edition = edition if edition in MUSIC else ""
     found = stories(repo, "(LOWER(title) LIKE ? OR LOWER(body) LIKE ? OR LOWER(artist_names) LIKE ?)", (f"%{q.lower()[:60]}%",) * 3, 40) if q else []
     topics = sorted({g for s in stories(repo, limit=200) for g in s["genre_list"] if g in GENRES})
     return page("net_archive.html", request, issues=published(repo, edition, 60), edition=edition, q=q[:60], found=found, topics=topics,
@@ -210,6 +212,8 @@ def _issue(repo, edition: str, day: str, request: Request) -> dict:
 @router.get("/read/issue/{edition}/{day}", response_class=HTMLResponse, dependencies=[_NEW])
 async def issue_page(request: Request, edition: str, day: str, city: str = ""):
     repo = get_repo()
+    if edition in EDITIONS and EDITIONS[edition].brand == "general":
+        return RedirectResponse(f"/general/issue/{edition}/{day}" + (f"?city={pool.slugify(city)}" if city else ""), status_code=307)
     issue = _issue(repo, edition, day, request)
     made = sending.web_issue(repo, get_config(), issue, city)
     if not made:
@@ -409,7 +413,7 @@ async def me(request: Request, token: str, saved: str = ""):
     letters = rows(repo, "SELECT l.id, l.name, c.list FROM reader_consents c JOIN owner_letters l ON c.list = 'letter:' || l.kind || ':' || l.ref "
                          "WHERE c.subscriber_id = ? AND c.revoked_at IS NULL", (r["id"],))
     return page("net_me.html", request, reader=r, token=token, mine=mine, follows=follows, subs=subs, tiers=tiers, letters=letters,
-                daily=enabled(F.DAILY_ACTION, repo=repo),
+                daily=enabled(F.DAILY_ACTION, repo=repo), editions=visible(repo),
                 genres=GENRES, cities=open_cities(repo), new=bool(request.query_params.get("new")), saved=saved,
                 fee=billing.fee_cents, joined=request.query_params.get("joined", ""),
                 tags=[t["tag"] for t in rows(repo, "SELECT tag FROM reader_affinity WHERE subscriber_id = ? AND expires_at > ?", (r["id"], rd.stamp()))],
@@ -460,10 +464,11 @@ async def save_me(request: Request, token: str):
         else:
             daily_action.stop_for_subscriber(repo, r["id"])
         return RedirectResponse(here + "daily", status_code=303)
-    wanted = [e for e in form.getlist("editions") if e in EDITIONS]
+    shown = visible(repo)
+    wanted = [e for e in form.getlist("editions") if e in shown]
     home_ed = str(form.get("home") or "")
     if wanted:
-        rd.set_editions(repo, r["id"], wanted)
+        rd.set_editions(repo, r["id"], wanted, among=shown)
     city = pool.slugify(str(form.get("city") or ""))
     cap = str(form.get("cap") or "3")
     if "venue_name" in form:

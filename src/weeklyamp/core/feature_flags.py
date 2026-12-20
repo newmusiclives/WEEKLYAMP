@@ -78,6 +78,7 @@ class FeatureFlag:
     VENUE_BILLING = "venue_billing"
     RESEND_NON_OPENERS = "resend_non_openers"
     SUBSCRIBER_IMPORT = "subscriber_import"
+    GENERAL_DISPATCH = "general_dispatch"
 
     # Integrations
     SPOTIFY = "spotify"
@@ -135,6 +136,7 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.VENUE_BILLING: ("Venue billing", "Upgrade", "The monthly Venue What's On fee"),
     FeatureFlag.RESEND_NON_OPENERS: ("Resend to non-openers", "Upgrade", "The existing resend page. Off for now: repeat sends raise spam complaints"),
     FeatureFlag.SUBSCRIBER_IMPORT: ("Subscriber import", "Upgrade", "The existing CSV import page. Off for now: lists join through opt-in forms"),
+    FeatureFlag.GENERAL_DISPATCH: ("General DISPATCH", "Upgrade", "The sister network for towns and businesses: Town and Business editions, its own pages at /general"),
     FeatureFlag.SPOTIFY: ("Spotify integration", "Integrations", "Pull artist data from Spotify"),
     FeatureFlag.WEBHOOKS_INBOUND: ("Inbound webhooks", "Integrations", "Accept webhook POSTs from external systems"),
     FeatureFlag.API_V2: ("Public API v2", "Integrations", "API-key-authenticated JSON API"),

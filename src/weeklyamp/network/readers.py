@@ -88,7 +88,9 @@ def sign_up(repo, *, email: str, first_name: str = "", city: str = "", home: str
                       "LEFT JOIN reader_profiles p ON p.subscriber_id = s.id WHERE s.email = ?", (email,))
     ensure_editions(repo)
     home = home if home in EDITIONS else "magazine"
-    editions = list(dict.fromkeys(["magazine", home])) if with_dispatch else []
+    # A music reader always gets the Magazine; a General DISPATCH reader gets just the edition they chose.
+    start = ["magazine", home] if EDITIONS[home].brand == "music" else [home]
+    editions = list(dict.fromkeys(start)) if with_dispatch else []
     sub_id = repo.subscribe_to_editions(email=email, edition_slugs=editions, first_name=first_name,
                                         source_channel=source)
     if known and known["has"]:
@@ -114,20 +116,22 @@ def sign_up(repo, *, email: str, first_name: str = "", city: str = "", home: str
     return sub_id, new
 
 
-def set_editions(repo, subscriber_id: int, wanted: list[str], source: str = "preferences") -> None:
-    """Replace which network editions a reader gets. Anything else they get stays."""
+def set_editions(repo, subscriber_id: int, wanted: list[str], source: str = "preferences", among=None) -> None:
+    """Replace which network editions a reader gets, out of `among` (every edition when not given).
+    Anything else they get stays."""
     ensure_editions(repo)
-    wanted = [w for w in wanted if w in EDITIONS]
+    among = list(among) if among is not None else list(EDITIONS)
+    wanted = [w for w in wanted if w in among]
     with repo_conn(repo) as conn:
         ids = {r["slug"]: r["id"] for r in map(dict, conn.execute("SELECT id, slug FROM newsletter_editions").fetchall())}
-        for slug in EDITIONS:
+        for slug in among:
             if slug in wanted and slug in ids:
                 conn.execute("INSERT INTO subscriber_editions (subscriber_id, edition_id) VALUES (?, ?) "
                              "ON CONFLICT(subscriber_id, edition_id) DO NOTHING", (subscriber_id, ids[slug]))
             elif slug in ids:
                 conn.execute("DELETE FROM subscriber_editions WHERE subscriber_id = ? AND edition_id = ?", (subscriber_id, ids[slug]))
     consent(repo, subscriber_id, wanted, source)
-    revoke(repo, subscriber_id, [s for s in EDITIONS if s not in wanted])
+    revoke(repo, subscriber_id, [s for s in among if s not in wanted])
 
 
 def blank_reader(**over) -> dict:

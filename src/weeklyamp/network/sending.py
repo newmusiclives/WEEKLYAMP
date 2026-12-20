@@ -304,6 +304,10 @@ def candidates(repo, issue: dict, now: Optional[datetime] = None) -> list[dict]:
         return [pool.hydrate({**r, "status": "live", "expiry": "", "core_pick": 1}) for r in found
                 if r["status"] in ("approved", "live", "expired")]
     # A show that will be over by the time the issue goes out is no use to it.
+    if ed.brand == "general":
+        # The editor's picks for its readers (actions too), businesses' approved offers, and shows: the mixer keeps the nearby ones.
+        return [i for i in pool.live_items(repo, now) if (not i["expiry"] or i["expiry"] > issue["issue_date"]) and (
+            i["type"] == "show" or (ed.audience & set(i["audience_list"]) and (i["core_pick"] or i["type"] == "offer")))]
     return [i for i in pool.live_items(repo, now) if i["core_pick"] and (not i["expiry"] or i["expiry"] > issue["issue_date"]) and (
         i["type"] == "action" if ed.slug == "artist" else ed.audience & set(i["audience_list"]) and i["type"] != "action")]
 
@@ -311,6 +315,8 @@ def candidates(repo, issue: dict, now: Optional[datetime] = None) -> list[dict]:
 def web_issue(repo, config, issue: dict, city: str = "", now: Optional[datetime] = None) -> Optional[dict]:
     """The issue as a reader with no history gets it: the archive and previews."""
     ed, settings, on = EDITIONS[issue["edition"]], get_settings(repo), flags(repo)
+    if not city and ed.brand == "general":
+        city = settings["sample_town"]           # a General DISPATCH web copy is written for one town
     live = bool(city) and bool(one(repo, "SELECT id FROM city_records WHERE slug = ? AND state = 'live'", (city,)))
     reader = rd.blank_reader(city=city, city_live=live, home_edition=ed.slug, editions=[ed.slug], venue_name=settings["sample_venue"])
     at = datetime.fromisoformat(issue["issue_date"]).replace(hour=ed.hour, tzinfo=reader["tz"])
@@ -355,7 +361,8 @@ def daily(repo, config, now: Optional[datetime] = None) -> dict:
     pool.expire_old(repo, now)
     out["readers"] = rd.refresh_engagement(repo, now)
     tomorrow = (now + timedelta(days=1)).date()
-    for ed in EDITIONS.values():
+    from weeklyamp.network.editions import visible
+    for ed in visible(repo).values():
         if ed.weekday == tomorrow.weekday() and not one(
                 repo, "SELECT id FROM network_issues WHERE edition = ? AND issue_date = ? AND status = 'approved'", (ed.slug, tomorrow.isoformat())):
             repo.create_notification(f"{ed.name} isn't signed", f"It goes out {tomorrow:%A} and won't send until someone approves it.",

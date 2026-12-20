@@ -41,6 +41,11 @@
                     <span class="icon">&#9881;</span> Network
                 </a>
                 {% endif %}
+                {% if ff("general_dispatch") %}
+                <a href="/admin/network/general" class="{% block nav_general %}{% endblock %}">
+                    <span class="icon">&#128240;</span> General DISPATCH
+                </a>
+                {% endif %}
 
                 <details class="nav-group" data-group="content">
                 <summary class="nav-section-label">Content</summary>
