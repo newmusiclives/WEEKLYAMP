@@ -47,7 +47,8 @@ def repo(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def cfg():
+def cfg(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")      # blank, so .env can't fill it in and tests never call the real AI
     return load_config()
 
 
@@ -60,6 +61,7 @@ def on(repo, *flags):
 @pytest.fixture
 def admin(repo, monkeypatch):
     monkeypatch.setenv("WEEKLYAMP_SECRET_KEY", "k" * 40)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")      # blank, so .env can't fill it in and tests never call the real AI
     from weeklyamp.web import security
     from weeklyamp.web.app import create_app
     from weeklyamp.web.routes import network_admin, network_extras
@@ -68,6 +70,7 @@ def admin(repo, monkeypatch):
     for mod in (security, network_admin, network_extras):
         monkeypatch.setattr(mod, "get_actor", lambda request: OWNER)
     c = TestClient(create_app(), follow_redirects=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")      # the app reads .env, which can put a real AI key back
     c.cookies.set("_csrf", "tok")
     return c
 
