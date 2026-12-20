@@ -466,6 +466,8 @@ async def save_me(request: Request, token: str):
         rd.set_editions(repo, r["id"], wanted)
     city = pool.slugify(str(form.get("city") or ""))
     cap = str(form.get("cap") or "3")
+    if "venue_name" in form:
+        rd.save_profile(repo, r["id"], venue_name=" ".join(str(form["venue_name"]).split())[:80])
     rd.save_profile(repo, r["id"], city=city, home_edition=home_ed if home_ed in wanted else (wanted or [r["home_edition"] or "magazine"])[0],
                     weekly_cap=min(7, max(1, int(cap) if cap.isdigit() else 3)),
                     quiet_days=",".join(d for d in form.getlist("quiet") if d in "0123456" and len(d) == 1))

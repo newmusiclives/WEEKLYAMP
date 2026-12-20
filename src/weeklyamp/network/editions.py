@@ -44,10 +44,10 @@ EDITIONS: dict[str, Edition] = {e.slug: e for e in (
             "Artists", 6, 18, 5, frozenset({"artist"}), 1, "#BFE8D2", "#15140F"),
     Edition("industry", "Industry Brief",
             "Who's drawing, who's breaking and who's booking.",
-            "Bookers, managers and labels", 1, 7, 6, frozenset({"industry"}), 1, "#D4F23F", "#15140F"),
+            "Bookers, managers and labels", 1, 7, 10, frozenset({"industry"}), 1, "#D4F23F", "#15140F"),
     Edition("venue", "Venue Edition",
             "Booking, door deals, production, licensing and filling the room.",
-            "People who run venues", 1, 9, 6, frozenset({"venue"}), 1, "#5AA9FF", "#15140F"),
+            "People who run venues", 1, 9, 10, frozenset({"venue"}), 1, "#5AA9FF", "#15140F"),
 )}
 
 GENRES = ("Americana", "Blues", "Classical", "Country", "Electronic", "Folk", "Funk", "Gospel",
@@ -65,6 +65,7 @@ DEFAULTS: dict = {
     "daily_send_limit": 0,          # 0 = no limit; set it while the domain warms up
     "spot_check_every": 10,
     "editor_name": "Paul Saunders",
+    "sample_venue": "",             # the venue named on web copies of the Venue Edition
     "paused_all": False, "paused_editions": [], "paused_cities": [],
     "limits": {},                   # edition slug -> item limit override
 }

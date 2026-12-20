@@ -283,7 +283,7 @@ def _edited_line(sec: dict) -> str:
     if sec.get("original") and sec.get("created_by"):
         bits.append(f"Written by {_e(sec['created_by'])}")
     if sec.get("edited_by"):
-        bits.append(f"last edited by {_e(sec['edited_by'])}, {_e((sec.get('edited_at') or '')[:16].replace('T', ' '))} UTC")
+        bits.append(f"last edited by {_e(sec['edited_by'])}, {_e(str(sec.get('edited_at') or '')[:16].replace('T', ' '))} UTC")
     if not bits:
         return ""
     line = "; ".join(bits)
@@ -377,7 +377,7 @@ def _render_issue(request: Request, issue_id: int, message: str = "", error: str
     if issue.get("beehiiv_post_id"):
         link = f' &middot; <a href="{_e(issue["beehiiv_url"])}" target="_blank">open</a>' if issue.get("beehiiv_url") else ""
         beehiiv_line = (f'<p class="text-muted" style="font-size:13px;margin:6px 0 0;">Beehiiv draft created '
-                        f'{_e(issue["beehiiv_pushed_at"][:16])} (post {_e(issue["beehiiv_post_id"])}){link}</p>')
+                        f'{_e(str(issue["beehiiv_pushed_at"])[:16])} (post {_e(issue["beehiiv_post_id"])}){link}</p>')
 
     kind = amp.issue_kind(issue)
     sec_cards = []

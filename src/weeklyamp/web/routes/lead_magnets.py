@@ -37,7 +37,7 @@ async def magnet_landing(slug: str):
     """Public: individual lead magnet landing page."""
     mgr, repo = _get_manager()
     magnet = mgr.get_magnet_by_slug(slug)
-    if not magnet:
+    if not magnet or not magnet.get("file_url"):
         return HTMLResponse("Not found", status_code=404)
 
     editions = repo.get_editions(active_only=True)

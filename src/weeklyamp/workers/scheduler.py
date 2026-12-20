@@ -207,7 +207,7 @@ def _marketing_prospect_scan():
         agent_row = repo.get_agent_by_type("marketing")
         if not agent_row:
             return
-        agent = MarketingAgent(repo, cfg, agent_row)
+        agent = MarketingAgent(repo, cfg, agent_row["id"])
         task_id = repo.create_agent_task(agent_row["id"], "identify_prospects")
         agent.execute(task_id)
         logger.info("marketing_prospect_scan completed")
@@ -227,7 +227,7 @@ def _marketing_outreach():
         agent_row = repo.get_agent_by_type("marketing")
         if not agent_row:
             return
-        agent = MarketingAgent(repo, cfg, agent_row)
+        agent = MarketingAgent(repo, cfg, agent_row["id"])
         task_id = repo.create_agent_task(agent_row["id"], "draft_outreach_batch")
         agent.execute(task_id)
         logger.info("marketing_outreach completed")
@@ -247,7 +247,7 @@ def _marketing_social():
         agent_row = repo.get_agent_by_type("marketing")
         if not agent_row:
             return
-        agent = MarketingAgent(repo, cfg, agent_row)
+        agent = MarketingAgent(repo, cfg, agent_row["id"])
         task_id = repo.create_agent_task(agent_row["id"], "draft_social_batch")
         agent.execute(task_id)
         logger.info("marketing_social completed")
@@ -267,7 +267,7 @@ def _marketing_retention():
         agent_row = repo.get_agent_by_type("marketing")
         if not agent_row:
             return
-        agent = MarketingAgent(repo, cfg, agent_row)
+        agent = MarketingAgent(repo, cfg, agent_row["id"])
         task_id = repo.create_agent_task(agent_row["id"], "identify_at_risk")
         agent.execute(task_id)
         # If at-risk found, draft win-backs
@@ -290,7 +290,7 @@ def _marketing_weekly_report():
         agent_row = repo.get_agent_by_type("marketing")
         if not agent_row:
             return
-        agent = MarketingAgent(repo, cfg, agent_row)
+        agent = MarketingAgent(repo, cfg, agent_row["id"])
         task_id = repo.create_agent_task(agent_row["id"], "weekly_marketing_report")
         agent.execute(task_id)
         logger.info("marketing_weekly_report completed")

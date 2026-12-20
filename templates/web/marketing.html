@@ -84,7 +84,7 @@
                         <span class="badge {% if c.status == 'active' %}badge-success{% elif c.status == 'draft' %}badge-secondary{% elif c.status == 'completed' %}badge-info{% elif c.status == 'paused' %}badge-warning{% else %}badge-default{% endif %}">{{ c.status }}</span>
                     </td>
                     <td>{{ c.goal_description[:40] if c.goal_description else '-' }}{% if c.goal_target %} ({{ c.goal_achieved }}/{{ c.goal_target }}){% endif %}</td>
-                    <td>{{ c.created_at[:10] if c.created_at else '' }}</td>
+                    <td>{{ ((c.created_at or '')|string)[:10] if c.created_at else '' }}</td>
                 </tr>
             {% endfor %}
             </tbody>

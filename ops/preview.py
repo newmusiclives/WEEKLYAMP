@@ -30,9 +30,10 @@ for key in ("DATABASE_URL", "WEEKLYAMP_DATABASE_URL", "WEEKLYAMP_SMTP_HOST", "GH
 os.environ |= {"WEEKLYAMP_DB_PATH": str(DB), "WEEKLYAMP_DB_BACKEND": "sqlite", "WEEKLYAMP_COMING_SOON": "false", "WEEKLYAMP_WORKERS_ENABLED": "false",
                "WEEKLYAMP_SITE_DOMAIN": f"http://127.0.0.1:{PORT}", "WEEKLYAMP_SECRET_KEY": "preview-only-" + "x" * 40}
 
+from weeklyamp.content.daily_action import build_daily_action         # noqa: E402
 from weeklyamp.core import feature_flags as ff                       # noqa: E402
 from weeklyamp.core.config import load_config                        # noqa: E402
-from weeklyamp.core.database import init_database, seed_editions     # noqa: E402
+from weeklyamp.core.database import init_database, seed_daily_actions, seed_editions     # noqa: E402
 from weeklyamp.db.repository import Repository                       # noqa: E402
 from weeklyamp.network import cities, pool, readers as rd, sending, sponsors       # noqa: E402
 from weeklyamp.network.editions import EDITIONS, ensure_editions, one, rows, run   # noqa: E402
@@ -45,7 +46,8 @@ FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_le
 CONTENT = ROOT / "ops" / "preview_content"
 # The newest core pick wins a tie, so each line runs from first choice to last.
 STORIES = ("cash", "streamed", "easy-to-keep", "made-to-stick", "tomorrow", "sugar-lime-blue", "sufjan", "kings-of-leon", "wu-tang", "resale", "ai-remix",
-           "tucson-rooms", "tucson-festivals", "distrokid", "suno", "free-slot", "noise", "survey", "umg", "spotify-q3", "drusky", "roadmap", "portland",
+           "tucson-rooms", "tucson-festivals", "pollstar", "distrokid", "livenation", "suno", "free-slot", "noise", "door", "fees", "survey", "pulse", "royalty", "licensing", "umg",
+           "spotify-q3", "drusky", "roadmap", "portland",
            "a-search", "a-one-name", "a-thank", "a-stage", "a-qr", "b-number", "b-straw", "b-chord", "b-profile", "b-ten")
 DICE, RIALTO, FOX = "https://link.dice.fm/", "https://www.rialtotheatre.com/tm-event/", "https://foxtucson.com/event/"
 # (when, title, artist, room, genre, price, tickets, what it is)
@@ -124,7 +126,7 @@ def build(repo, config):
         body="Hello from the van.\n\nThe new single is called \"Borrowed Coats.\" We recorded it in one room over two nights, all of us playing at once, and kept the take where the chair creaks.\n\n"
              "It started as a joke about the coat rack at our first regular gig. By the second verse it wasn't a joke. It's about the people who lend you things when you can't give anything back.\n\n"
              "## What we'd love from you\n\n- Play it once, all the way through, with the lights off.\n- Tell one person who'd like it.\n- Come and say hello at the show. We remember names.\n\nThank you for reading these. We write them ourselves.")
-    run(repo, "UPDATE pool_items SET created_at = '2026-11-01 09:00:00' WHERE title LIKE 'The Paper Lanterns have%'")      # below the real stories
+    run(repo, "UPDATE pool_items SET created_at = '2026-11-01 09:00:00' WHERE title LIKE ?", ("The Paper Lanterns have%",))      # below the real stories
     for days, title in ((6, "The Paper Lanterns play Half Moon Hall"), (13, "Open mic at Half Moon Hall"), (20, "Songwriters in the round")):
         add(type="show", title=title, artist_names=BAND if days == 6 else "", venue_name=HALL, genres="Folk", event_start=f"{TODAY + timedelta(days=days)}T19:30", price="$10", audience="fan",
             summary_short="A sample listing. The band and the room are invented.", links={"tickets": "https://example.com/tickets"}, city="sampleville", scope="local")
@@ -144,7 +146,7 @@ def build(repo, config):
     run(repo, q, ("poll", "What gets you out on a weeknight?", '["An early finish", "A cheap ticket", "A friend asking"]', -1, "", "magazine", "closed"))
 
     from weeklyamp.network.editions import save_settings
-    save_settings(repo, {"limits": {"magazine": 8, "venue": 5}})     # five of the Magazine's stories are long reads
+    save_settings(repo, {"sample_venue": "The Sandia Bar, Corrales", "limits": {"magazine": 8}})     # five of the Magazine's stories are long reads
 
     random.seed(7)
     band, hall = pool.slugify(BAND), pool.slugify(HALL)
@@ -176,8 +178,8 @@ def build(repo, config):
         "magazine": ("Hello, I'm Johnny Cash", "Streams prove a song was played. They don't prove anyone will think of you tomorrow.\n\nSo this week is about being remembered. We start with the man who told every room his name, long after every room knew it. Then we get practical: a seven-day plan, a test you can run with ten friends, and one book worth your pencil.\n\nIf you only do one thing this week: at your next show, talk to one person you don't know. Ask their name. Tell them yours. Write it down before you pack up."),
         "fan": ("Ryanhood come home, and a Christmas mariachi", "It's the last weekend before Christmas, and downtown Tucson has a show for everybody you're related to. Here's who's playing, one band you may not know yet, and a few things to read while the oven's on."),
         "artist": ("Five things, about an hour and a half", "This week is for being found. Start by looking yourself up, finish by giving people somewhere to leave their name. In between, thank three of the ones who already did. None of it costs anything."),
-        "industry": ("DistroKid answers Universal", "Two court files moved this month, and both will reach people who aren't named in them. After those: what 77 independent rooms want from agents, and how to read two big sets of results. Every figure has its source underneath."),
-        "venue": ("Does free music pay? And 55 decibels at the fence", "Two questions every small room gets sooner or later: is the free afternoon slot worth it, and how loud is too loud? A village in New Mexico has just put a number on the second one. Also: four ideas from a promoter with 500 shows a year, and what independent rooms told agents they need.")}
+        "industry": ("$10 billion at the top, 258 tickets at the bottom", "Pollstar's year-end numbers are the biggest ever. They also show how little of that reached the smallest rooms. This week we read them alongside two lawsuits, a monopoly verdict still waiting for its remedy, and two sets of results.\n\nThere's also something to fix before January 1: the rate you pay songwriters on records goes up. Every figure has its source underneath."),
+        "venue": ("The Sandia Bar, and 55 decibels at the fence", "This week starts in Corrales. The Sandia Bar has free live music every Saturday and Sunday afternoon, and the village council is deciding how loud that can be. We look at whether the slot pays, then at what the draft says and how to measure your own patio before anybody else does.\n\nAfter that: one show worked out under three deals, the price on your poster, the license letter, and what to do when people buy their tickets later than they used to.")}
     later = {"magazine": "Next week's Magazine (draft)", "fan": "Christmas weekend in Tucson", "artist": "Next week's five (draft)", "industry": "Next week's Brief (draft)", "venue": "Next week's Venue Edition (draft)"}
     for e in EDITIONS.values():
         for week in (0, 7):
@@ -246,6 +248,9 @@ if __name__ == "__main__":
         r = Repository(str(DB))
         ensure_editions(r)
         build(r, cfg)
+        seed_daily_actions(str(DB))
+        for n in range(8):
+            build_daily_action(r, cfg, TODAY + timedelta(days=n))
     print(f"http://127.0.0.1:{PORT}")
     if "--build-only" not in sys.argv:
         serve(cfg)

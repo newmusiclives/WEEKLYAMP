@@ -504,6 +504,7 @@ async def settings_save(request: Request):
             changes[k] = int(v)
         elif isinstance(default, str):
             changes[k] = v[:80]
+    changes["sample_venue"] = " ".join(str(form.get("sample_venue") or "").split())[:80]
     changes["limits"] = {e.slug: int(form[f"limit_{e.slug}"]) for e in EDITIONS.values()
                          if str(form.get(f"limit_{e.slug}") or "").isdigit() and 0 < int(form[f"limit_{e.slug}"]) <= 30}
     changes["default_cap"] = min(7, max(1, changes.get("default_cap", 3)))

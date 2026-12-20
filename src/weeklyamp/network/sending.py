@@ -312,7 +312,7 @@ def web_issue(repo, config, issue: dict, city: str = "", now: Optional[datetime]
     """The issue as a reader with no history gets it: the archive and previews."""
     ed, settings, on = EDITIONS[issue["edition"]], get_settings(repo), flags(repo)
     live = bool(city) and bool(one(repo, "SELECT id FROM city_records WHERE slug = ? AND state = 'live'", (city,)))
-    reader = rd.blank_reader(city=city, city_live=live, home_edition=ed.slug, editions=[ed.slug])
+    reader = rd.blank_reader(city=city, city_live=live, home_edition=ed.slug, editions=[ed.slug], venue_name=settings["sample_venue"])
     at = datetime.fromisoformat(issue["issue_date"]).replace(hour=ed.hour, tzinfo=reader["tz"])
     slot = Slot(f"{ed.slug}:{issue['issue_date']}", ed.slug, at, item_limit(ed, settings), HOME, lead=issue["lead_item_id"] or 0)
     sends = plan(reader, candidates(repo, issue, now), [slot], {**settings, "paid_on": False}).sends

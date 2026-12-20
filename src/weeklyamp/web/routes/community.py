@@ -9,6 +9,14 @@ from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
 
+
+def _is_subscriber(repo, subscriber_id: int) -> bool:
+    conn = repo._conn()
+    try:
+        return conn.execute("SELECT 1 AS yes FROM subscribers WHERE id = ?", (subscriber_id,)).fetchone() is not None
+    finally:
+        conn.close()
+
 EDITION_LABELS = {"fan": "Fan Edition", "artist": "Artist Edition", "industry": "Industry Edition"}
 
 
@@ -53,6 +61,8 @@ async def create_thread(category_slug: str, request: Request, title: str = Form(
     category = repo.get_forum_category_by_slug(category_slug)
     if not category:
         return HTMLResponse("Category not found", status_code=404)
+    if not _is_subscriber(repo, subscriber_id):
+        return HTMLResponse('<div class="alert alert-error">Only subscribers can post, and sign-in for readers isn\'t open yet.</div>')
     thread_id = repo.create_forum_thread(category["id"], subscriber_id, title, content)
     return HTMLResponse(f'<div class="alert alert-success">Thread created! <a href="/community/{category_slug}/{thread_id}">View thread</a></div>')
 
@@ -60,5 +70,7 @@ async def create_thread(category_slug: str, request: Request, title: str = Form(
 @router.post("/community/{category_slug}/{thread_id}/reply", response_class=HTMLResponse)
 async def post_reply(category_slug: str, thread_id: int, request: Request, content: str = Form(...), subscriber_id: int = Form(0)):
     repo = get_repo()
+    if not _is_subscriber(repo, subscriber_id):
+        return HTMLResponse('<div class="alert alert-error">Only subscribers can post, and sign-in for readers isn\'t open yet.</div>')
     repo.create_forum_reply(thread_id, subscriber_id, content)
     return HTMLResponse('<div class="alert alert-success">Reply posted!</div>')

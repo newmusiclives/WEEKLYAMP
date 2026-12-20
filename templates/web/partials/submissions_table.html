@@ -23,7 +23,7 @@
                 <td>{{ sub.submission_type|replace('_', ' ')|title }}</td>
                 <td>{{ sub.intake_method }}</td>
                 <td><span class="badge badge-{{ sub.review_state }}">{{ sub.review_state }}</span></td>
-                <td style="color: var(--text-dim);">{{ sub.created_at[:10] if sub.created_at else '—' }}</td>
+                <td style="color: var(--text-dim);">{{ ((sub.created_at or '')|string)[:10] if sub.created_at else '—' }}</td>
                 <td><a href="/submissions/{{ sub.id }}" class="btn btn-ghost btn-sm">View</a></td>
             </tr>
             {% endfor %}

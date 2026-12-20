@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timedelta
 from html import escape
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -34,7 +35,7 @@ from weeklyamp.content.daily_action import (
     stop_for_subscriber,
     streak_for_subscriber,
 )
-from weeklyamp.web.deps import get_config, get_repo
+from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.sanitize import sanitize_html
 from weeklyamp.web.security import is_authenticated
 
@@ -255,7 +256,7 @@ def _render_admin(request, repo, config, message: str = "", error: str = "") -> 
 
     bank_rows = "".join(
         f"<span style='display:inline-block;margin:0 12px 8px 0;font-size:13px;color:#6b7280;'>"
-        f"<strong style='color:#1a1a1a;'>{meta['name']}</strong> &middot; {bank_by_pillar.get(slug, 0)} actions</span>"
+        f"<strong>{meta['name']}</strong> &middot; {bank_by_pillar.get(slug, 0)} actions</span>"
         for slug, meta in PILLARS.items()
     )
 
@@ -274,25 +275,18 @@ def _render_admin(request, repo, config, message: str = "", error: str = "") -> 
         "but nothing will send.</div>"
     )
 
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Single Daily Action &mdash; Admin</title></head>
-<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
-             background:#f9fafb;margin:0;padding:32px 20px;color:#1a1a1a;">
-<div style="max-width:1000px;margin:0 auto;">
-  <a href="/dashboard" style="color:#6b7280;text-decoration:none;font-size:14px;">&larr; Dashboard</a>
-  <h1 style="font-size:26px;margin:12px 0 6px;">TrueFans Single Daily Action</h1>
-  <p style="color:#6b7280;font-size:14px;margin:0 0 24px;">
+    return render("admin_daily_action.html", body=f"""
+  <p class="subtitle" style="margin-bottom:24px;">
     One action per day, an add-on to the Artist Edition. Goes out from {da.send_hour}:00 and stops
     at {da.deliver_by_hour}:00 in each reader's own time zone. Only approved actions send.</p>
   {banner}{enabled_note}
 
-  <div style="background:#fff;border-radius:8px;padding:20px;margin-bottom:24px;">
+  <div style="background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:20px;overflow-x:auto;margin-bottom:24px;">
     <h2 style="font-size:16px;margin:0 0 12px;">Action bank</h2>
     <div>{bank_rows}</div>
   </div>
 
-  <div style="background:#fff;border-radius:8px;padding:20px;margin-bottom:24px;">
+  <div style="background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:20px;overflow-x:auto;margin-bottom:24px;">
     <h2 style="font-size:16px;margin:0 0 12px;">Next 8 days</h2>
     <table style="width:100%;border-collapse:collapse;font-size:14px;">{upcoming_rows}</table>
     <form method="post" action="/admin/daily-action/approve-all" style="margin-top:16px;float:right;">
@@ -305,7 +299,7 @@ def _render_admin(request, repo, config, message: str = "", error: str = "") -> 
     </form>
   </div>
 
-  <div style="background:#fff;border-radius:8px;padding:20px;">
+  <div style="background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:8px;padding:20px;overflow-x:auto;">
     <h2 style="font-size:16px;margin:0 0 12px;">Recent</h2>
     <table style="width:100%;border-collapse:collapse;font-size:14px;">
       <tr style="text-align:left;color:#6b7280;font-size:12px;text-transform:uppercase;">
@@ -317,8 +311,7 @@ def _render_admin(request, repo, config, message: str = "", error: str = "") -> 
       </tr>
       {"".join(rows) or "<tr><td style='padding:16px;color:#9ca3af;' colspan='7'>Nothing built yet.</td></tr>"}
     </table>
-  </div>
-</div></body></html>"""
+  </div>""")
 
 
 @admin_router.get("/daily-action", response_class=HTMLResponse)
@@ -326,7 +319,19 @@ async def admin_daily_action(request: Request) -> Response:
     redirect = _require_admin(request)
     if redirect is not None:
         return redirect
-    return HTMLResponse(_render_admin(request, get_repo(), get_config()))
+    q = request.query_params
+    return HTMLResponse(_render_admin(request, get_repo(), get_config(), message=q.get("msg", "")[:200], error=q.get("err", "")[:200]))
+
+
+def _back(message: str = "", error: str = "") -> Response:
+    """Return to the page itself, so a reload or a bookmark still works."""
+    return RedirectResponse("/admin/daily-action?" + urlencode({k: v for k, v in (("msg", message), ("err", error)) if v}), status_code=303)
+
+
+@admin_router.get("/daily-action/{step}")
+async def admin_step_reloaded(step: str) -> Response:
+    """Old tabs still sit on /build and /approve, which only take a button press."""
+    return RedirectResponse("/admin/daily-action", status_code=303)
 
 
 @admin_router.post("/daily-action/build")
@@ -346,9 +351,7 @@ async def admin_build(request: Request) -> Response:
             continue
         if build_daily_action(repo, config, target):
             built += 1
-    return HTMLResponse(
-        _render_admin(request, repo, config, message=f"Built {built} draft(s).")
-    )
+    return _back(message=f"Built {built} draft(s).")
 
 
 @admin_router.post("/daily-action/approve")
@@ -358,7 +361,7 @@ async def admin_approve(request: Request, issue_id: int = Form(...)) -> Response
         return redirect
     repo, config = get_repo(), get_config()
     set_status(repo, issue_id, "approved")
-    return HTMLResponse(_render_admin(request, repo, config, message="Approved."))
+    return _back(message="Approved.")
 
 
 @admin_router.post("/daily-action/approve-all")
@@ -373,9 +376,7 @@ async def admin_approve_all(request: Request) -> Response:
               if i["status"] == "draft" and str(i["action_date"]) >= today]
     for issue in drafts:
         set_status(repo, issue["id"], "approved")
-    return HTMLResponse(
-        _render_admin(request, repo, config, message=f"Approved {len(drafts)} draft(s).")
-    )
+    return _back(message=f"Approved {len(drafts)} draft(s).")
 
 
 @admin_router.post("/daily-action/regenerate")
@@ -388,11 +389,9 @@ async def admin_regenerate(request: Request, action_date: str = Form(...)) -> Re
     target = _parse_date(action_date)
     existing = get_issue_for_date(repo, target)
     if existing and has_gone_out(existing):
-        return HTMLResponse(
-            _render_admin(request, repo, config, error="That action has already been sent.")
-        )
+        return _back(error="That action has already been sent.")
     build_daily_action(repo, config, target, force=True)
-    return HTMLResponse(_render_admin(request, repo, config, message="Regenerated."))
+    return _back(message="Regenerated.")
 
 
 @admin_router.post("/daily-action/send")
@@ -405,12 +404,8 @@ async def admin_send(request: Request, action_date: str = Form("")) -> Response:
     target = _parse_date(action_date) if action_date else date.today()
     result = send_daily_action(repo, config, target)
     if result.get("skipped"):
-        return HTMLResponse(
-            _render_admin(request, repo, config, error=f"Not sent: {result['skipped']}")
-        )
-    return HTMLResponse(
-        _render_admin(request, repo, config, message=f"Sent to {result.get('sent', 0)} subscriber(s).")
-    )
+        return _back(error=f"Not sent: {result['skipped']}")
+    return _back(message=f"Sent to {result.get('sent', 0)} subscriber(s).")
 
 
 @admin_router.get("/daily-action/preview/{issue_id}", response_class=HTMLResponse)
@@ -427,5 +422,5 @@ async def admin_preview(issue_id: int, request: Request) -> Response:
     finally:
         conn.close()
     if not row:
-        return HTMLResponse("<p>Not found.</p>", status_code=404)
+        return _back(error="That draft no longer exists. Build missing drafts to make new ones.")
     return HTMLResponse(dict(row)["html_content"])

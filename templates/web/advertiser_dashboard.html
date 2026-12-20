@@ -28,24 +28,16 @@
                     <td>${{ config.sponsor_portal.base_cpm }}</td>
                 </tr>
                 <tr>
-                    <td>Top Position Multiplier</td>
-                    <td>{{ config.sponsor_portal.position_multipliers.get("top", 1.5) }}x</td>
-                </tr>
-                <tr>
-                    <td>Mid Position Multiplier</td>
-                    <td>{{ config.sponsor_portal.position_multipliers.get("mid", 1.0) }}x</td>
-                </tr>
-                <tr>
-                    <td>Bottom Position Multiplier</td>
-                    <td>{{ config.sponsor_portal.position_multipliers.get("bottom", 0.75) }}x</td>
+                    <td>Top position</td>
+                    <td>{{ config.sponsor_portal.premium_position_multiplier }}x</td>
                 </tr>
                 <tr>
                     <td>Weekly Discount</td>
-                    <td>{{ (config.sponsor_portal.discounts.get("weekly", 0.1) * 100)|int }}%</td>
+                    <td>{{ ((1 - config.sponsor_portal.weekly_discount) * 100)|round|int }}%</td>
                 </tr>
                 <tr>
                     <td>Monthly Discount</td>
-                    <td>{{ (config.sponsor_portal.discounts.get("monthly", 0.2) * 100)|int }}%</td>
+                    <td>{{ ((1 - config.sponsor_portal.monthly_discount) * 100)|round|int }}%</td>
                 </tr>
             </tbody>
         </table>

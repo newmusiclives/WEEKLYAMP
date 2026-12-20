@@ -57,7 +57,7 @@
                 </div>
                 <div>
                     <strong>Created</strong><br>
-                    <span style="color:var(--text-dim)">{{ template.created_at[:10] if template.created_at else 'N/A' }}</span>
+                    <span style="color:var(--text-dim)">{{ ((template.created_at or '')|string)[:10] if template.created_at else 'N/A' }}</span>
                 </div>
             </div>
         </div>

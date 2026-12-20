@@ -34,7 +34,7 @@
             <td>{{ p.placement_type or 'newsletter' }}</td>
             <td>{{ p.click_count or 0 }}</td>
             <td><span class="badge badge-{% if p.is_active %}success{% else %}muted{% endif %}">{{ 'active' if p.is_active else 'inactive' }}</span></td>
-            <td>{{ p.created_at[:10] if p.created_at else '—' }}</td>
+            <td>{{ ((p.created_at or '')|string)[:10] if p.created_at else '—' }}</td>
         </tr>
         {% endfor %}
         </tbody>

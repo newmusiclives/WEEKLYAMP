@@ -50,7 +50,7 @@ class LeadMagnetManager:
 
     def get_active_magnets(self, edition_slug: str = "") -> list[dict]:
         """List active lead magnets, optionally filtered by edition."""
-        magnets = self.repo.get_lead_magnets(active_only=True)
+        magnets = [m for m in self.repo.get_lead_magnets(active_only=True) if m.get("file_url")]     # nothing to download, nothing to offer
         if edition_slug:
             magnets = [m for m in magnets if m.get("edition_slug") == edition_slug]
         return magnets
@@ -64,12 +64,12 @@ class LeadMagnetManager:
         return self.repo.get_lead_magnet(slug)
 
     def record_download(self, slug: str, email: str) -> Optional[str]:
-        """Record a download, auto-subscribe the user if not subscribed.
+        """Record a download. Joining a list is a separate, ticked choice.
 
-        Returns the file_url on success, None if magnet not found.
+        Returns the file_url, or None when there is no such guide or no file yet.
         """
         magnet = self.get_magnet_by_slug(slug)
-        if not magnet:
+        if not magnet or not magnet.get("file_url"):
             return None
 
         # Record download via repo
@@ -77,17 +77,5 @@ class LeadMagnetManager:
             lead_magnet_id=magnet["id"],
             email=email,
         )
-
-        # Auto-subscribe if not already subscribed
-        edition_slug = magnet.get("edition_slug", "")
-        if edition_slug:
-            try:
-                self.repo.subscribe_to_editions(
-                    email=email,
-                    edition_slugs=[edition_slug],
-                    source_channel="lead_magnet",
-                )
-            except Exception:
-                pass  # Best-effort subscribe
 
         return magnet["file_url"]

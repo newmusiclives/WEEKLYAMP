@@ -57,7 +57,16 @@ Chosen while building (change any of these):
 
 Server settings still empty: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `DISPATCH_HOOK_SECRET`, and the email settings the Network page lists.
 
-Not built: breaking alerts (decision 8), the Magazine's lead magnet and the words of its welcome series, and sponsors' weekly reports by email (each sponsor has a live page instead).
+Not built yet, checked against BUILD.md on December 20, 2026:
+
+- Breaking alerts (decision 8).
+- What the paid tiers promise: presale codes, the guest-list draw, voice notes, draw data and early access to Who's Booking. Checkout, ad-free issues and the 92/8 split are built. Keep `paid_front_row` and `paid_industry_pro` off until the rest exists.
+- A free guide for each edition, and the words of each welcome series. The screens for both are there.
+- Sponsors' weekly reports and artists' and venues' monthly reports by email. Each has a live page instead.
+- A check for broken links and missing images before a send, and a test list. One test email at a time works.
+- Alerts by email and text. Failures show in the admin's notifications only. Nothing pauses by itself when complaints rise, and there is no warning at 80% of the AI budget.
+- Reuse beyond the social post: video scripts, quote cards, RADIO segments, podcast and book collections.
+- The monthly prize draw for quiz streaks (the list of who qualifies is there), and printing readers' best replies.
 
 ## Full-length issues (December 20, 2026)
 
@@ -66,3 +75,18 @@ Not built: breaking alerts (decision 8), the Magazine's lead magnet and the word
 - A city reader's Magazine always keeps its lead story, and local items take their half of it, not all of it.
 - Reading time is worked out at 176 words a minute, without the source lists.
 - The preview's stories (`ops/preview_content/`) are real and sourced. Its Magazine is AMP Issue 173, which the build doc says can't be published as it is: it is there to show the length and the look.
+- Paul decided on December 20: This Weekend (about 3 minutes) and The Setlist (five actions) stay short. The Industry Brief and Venue Edition run to about 20 minutes, so each now takes up to 10 stories in place of the 6 in the build doc. It's a maximum, not a target: an issue with fewer good stories runs shorter.
+- Each venue sees its own name on the cover of its Venue Edition. The reader sets it in their preferences. Web copies name a venue only if one is set under Network, Settings. The preview uses the Sandia Bar, Corrales.
+
+## Admin check (December 20, 2026)
+
+Every admin page was opened and every visible button pressed on a copy, on both databases, with all flags on and all flags off. Fixed:
+
+- Ordinary admin forms were refused ("CSRF token mismatch") because only the live-update ones sent the security token. This had been so since February 16, 2026. It hit AI Staff, submissions, guests, trivia, contests, editor articles, the calendar, two-factor setup and the subscriber export.
+- Full Backup said it worked but saved nothing, and Export Content pointed nowhere. Both now download a file. Passwords and keys are left out of it.
+- Admin notifications never saved.
+- On Postgres: pages that show dates (Marketing, Submissions, Editor Articles and others), Send Times, and joining an artist's newsletter.
+- Five Marketing buttons, and the same five background jobs.
+- A new Postgres database was missing 48 tables, so a rebuild from nothing would have failed.
+- Free guides with no file asked for an email and then gave nothing. They are hidden until they have a file. Downloading one no longer signs anybody up unless they tick the box.
+- Migration v63 adds three columns: the venue's name, and two for notifications.

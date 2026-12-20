@@ -62,7 +62,7 @@
                     </td>
                     <td><span class="badge badge-{{ post.status }}">{{ post.status }}</span></td>
                     <td>{{ post.issue_id or '—' }}</td>
-                    <td style="color: var(--text-dim);">{{ post.created_at[:10] if post.created_at else '—' }}</td>
+                    <td style="color: var(--text-dim);">{{ ((post.created_at or '')|string)[:10] if post.created_at else '—' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

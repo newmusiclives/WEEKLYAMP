@@ -48,7 +48,7 @@
                     <td class="contrib-rate {% if c.approval_rate < 0.4 %}low{% elif c.approval_rate >= 0.7 %}high{% endif %}">
                         {{ "%.0f"|format(c.approval_rate * 100) }}%
                     </td>
-                    <td>{{ c.latest_at[:10] if c.latest_at else "" }}</td>
+                    <td>{{ ((c.latest_at or '')|string)[:10] if c.latest_at else "" }}</td>
                 </tr>
             {% else %}
                 <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-dim);">No contributors yet — submissions need an artist_email to accrue stats.</td></tr>

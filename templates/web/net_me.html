@@ -30,6 +30,7 @@
 <p class="fine muted">Your home edition always arrives. If you're over your weekly limit, the others fold into it.</p>
 <div class="grid-2"><label class="field">City<select class="form-input" name="city"><option value="{{ reader.city if reader.city not in cities|map(attribute='slug')|list else '' }}">{{ reader.city|replace('-',' ')|title if reader.city and reader.city not in cities|map(attribute='slug')|list else 'Not listed' }}</option>{% for c in cities %}<option value="{{ c.slug }}" {% if reader.city == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
 <label class="field">Most emails in a week<select class="form-input" name="cap">{% for n in range(1,8) %}<option {% if (reader.weekly_cap or 3) == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label></div>
+{% if 'venue' in mine %}<label class="field">Your venue and town, for the cover of your Venue Edition<input class="form-input" name="venue_name" maxlength="80" value="{{ reader.venue_name or '' }}" placeholder="The Blue Room, Tucson"></label>{% endif %}
 <fieldset class="net-days"><legend>No email on</legend>{% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<label><input type="checkbox" name="quiet" value="{{ loop.index0 }}" {% if loop.index0|string in (reader.quiet_days or '').split(',') %}checked{% endif %}><span>{{ d }}</span></label>{% endfor %}</fieldset>
 <button class="btn primary" name="do" value="save">Save</button></form>
 

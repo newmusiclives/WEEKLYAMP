@@ -277,3 +277,14 @@ def test_approve_all_covers_the_week(client, repo):
         r = client.post(f"/admin/daily-action/{step}", data={"csrf_token": "tok"})
         assert r.status_code == 200
     assert {i["status"] for i in da.list_issues(repo)} == {"approved"}
+
+
+def test_the_admin_page_survives_a_reload(client, repo):
+    client.cookies.set("_csrf", "tok")
+    r = client.post("/admin/daily-action/build", data={"csrf_token": "tok"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/admin/daily-action?")
+    assert client.get("/admin/daily-action/build").status_code == 200                  # an old tab on the form's address
+    first = da.list_issues(repo)[0]["id"]
+    shown = client.get(f"/admin/daily-action/preview/{first}", follow_redirects=False)
+    assert shown.status_code == 200 and "/daily/stop" in shown.text
+    assert "no longer exists" in client.get("/admin/daily-action/preview/99999").text

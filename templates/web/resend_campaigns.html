@@ -103,7 +103,7 @@
                             <span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:4px;font-size:0.8rem;font-weight:600">Cancelled</span>
                         {% endif %}
                     </td>
-                    <td style="white-space:nowrap">{{ c.created_at[:10] if c.created_at else '—' }}</td>
+                    <td style="white-space:nowrap">{{ ((c.created_at or '')|string)[:10] if c.created_at else '—' }}</td>
                     <td>
                         {% if c.status == 'pending' %}
                             <form hx-post="/admin/resend/cancel/{{ c.id }}" hx-target="#campaign-action-{{ c.id }}" hx-swap="innerHTML" hx-confirm="Cancel this resend campaign?" style="display:inline">

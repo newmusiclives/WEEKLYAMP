@@ -62,7 +62,7 @@ def revoke(repo, subscriber_id: int, lists: Optional[list[str]] = None) -> None:
 def save_profile(repo, subscriber_id: int, **changes) -> None:
     allowed = {"city", "home_edition", "quiet_days", "less_like", "signup_source", "source_ref", "last_open",
                "last_click", "winback_at", "upgrade_line_month", "weekly_cap", "paid_tier", "engagement_state",
-               "breaking_alerts", "unopened_streak", "referred_by"}
+               "breaking_alerts", "unopened_streak", "referred_by", "venue_name"}
     changes = {k: v for k, v in changes.items() if k in allowed}
     with repo_conn(repo) as conn:
         conn.execute("INSERT INTO reader_profiles (subscriber_id) VALUES (?) ON CONFLICT(subscriber_id) DO NOTHING",
@@ -136,14 +136,14 @@ def blank_reader(**over) -> dict:
             "city": "", "city_live": False, "home_edition": "magazine", "paid": False, "weekly_cap": 7, "quiet_days": set(),
             "less_like": set(), "engagement_state": "active", "follows": {k: set() for k in FOLLOWS}, "affinity": set(),
             "seen": set(), "teased": set(), "editions": ["magazine"], "consents": set(), "sends_this_week": 0,
-            "last_sent": None, "sent_slots": set(), "upgrade_line_month": "", **over}
+            "last_sent": None, "sent_slots": set(), "upgrade_line_month": "", "venue_name": "", **over}
 
 
 def by_token(repo, token: str) -> Optional[dict]:
     """The reader a personal link belongs to."""
     if not token or len(token) < 16:
         return None
-    return one(repo, "SELECT s.*, p.city, p.home_edition, p.quiet_days, p.weekly_cap, p.paid_tier, p.less_like, p.signup_source "
+    return one(repo, "SELECT s.*, p.city, p.home_edition, p.quiet_days, p.weekly_cap, p.paid_tier, p.less_like, p.signup_source, p.venue_name "
                      "FROM subscribers s LEFT JOIN reader_profiles p ON p.subscriber_id = s.id WHERE s.unsubscribe_token = ?", (token,))
 
 
@@ -165,7 +165,7 @@ def load_readers(repo, now: datetime, only: Optional[int] = None) -> list[dict]:
     where, params = ("AND s.id = ?", (only,)) if only else ("", ())
     base = rows(repo, f"""SELECT s.id, s.email, s.first_name, s.unsubscribe_token, s.ghl_contact_id, s.subscribed_at,
                                  pr.timezone, p.city, p.home_edition, p.quiet_days, p.less_like, p.weekly_cap, p.paid_tier,
-                                 p.engagement_state, p.upgrade_line_month, p.signup_source
+                                 p.engagement_state, p.upgrade_line_month, p.signup_source, p.venue_name
                           FROM subscribers s
                           LEFT JOIN reader_profiles p ON p.subscriber_id = s.id
                           LEFT JOIN subscriber_preferences pr ON pr.subscriber_id = s.id

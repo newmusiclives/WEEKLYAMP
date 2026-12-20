@@ -264,11 +264,30 @@ def test_same_day_editions_arrive_as_one_email(repo, cfg):
     on(repo, "new_schedule", "mixer")
     i, _ = rd.sign_up(repo, email="b@x.com", home="industry")
     rd.set_editions(repo, i, ["industry", "venue"])
-    stock(repo, 12)
+    stock(repo, 20)
     sign(repo, "industry", "venue")
     box = Outbox()
     week(repo, cfg, box)
     assert len(box.sent) == 1 and "Venue Edition" in box.sent[0][1]["html"] and "Industry Brief" in box.sent[0][1]["html"]
+
+
+def test_a_venue_sees_its_own_name_on_the_venue_edition(repo, cfg):
+    on(repo, "new_schedule", "mixer")
+    for email, venue in (("a@x.com", "The Sandia Bar, Corrales"), ("b@x.com", "<b>Sneaky</b>"), ("c@x.com", "")):
+        i, _ = rd.sign_up(repo, email=email, home="venue")
+        rd.save_profile(repo, i, venue_name=venue)
+    stock(repo, 12)
+    sign(repo, "venue", "magazine")
+    box = Outbox()
+    week(repo, cfg, box)
+    got = {e: [m["html"] for to, m in box.sent if to == e] for e in ("a@x.com", "b@x.com", "c@x.com")}
+    assert sum("Made for" in h and "The Sandia Bar, Corrales" in h for h in got["a@x.com"]) == 1      # not on the Magazine
+    assert not any("Sandia" in h for h in got["b@x.com"] + got["c@x.com"]) and not any("<b>Sneaky" in h for h in got["b@x.com"])
+    assert not any("Made for" in h for h in got["c@x.com"])
+    issue = one(repo, "SELECT * FROM network_issues WHERE edition = 'venue'")
+    assert "Made for" not in sending.web_issue(repo, cfg, issue, "", MON)["html"]
+    save_settings(repo, {"sample_venue": "The Sandia Bar, Corrales"})
+    assert "The Sandia Bar, Corrales" in sending.web_issue(repo, cfg, issue, "", MON)["html"]
 
 
 def test_setlist_sends_five_or_not_at_all(repo, cfg):

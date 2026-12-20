@@ -55,7 +55,7 @@
             <thead><tr><th>Email</th><th>Name</th><th>Status</th><th>Subscribed</th></tr></thead>
             <tbody>
             {% for sub in subscribers %}
-            <tr><td>{{ sub.email }}</td><td>{{ sub.first_name or '-' }}</td><td>{{ sub.status }}</td><td>{{ sub.subscribed_at[:10] if sub.subscribed_at else '-' }}</td></tr>
+            <tr><td>{{ sub.email }}</td><td>{{ sub.first_name or '-' }}</td><td>{{ sub.status }}</td><td>{{ ((sub.subscribed_at or '')|string)[:10] if sub.subscribed_at else '-' }}</td></tr>
             {% endfor %}
             </tbody>
         </table>

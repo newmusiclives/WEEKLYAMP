@@ -2400,6 +2400,17 @@ CREATE TABLE IF NOT EXISTS front_row_ledger (
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (62);
 """,
+    63: """
+-- v63: the venue a Venue Edition reader runs, shown on their cover, and the two
+-- columns every notification has been trying to write. To reverse:
+--   ALTER TABLE reader_profiles DROP COLUMN venue_name; ALTER TABLE notifications DROP COLUMN entity_type;
+--   ALTER TABLE notifications DROP COLUMN entity_id; DELETE FROM schema_version WHERE version = 63;
+ALTER TABLE reader_profiles ADD COLUMN venue_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE notifications ADD COLUMN entity_type TEXT NOT NULL DEFAULT '';
+ALTER TABLE notifications ADD COLUMN entity_id INTEGER NOT NULL DEFAULT 0;
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (63);
+""",
 }
 
 
@@ -2680,6 +2691,42 @@ def find_missing_pg_columns(conn) -> list[tuple[str, str]]:
         key for key in PG_COLUMN_REPAIRS
         if key[0] in existing_tables and key not in existing_cols
     ]
+
+
+_CREATE_TABLE_RE = re.compile(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+(\w+)\s*\(.*?\n\s*\);", re.IGNORECASE | re.DOTALL)
+_INDEX_RE = re.compile(r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+\w+\s+ON\s+(\w+)[^;]*;", re.IGNORECASE)
+
+
+def run_pg_table_repairs(database_url: str) -> list[str]:
+    """Create any table the migrations define but the database lacks.
+
+    schema_pg.sql stamps its versions on a brand-new database too, so the
+    migrations that would have made these tables never run there. Databases
+    that grew through the migrations already have them, and this does nothing.
+    """
+    from weeklyamp.db.postgres import get_pg_connection
+
+    conn = get_pg_connection(database_url, use_pool=False)
+    made: list[str] = []
+    try:
+        have = {r["tablename"].lower() for r in conn.execute(
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public'").fetchall()}
+        sources = [sql for _, sql in sorted(PG_MIGRATIONS.items()) if isinstance(sql, str)]
+        for sql in sources:
+            for m in _CREATE_TABLE_RE.finditer(sql):
+                if m[1].lower() not in have and not m[1].lower().endswith("_new"):      # _new tables are steps inside one migration
+                    conn.executescript(m[0])
+                    have.add(m[1].lower())
+                    made.append(m[1].lower())
+        for sql in sources:
+            for m in _INDEX_RE.finditer(sql):
+                if m[1].lower() in made:
+                    conn.executescript(m[0])
+    finally:
+        conn.close()
+    if made:
+        logger.warning("Created %d table(s) the schema file leaves out: %s", len(made), ", ".join(made))
+    return made
 
 
 def run_pg_column_repairs(database_url: str) -> list[tuple[str, str]]:

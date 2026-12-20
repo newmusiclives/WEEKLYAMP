@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from weeklyamp.core.database import get_connection
@@ -45,7 +46,9 @@ class _PgConnAdapter:
 
     @staticmethod
     def _convert(sql: str) -> str:
-        return sql.replace("?", "%s")
+        if "INSERT OR IGNORE INTO" in sql:
+            sql = sql.replace("INSERT OR IGNORE INTO", "INSERT INTO").rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+        return sql.replace("datetime('now')", "CURRENT_TIMESTAMP").replace("?", "%s")
 
     def execute(self, sql: str, params=None):
         converted = self._convert(sql)
@@ -2619,9 +2622,9 @@ class Repository:
                WHERE s.status = 'active'
                AND s.id NOT IN (
                    SELECT DISTINCT subscriber_id FROM email_tracking_events
-                   WHERE created_at >= datetime('now', ?)
+                   WHERE created_at >= ?
                )""",
-            (f"-{days} days",),
+            ((datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S"),),
         ).fetchall()
         conn.close()
         return [dict(r) for r in rows]
@@ -2808,15 +2811,11 @@ class Repository:
     def get_optimal_send_hour(self, subscriber_id: int) -> Optional[int]:
         """Get the hour of day when this subscriber most often opens emails."""
         conn = self._conn()
-        row = conn.execute(
-            """SELECT CAST(strftime('%%H', opened_at) AS INTEGER) as hour, COUNT(*) as cnt
-               FROM send_time_history
-               WHERE subscriber_id = ? AND opened_at IS NOT NULL
-               GROUP BY hour ORDER BY cnt DESC LIMIT 1""",
-            (subscriber_id,),
-        ).fetchone()
+        rows = conn.execute(
+            "SELECT opened_at FROM send_time_history WHERE subscriber_id = ? AND opened_at IS NOT NULL", (subscriber_id,)).fetchall()
         conn.close()
-        return row["hour"] if row else None
+        hours = Counter(int(str(r["opened_at"])[11:13]) for r in rows)      # SQLite keeps text, Postgres a date
+        return hours.most_common(1)[0][0] if hours else None
 
     # ====================================================================
     # Music-specific features (v22) — all inactive by default
@@ -3351,15 +3350,16 @@ class Repository:
     def create_lead_magnet(self, title: str, slug: str, description: str = "",
                            edition_slug: str = "", file_url: str = "", cover_image_url: str = "") -> int:
         conn = self._conn()
-        cur = conn.execute(
+        try:
+            cur = conn.execute(
             """INSERT INTO lead_magnets (title, slug, description, edition_slug, file_url, cover_image_url)
                VALUES (?, ?, ?, ?, ?, ?)""",
             (title, slug, description, edition_slug, file_url, cover_image_url),
         )
-        conn.commit()
-        row_id = cur.lastrowid
-        conn.close()
-        return row_id
+            conn.commit()
+            return cur.lastrowid
+        finally:
+            conn.close()      # a refused slug must not leave the database locked
 
     def get_lead_magnet(self, slug: str) -> Optional[dict]:
         conn = self._conn()
@@ -4659,7 +4659,7 @@ class Repository:
         )
         conn.commit()
         # Update count
-        count = conn.execute("SELECT COUNT(*) FROM artist_newsletter_subscribers WHERE newsletter_id = ? AND status = 'active'", (newsletter_id,)).fetchone()[0]
+        count = conn.execute("SELECT COUNT(*) AS n FROM artist_newsletter_subscribers WHERE newsletter_id = ? AND status = 'active'", (newsletter_id,)).fetchone()["n"]
         conn.execute("UPDATE artist_newsletters SET subscriber_count = ? WHERE id = ?", (count, newsletter_id))
         conn.commit()
         row_id = cur.lastrowid
@@ -5356,7 +5356,7 @@ class Repository:
         rows = conn.execute(
             """SELECT preferred_hour,
                       COUNT(*) as subscriber_count,
-                      ROUND(AVG(confidence), 2) as avg_confidence
+                      AVG(confidence) as avg_confidence
                FROM subscriber_send_times
                GROUP BY preferred_hour
                ORDER BY preferred_hour"""

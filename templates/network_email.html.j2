@@ -98,6 +98,7 @@
 <td style="font:700 15px/1.3 {{ t }};color:{{ ink }};">{{ masthead or edition.name }}{% if issue.number %}, No. {{ issue.number }}{% endif %}</td>
 <td align="right" style="font:600 14px/1.3 {{ t }};color:{{ ink }};">{{ when }} &nbsp; {{ minutes }} min</td>
 </tr></table></td></tr>
+{% if made_for and edition.slug == 'venue' %}<tr><td style="background:{{ ink }};padding:22px 44px 24px;" class="pad"><div style="font:600 15px/1.3 {{ t }};color:{{ accent }};margin:0 0 6px;">Made for</div>{{ h(made_for, 40, bone) }}</td></tr>{% endif %}
 {% endif %}
 
 {% if ads.top and ads.top.sponsor_name %}<tr><td style="padding:14px 44px;background:{{ bone }};font:400 15px/1.5 {{ t }};color:{{ ink }};" class="pad">Presented by <a href="{{ ad_link(ads.top) }}" style="color:{{ ink }};font-weight:700;">{{ ads.top.sponsor_name }}</a>. {{ ads.top.headline }}</td></tr>{% endif %}
@@ -106,7 +107,7 @@
 {% if suggest %}<tr><td style="padding:22px 44px;background:{{ bone }};font:400 16px/1.6 {{ t }};color:{{ ink }};" class="pad"><b>Follow an artist</b> and their news comes to you first: {% for s in suggest %}<a href="{{ s.url }}" style="color:#17624A;font-weight:700;">{{ s.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</td></tr>{% endif %}
 
 {% for part in parts %}
-{% if not loop.first %}<tr><td style="background:{{ part.letter.color if part.letter else part.edition.color }};padding:16px 44px;" class="pad">{{ h(part.name, 30, '#FFFFFF' if part.letter else ink) }}</td></tr>{% endif %}
+{% if not loop.first %}<tr><td style="background:{{ part.letter.color if part.letter else part.edition.color }};padding:16px 44px;" class="pad">{{ h(part.name ~ (', for ' ~ made_for if made_for and part.edition and part.edition.slug == 'venue' else ''), 30, '#FFFFFF' if part.letter else ink) }}</td></tr>{% endif %}
 {% for s in part.sections %}
 {% if s.style == 'lead' %}{% set i = s.picks[0].item %}
 {% if i.media_url %}<tr><td style="background:{{ accent }};"><a href="{{ link(i,'read') }}"><img src="{{ i.media_url }}" alt="{{ i.artist_names or i.title }}" width="640" style="display:block;width:100%;height:auto;"></a></td></tr>{% endif %}

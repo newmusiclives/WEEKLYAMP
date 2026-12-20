@@ -247,6 +247,7 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         link=link, ad_link=ad_link, show_when=_when, paragraphs=_paragraphs, blocks=blocks, plain=plain, referral=referral, upgrade=upgrade,
         suggest=suggest, another=another,
         accent=(letter["color"] if letter else edition.color), editor=issue.get("signed_by") or "",
+        made_for=(reader.get("venue_name") or "" if any(x.get("edition") and x["edition"].slug == "venue" for x in parts) else ""),
         masthead=(city["masthead"] if city and first.edition == "fan" else ""),
         unsubscribe=f"{site}/unsubscribe?token={personal}", preferences=f"{site}/d/me/{personal}",
         postal=config.newsletter.postal_address,

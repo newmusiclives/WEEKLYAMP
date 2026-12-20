@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import logging
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter
@@ -26,7 +27,7 @@ async def backup_page():
     try:
         conn = repo._conn()
         exports = conn.execute(
-            "SELECT * FROM export_logs ORDER BY created_at DESC LIMIT 20"
+            "SELECT * FROM export_log ORDER BY created_at DESC LIMIT 20"
         ).fetchall()
         exports = [dict(r) for r in exports]
         conn.close()
@@ -74,53 +75,62 @@ async def export_subscribers():
             message=f"Export failed: {exc}", level="error")
 
 
-@router.post("/full", response_class=HTMLResponse)
-async def full_backup():
-    """Run a full backup of key tables and return a summary."""
+# Logins stay out of a file that gets downloaded and passed around.
+_SECRET = re.compile(r"password|secret|totp|api_key|_hash$", re.IGNORECASE)
+_SECRET_TABLES = {"security_log", "admin_sessions"}
+
+
+def _json_download(repo, export_type: str, data: dict, records: int) -> Response:
+    content = json.dumps(data, indent=2, default=str)
+    _log_export(repo, export_type, records, len(content.encode("utf-8")))
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    return Response(content=content, media_type="application/json",
+                    headers={"Content-Disposition": f"attachment; filename=dispatch_{export_type}_{stamp}.json"})
+
+
+@router.post("/content")
+async def export_content():
+    """Every issue, draft and story, as one JSON file."""
     repo = get_repo()
+    data = _dump(repo, ["issues", "drafts", "assembled_issues", "network_issues", "pool_items"])
+    return _json_download(repo, "content", data, sum(len(v) for v in data.values()))
 
+
+@router.post("/full")
+async def full_backup():
+    """Every table, as one JSON file, without passwords or keys."""
+    repo = get_repo()
+    data = _dump(repo)
+    return _json_download(repo, "full_backup", data, sum(len(v) for v in data.values()))
+
+
+def _dump(repo, only: list[str] | None = None) -> dict:
+    conn = repo._conn()
     try:
-        conn = repo._conn()
-        tables = [
-            "subscribers", "issues", "drafts", "section_definitions",
-            "assembled_issues", "engagement_metrics", "content_sources",
-        ]
-
-        backup_data = {}
-        total_records = 0
-
-        for table in tables:
-            try:
-                rows = conn.execute(f"SELECT * FROM {table}").fetchall()
-                table_rows = [dict(r) for r in rows]
-                backup_data[table] = table_rows
-                total_records += len(table_rows)
-            except Exception:
-                backup_data[table] = []
-
+        if repo._is_pg:
+            found = conn.execute("SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public'").fetchall()
+        else:
+            found = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'").fetchall()
+        names = sorted(dict(r)["name"] for r in found)
+        out = {}
+        for table in names:
+            if table in _SECRET_TABLES or (only and table not in only):
+                continue
+            rows = [dict(r) for r in conn.execute(f'SELECT * FROM "{table}"').fetchall()]
+            if table == "admin_settings":
+                rows = [r for r in rows if not _SECRET.search(str(r.get("key", "")))]
+            out[table] = [{k: ("" if _SECRET.search(k) else v) for k, v in r.items()} for r in rows]
+        return out
+    finally:
         conn.close()
-
-        backup_json = json.dumps(backup_data, indent=2, default=str)
-        backup_size = len(backup_json.encode("utf-8"))
-
-        # Log the export
-        _log_export(repo, "full_backup", total_records, backup_size)
-
-        size_label = _format_size(backup_size)
-        return render("partials/alert.html",
-            message=f"Full backup complete: {total_records} records across {len(tables)} tables ({size_label}).",
-            level="success")
-    except Exception as exc:
-        return render("partials/alert.html",
-            message=f"Backup failed: {exc}", level="error")
 
 
 def _log_export(repo, export_type: str, record_count: int, size_bytes: int):
-    """Log an export to the export_logs table."""
+    """Log an export to the export_log table."""
     try:
         conn = repo._conn()
         conn.execute(
-            """INSERT INTO export_logs (export_type, record_count, size_bytes, created_at)
+            """INSERT INTO export_log (export_type, record_count, file_size_bytes, created_at)
                VALUES (?, ?, ?, ?)""",
             (export_type, record_count, size_bytes, datetime.now(timezone.utc).isoformat()),
         )
@@ -129,12 +139,3 @@ def _log_export(repo, export_type: str, record_count: int, size_bytes: int):
     except Exception:
         logger.exception("Failed to log export")
 
-
-def _format_size(size_bytes: int) -> str:
-    """Format bytes into a human-readable string."""
-    if size_bytes < 1024:
-        return f"{size_bytes} B"
-    elif size_bytes < 1024 * 1024:
-        return f"{size_bytes / 1024:.1f} KB"
-    else:
-        return f"{size_bytes / (1024 * 1024):.1f} MB"

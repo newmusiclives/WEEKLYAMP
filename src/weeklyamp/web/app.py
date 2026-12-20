@@ -360,6 +360,24 @@ def create_app() -> FastAPI:
             return HTMLResponse(_error_500, status_code=500)
         return HTMLResponse(str(exc.detail), status_code=exc.status_code)
 
+    async def already_there(request: Request, exc: Exception):
+        """Two rows can't share a name or an email: say so, instead of a server error."""
+        if "unique" not in str(exc).lower():
+            return await unhandled_exception_handler(request, exc)
+        logger.warning("Refused by the database: %s %s: %s", request.method, request.url.path, exc)
+        note = "That couldn't be saved. Something with the same name or email is already there."
+        if request.headers.get("HX-Request"):
+            return HTMLResponse(f'<div class="alert alert-error">{note}</div>')
+        return HTMLResponse(f"<p>{note}</p><p>Go back and change it.</p>", status_code=409)
+
+    import sqlite3
+    app.add_exception_handler(sqlite3.IntegrityError, already_there)
+    try:
+        import psycopg2
+        app.add_exception_handler(psycopg2.IntegrityError, already_there)
+    except ImportError:
+        pass
+
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
         logger.exception("Unhandled server error: %s %s", request.method, request.url.path)

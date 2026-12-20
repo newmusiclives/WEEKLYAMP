@@ -25,7 +25,7 @@ In the Corrales noise draft, also in this issue, the daytime limit is ten decibe
 
 The Sandia Bar takes pitches through a form on its website, as many rooms without a full-time booker do. It's a sensible way to handle the volume. But a form that doesn't list terms gets pitches from everybody. Answer these five on the page and you'll get fewer, better ones:
 
-1. How is the artist paid: a fee, a share of the bar, or tips?
+1. How is the artist paid: a fee, a share of the bar, or donations from fans?
 2. Is there a PA, and who runs it?
 3. How long is the set, and how many acts?
 4. Does it run through winter, and does it move indoors?

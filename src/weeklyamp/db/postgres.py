@@ -157,6 +157,13 @@ class PgConnection:
         return self._conn
 
 
+class PgRow(dict):
+    """A row read by name or by position, as a sqlite3.Row can be."""
+
+    def __getitem__(self, key):
+        return list(self.values())[key] if isinstance(key, int) else super().__getitem__(key)
+
+
 class PgCursor:
     """Wraps a psycopg2 RealDictCursor to expose ``fetchone`` / ``fetchall``
     returning plain dicts.
@@ -172,11 +179,11 @@ class PgCursor:
 
     def fetchone(self) -> Optional[dict]:
         row = self._cur.fetchone()
-        return dict(row) if row else None
+        return PgRow(row) if row else None
 
     def fetchall(self) -> list[dict]:
         rows = self._cur.fetchall()
-        return [dict(r) for r in rows]
+        return [PgRow(r) for r in rows]
 
     def close(self) -> None:
         self._cur.close()
@@ -196,8 +203,9 @@ def init_pg_database(database_url: str) -> None:
     conn.close()
 
     # Run migrations for existing databases that need schema updates
-    from weeklyamp.db.migrations import run_pg_column_repairs, run_pg_migrations
+    from weeklyamp.db.migrations import run_pg_column_repairs, run_pg_migrations, run_pg_table_repairs
     run_pg_migrations(database_url)
+    run_pg_table_repairs(database_url)
 
     # Heal any column the schema file and migrations both failed to add: the
     # schema file stamps version numbers even when CREATE TABLE IF NOT EXISTS

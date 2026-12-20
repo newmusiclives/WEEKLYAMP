@@ -30,7 +30,7 @@ class NotificationManager:
         """Create a notification record.
 
         notification_type: info, success, warning, error
-        category: system, subscriber, revenue, content, sponsor, licensee, artist
+        category: system, subscriber, revenue, content, sponsor, agent (the table accepts no others)
         """
         conn = self.repo._conn()
         cur = conn.execute(
@@ -128,7 +128,7 @@ class NotificationManager:
             title="New Licensee Activated",
             message=f"{company_name}" + (f" — {city}" if city else ""),
             notification_type="success",
-            category="licensee",
+            category="revenue",
             action_url="/admin/licensing/",
         )
 
@@ -137,7 +137,7 @@ class NotificationManager:
             title="Artist Newsletter Signup",
             message=f"{artist_name} signed up for an artist newsletter",
             notification_type="info",
-            category="artist",
+            category="subscriber",
             action_url="/admin/artist-newsletters",
         )
 

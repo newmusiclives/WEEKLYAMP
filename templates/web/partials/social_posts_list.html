@@ -10,7 +10,7 @@
     </div>
     <div style="font-size: 13px; color: var(--text-dim); white-space: pre-wrap;">{{ post.content[:200] }}{% if post.content|length > 200 %}...{% endif %}</div>
     <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
-        Issue: {{ post.issue_id or '—' }} | {{ post.created_at[:10] if post.created_at else '' }}
+        Issue: {{ post.issue_id or '—' }} | {{ ((post.created_at or '')|string)[:10] if post.created_at else '' }}
     </div>
 </div>
 {% endfor %}

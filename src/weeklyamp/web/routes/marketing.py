@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 
 from weeklyamp.web.deps import get_config, get_repo, render
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 CAMPAIGN_TYPES = [
     ("subscriber_growth", "Subscriber Growth"),
@@ -174,9 +177,14 @@ def _run_marketing_task(task_type: str):
     agent_row = repo.get_agent_by_type("marketing")
     if not agent_row:
         return '<div class="alert alert-warning">Marketing agent not found. Restart server to seed agents.</div>', {}
-    agent = MarketingAgent(repo, config, agent_row)
+    agent = MarketingAgent(repo, config, agent_row["id"])
     task_id = repo.create_agent_task(agent_row["id"], task_type)
-    agent.execute(task_id)
+    try:
+        agent.execute(task_id)
+    except Exception:
+        logger.exception("Marketing task %s failed", task_type)
+        return ('<div class="alert alert-error">That didn\'t finish, and nothing was sent. If it needs the AI writer, check that its key is set. '
+                'The error is saved with the task under AI Staff.</div>'), {}
     task = repo.get_task(task_id)
     output = _json.loads(task.get("output_json", "{}")) if task else {}
     return None, output

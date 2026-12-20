@@ -44,7 +44,7 @@
             <div class="card post original">
                 <div class="post-header">
                     <span class="post-author">{{ thread.author_name or thread.author_email or 'Anonymous' }}</span>
-                    <span class="post-date">{{ (thread.created_at or '')[:16] }}</span>
+                    <span class="post-date">{{ ((thread.created_at or '')|string)[:16] }}</span>
                 </div>
                 {% if thread.content %}
                 <div class="post-content">{{ thread.content }}</div>
@@ -59,7 +59,7 @@
             <div class="card flat post">
                 <div class="post-header">
                     <span class="post-author">{{ reply.author_name or reply.author_email or 'Anonymous' }}</span>
-                    <span class="post-date">{{ (reply.created_at or '')[:16] }}</span>
+                    <span class="post-date">{{ ((reply.created_at or '')|string)[:16] }}</span>
                 </div>
                 <div class="post-content">{{ reply.content }}</div>
             </div>

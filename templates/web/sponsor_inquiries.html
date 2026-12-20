@@ -56,7 +56,7 @@
                             {{ inq.status }}
                         </span>
                     </td>
-                    <td style="padding: 12px; font-size: 0.85rem; color: var(--text-muted);">{{ inq.created_at[:10] if inq.created_at else '—' }}</td>
+                    <td style="padding: 12px; font-size: 0.85rem; color: var(--text-muted);">{{ ((inq.created_at or '')|string)[:10] if inq.created_at else '—' }}</td>
                     <td style="padding: 12px;">
                         <form method="POST" action="/advertise/inquiries/{{ inq.id }}/status"
                               hx-post="/advertise/inquiries/{{ inq.id }}/status"

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
 from typing import Optional
 
@@ -72,22 +72,14 @@ class IndustryReportGenerator:
         ).fetchall()
 
         # Open rates by day of week
-        day_perf = conn.execute(
-            """SELECT CASE CAST(strftime('%w', created_at) AS INTEGER)
-                        WHEN 0 THEN 'Sunday' WHEN 1 THEN 'Monday' WHEN 2 THEN 'Tuesday'
-                        WHEN 3 THEN 'Wednesday' WHEN 4 THEN 'Thursday' WHEN 5 THEN 'Friday'
-                        WHEN 6 THEN 'Saturday' END as day_name,
-                      COUNT(*) as opens
-               FROM email_tracking_events
-               WHERE event_type = 'open'
-               GROUP BY day_name ORDER BY opens DESC"""
-        ).fetchall()
+        opened = conn.execute("SELECT created_at FROM email_tracking_events WHERE event_type = 'open'").fetchall()
+        days = Counter(datetime.fromisoformat(str(r["created_at"])[:10]).strftime("%A") for r in opened)
 
         conn.close()
 
         data = {
             "section_performance": [dict(r) for r in section_perf],
-            "engagement_by_day": [dict(r) for r in day_perf],
+            "engagement_by_day": [{"day_name": d, "opens": n} for d, n in days.most_common()],
             "top_sections": [r["section_slug"] for r in section_perf[:5]],
         }
 
