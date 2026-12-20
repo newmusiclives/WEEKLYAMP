@@ -15,9 +15,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Optional
 
-# What a member can work on. ``paths`` are URL prefixes (segment-bounded).
+# What a member can work on. ``paths`` are URL prefixes (segment-bounded). An
+# area with a ``flag`` is hidden and closed while that flag is off; members keep
+# it on their record, so it comes back with the flag.
 AREAS: dict[str, dict] = {
-    "amp": {"label": "AMP Magazine", "paths": ("/admin/amp",), "home": "/admin/amp", "icon": "&#9733;"},
+    "amp": {"label": "AMP Magazine", "paths": ("/admin/amp",), "home": "/admin/amp", "icon": "&#9733;", "flag": "amp_magazine"},
     # A Local Operator. Which city is set on the city itself (Network, Cities).
     "city": {"label": "My city", "paths": ("/admin/city",), "home": "/admin/city", "icon": "&#9873;"},
 }
@@ -35,6 +37,18 @@ ROLES: dict[str, dict] = {
         "perms": {"write", "edit"},
     },
 }
+
+
+def area_open(key: str) -> bool:
+    """Is this a known area whose feature is switched on?"""
+    from weeklyamp.core.feature_flags import enabled
+    flag = AREAS.get(key, {}).get("flag")
+    return key in AREAS and (not flag or enabled(flag))
+
+
+def open_areas() -> dict[str, dict]:
+    return {k: a for k, a in AREAS.items() if area_open(k)}
+
 
 # Pages every signed-in member may use, whatever their areas.
 _MEMBER_PATHS = ("/team/account", "/logout", "/static")
@@ -70,7 +84,7 @@ class Actor:
         if self.is_owner:
             return "/dashboard"
         for a in self.areas:
-            if a in AREAS:
+            if area_open(a):
                 return AREAS[a]["home"]
         return "/team/account"
 
@@ -79,12 +93,12 @@ class Actor:
             return True
         prefixes = list(_MEMBER_PATHS)
         for a in self.areas:
-            prefixes += list(AREAS.get(a, {}).get("paths", ()))
+            prefixes += list(AREAS[a]["paths"]) if area_open(a) else []
         return any(path == p or path.startswith(p + "/") for p in prefixes)
 
     def area_links(self) -> list[dict]:
         return [{"href": AREAS[a]["home"], "label": AREAS[a]["label"], "icon": AREAS[a]["icon"]}
-                for a in self.areas if a in AREAS]
+                for a in self.areas if area_open(a)]
 
 
 OWNER = Actor(kind="owner")

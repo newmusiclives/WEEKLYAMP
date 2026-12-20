@@ -284,3 +284,29 @@ def test_original_checks_and_removal(repo, amp_cfg):
     assert amp.remove_original(repo, amp_cfg, iid, key)
     assert key not in json.loads(amp.get_issue(repo, iid)["sections_json"])
     assert not amp.remove_original(repo, amp_cfg, iid, "feature")   # AI sections can't be removed
+
+
+def test_with_the_amp_off_the_team_page_never_mentions_it_and_nobody_loses_it(site):
+    from weeklyamp.core import feature_flags as ff
+    client, repo = site
+    mid = _add(repo)
+    _login(client, password=OWNER_PW)
+    assert "AMP Magazine" in client.get("/admin/users/").text
+    repo.set_feature_flag("amp_magazine", False)
+    ff.invalidate_cache()
+    try:
+        page = client.get("/admin/users/").text
+        assert "AMP" not in page and "Beehiiv drafts" not in page and 'name="role"' not in page and "My city" in page
+        h = _csrf(client, "/admin/users/")
+        assert client.post("/admin/users/create", headers=h, data={"email": "b@example.com", "areas": "amp", "password": "x" * 12}).status_code == 400
+        assert client.post(f"/admin/users/{mid}/update", headers=h, follow_redirects=False, data={"display_name": "J"}).status_code == 303
+        m = team.get_member(repo, mid)
+        assert m["areas"] == "amp" and m["role"] == "writer"
+        client.cookies.clear()
+        _login(client, "john@example.com")
+        assert client.get("/admin/amp", follow_redirects=False).headers["location"] == "/team/account"
+        assert "AMP" not in client.get("/team/account").text
+    finally:
+        repo.set_feature_flag("amp_magazine", True)
+        ff.invalidate_cache()
+    assert client.get("/admin/amp", follow_redirects=False).status_code == 200

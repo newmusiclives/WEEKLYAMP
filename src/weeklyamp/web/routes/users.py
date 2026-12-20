@@ -29,7 +29,7 @@ def _owner_only(request: Request) -> Response | None:
 
 def _page(request: Request, message: str = "", error: str = "", status: int = 200) -> HTMLResponse:
     return HTMLResponse(render("admin_users.html", members=team.list_members(get_repo()),
-                               roles=team.ROLES, areas=team.AREAS, message=message, error=error,
+                               roles=team.ROLES, areas=team.open_areas(), message=message, error=error,
                                csrf_token=request.cookies.get("_csrf", "")), status_code=status)
 
 
@@ -53,7 +53,7 @@ async def create_member(request: Request):
         return _page(request, error="Enter a valid email address.", status=400)
     if role not in team.ROLES:
         return _page(request, error="Pick a role.", status=400)
-    if not any(a in team.AREAS for a in areas):
+    if not any(team.area_open(a) for a in areas):
         return _page(request, error="Give them at least one area to work in.", status=400)
     if len(password) < MIN_PASSWORD:
         return _page(request, error=f"The password needs at least {MIN_PASSWORD} characters.", status=400)
@@ -78,7 +78,9 @@ async def update_member(member_id: int, request: Request):
         fields["display_name"] = form["display_name"].strip()
     if form.get("role") in team.ROLES:
         fields["role"] = form["role"]
-    areas = [a for a in form.getlist("areas") if a in team.AREAS]
+    # A switched-off area isn't on the form, so keep it: saving mustn't take it away.
+    hidden = [a for a in team.parse_areas(member["areas"]) if not team.area_open(a)]
+    areas = [a for a in form.getlist("areas") if team.area_open(a)] + hidden
     if not areas:
         return _page(request, error="A team member needs at least one area.", status=400)
     fields["areas"] = ",".join(areas)

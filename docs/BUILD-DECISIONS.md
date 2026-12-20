@@ -45,7 +45,7 @@ Flags and what they need:
 - `local_pool` opens city pages. `artist_letters` and `venue_whats_on` open owners' pages.
 - `network_sponsors` allows regional and national bookings. Local ones need no flag.
 - `paid_front_row` and `paid_industry_pro` show the upgrade, but charge nothing until Stripe's keys are set.
-- `amp_magazine` is still on. Turn it off when `new_schedule` goes on; that also closes the AMP area to the team member whose login is AMP only.
+- `amp_magazine` is still on on the live site (off in the preview). With it off, AMP also goes from Team Members, and nobody loses their AMP access. Turn it off when `new_schedule` goes on; that also closes the AMP area to the team member whose login is AMP only.
 
 Chosen while building (change any of these):
 

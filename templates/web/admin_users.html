@@ -5,7 +5,7 @@
 {% block content %}
 <div class="page-header">
     <h2>Team Members</h2>
-    <p>Writers and editors with their own logins. They sign in at <code>/login</code> with their email and
+    <p>{{ 'Writers and editors' if 'amp' in areas else 'Local Operators' }} with their own logins. They sign in at <code>/login</code> with their email and
     password, and see only the areas you give them. Everything else (Integrations, settings, subscribers,
     revenue, this page) stays with you.</p>
 </div>
@@ -16,7 +16,11 @@
 <div class="card" style="padding:1.25rem;margin-bottom:1.5rem;">
     <h3 style="margin-top:0;">Roles</h3>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;">
-        {% for key, r in roles.items() %}
+        {% if 'amp' not in areas %}
+        <div><span class="badge badge-approved">Local Operator</span>
+            <p style="margin:.35rem 0 0;font-size:.85rem;color:var(--text-dim);">Looks after one city and nothing else. Choose which on the Cities page under Network.</p></div>
+        {% endif %}
+        {% for key, r in roles.items() if 'amp' in areas %}
         <div><span class="badge {{ 'badge-approved' if key == 'editor' else 'badge-info' }}">{{ r.label }}</span>
             <p style="margin:.35rem 0 0;font-size:.85rem;color:var(--text-dim);">{{ r.about }}</p></div>
         {% endfor %}
@@ -33,8 +37,8 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;align-items:end;">
             <div class="form-group"><label>Name</label><input type="text" name="display_name" placeholder="John Fogg" required></div>
             <div class="form-group"><label>Email</label><input type="email" name="email" required placeholder="name@example.com"></div>
-            <div class="form-group"><label>Role</label>
-                <select name="role">{% for key, r in roles.items() %}<option value="{{ key }}">{{ r.label }}</option>{% endfor %}</select></div>
+            {% if 'amp' in areas %}<div class="form-group"><label>Role</label>
+                <select name="role">{% for key, r in roles.items() %}<option value="{{ key }}">{{ r.label }}</option>{% endfor %}</select></div>{% endif %}
             <div class="form-group"><label>Starting password</label>
                 <input type="text" name="password" required minlength="10" placeholder="At least 10 characters" autocomplete="off"></div>
         </div>
@@ -56,7 +60,8 @@
     <div style="border-top:1px solid var(--border);padding:14px 0;{% if not m.is_active %}opacity:.6;{% endif %}">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;">
             <div><strong>{{ m.display_name or m.email }}</strong> <span class="text-muted">{{ m.email }}</span>
-                <span class="badge badge-info">{{ roles[m.role].label if m.role in roles else m.role }}</span>
+                {% if 'amp' in areas %}<span class="badge badge-info">{{ roles[m.role].label if m.role in roles else m.role }}</span>
+                {% elif 'city' not in (m.areas or '').split(',') %}<span class="badge badge-pending">nothing to work on yet</span>{% endif %}
                 {% if not m.is_active %}<span class="badge badge-rejected">can't sign in</span>{% endif %}</div>
             <div class="text-muted" style="font-size:12.5px;">Last sign-in: {{ (m.last_login or 'never')[:16] }}</div>
         </div>
@@ -65,9 +70,9 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;align-items:end;">
                 <div class="form-group"><label>Name</label><input type="text" name="display_name" value="{{ m.display_name }}"></div>
-                <div class="form-group"><label>Role</label><select name="role">
+                {% if 'amp' in areas %}<div class="form-group"><label>Role</label><select name="role">
                     {% for key, r in roles.items() %}<option value="{{ key }}" {% if m.role == key %}selected{% endif %}>{{ r.label }}</option>{% endfor %}
-                </select></div>
+                </select></div>{% endif %}
                 <div class="form-group"><label>New password <span class="text-muted" style="text-transform:none;letter-spacing:0;">(blank keeps it)</span></label>
                     <input type="text" name="password" minlength="10" autocomplete="off"></div>
             </div>

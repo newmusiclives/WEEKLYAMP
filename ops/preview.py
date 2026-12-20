@@ -92,6 +92,7 @@ class Nowhere:
 def build(repo, config):
     for f in FLAGS:
         repo.set_feature_flag(f, True)
+    repo.set_feature_flag("amp_magazine", False)      # the AMP desk is put away once the new editions are on
     ff.invalidate_cache()
     cities.save_city(repo, name="Tucson", timezone="America/Phoenix", state="live", masthead="This Weekend in Tucson", operator_name="Sample Operator",
                      operator_email="operator@example.com", price_list="Top slot $150 a week. Middle $100. Bottom $60.")
