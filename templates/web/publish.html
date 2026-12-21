@@ -80,10 +80,14 @@
             Assemble Newsletter
         </button>
         {% if assembled %}
+        <input type="email" id="test-to" name="test_to" placeholder="Send a test to (your email)"
+               aria-label="Address for the test email" autocomplete="email"
+               style="padding:8px 12px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--bg-card);color:var(--text);min-width:240px">
         <button class="btn btn-outline"
                 hx-post="/publish/test-send"
                 hx-target="#publish-alerts"
-                hx-confirm="Send a test email to your from address?"
+                hx-include="#test-to"
+                hx-confirm="Send a test of this issue to that one address only?"
                 hx-indicator="#test-spinner"
                 {% if not has_email %}disabled{% endif %}>
             <span class="spinner htmx-indicator" id="test-spinner"></span>

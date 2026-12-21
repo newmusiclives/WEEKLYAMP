@@ -171,3 +171,64 @@ def test_publish_push_explains_missing_ghl_settings(client, monkeypatch):
                                  {"id": 1, "html_content": "<p>x</p>"})
     body = html.body.decode() if hasattr(html, "body") else str(html)
     assert "GHL_API_KEY" in body and "GHL_FROM_EMAIL" in body
+
+
+# ---- Publish → Send Test Email through GHL ----
+
+def _publish_setup(client, monkeypatch, tmp_db, ghl):
+    from weeklyamp.core.config import load_config
+    from weeklyamp.db.repository import Repository
+    from weeklyamp.web import security
+    from weeklyamp.web.routes import publish
+    monkeypatch.setattr(security, "is_authenticated", lambda request: True)
+    repo = Repository(tmp_db)
+    issue_id = repo.create_issue_with_schedule(1, "One", edition_slug="fan")
+    repo.save_assembled(issue_id, "<html><body><p>Hello readers.</p></body></html>", "Hello readers.")
+    cfg = load_config()
+    cfg.ghl = ghl
+    monkeypatch.setattr(publish, "get_config", lambda: cfg)
+    client.cookies.set("_csrf", "tok")
+    return repo, issue_id
+
+
+def test_test_send_goes_to_one_address_through_ghl(client, monkeypatch, tmp_db, ghl_api):
+    sent = []
+    from weeklyamp.delivery import safety
+    monkeypatch.setattr(safety, "_ghl_message", lambda cfg, **kw: sent.append(kw))
+    repo, issue_id = _publish_setup(client, monkeypatch, tmp_db, _ghl_cfg())
+    r = client.post("/publish/test-send", data={"test_to": "me@example.com"}, headers={"X-CSRF-Token": "tok"})
+    assert r.status_code == 200, r.text
+    assert "through GoHighLevel" in r.text
+    assert [s["email"] for s in sent] == ["me@example.com"]
+    assert sent[0]["subject"].startswith("[TEST]")
+    assert repo.get_issue(issue_id)["status"] != "published"
+    assert not [c for c in ghl_api if "campaigns" in c[1]]       # never a campaign to a tag
+
+
+def test_test_send_through_ghl_needs_an_address(client, monkeypatch, tmp_db, ghl_api):
+    _publish_setup(client, monkeypatch, tmp_db, _ghl_cfg())
+    r = client.post("/publish/test-send", data={"test_to": ""}, headers={"X-CSRF-Token": "tok"})
+    assert "Type the address" in r.text
+    assert ghl_api == []
+
+
+def test_test_send_message_hits_conversations_endpoint(client, monkeypatch, tmp_db):
+    """The real helper: upsert the contact, then one email message to it."""
+    import weeklyamp.delivery.ghl as ghl_mod
+    calls = []
+    real_client = ghl_mod.httpx.Client
+
+    def handler(request):
+        body = json.loads(request.content) if request.content else {}
+        calls.append((request.url.path, body))
+        if request.url.path == "/contacts/upsert":
+            return httpx.Response(200, json={"contact": {"id": "c_9"}})
+        return httpx.Response(201, json={"messageId": "m_1"})
+    monkeypatch.setattr(ghl_mod.httpx, "Client", lambda *a, **k: real_client(*a, **{**k, "transport": httpx.MockTransport(handler)}))
+    _publish_setup(client, monkeypatch, tmp_db, _ghl_cfg(from_name="TrueFans DISPATCH"))
+    r = client.post("/publish/test-send", data={"test_to": "me@example.com"}, headers={"X-CSRF-Token": "tok"})
+    assert "through GoHighLevel" in r.text, r.text
+    assert [c[0] for c in calls] == ["/contacts/upsert", "/conversations/messages"]
+    msg = calls[1][1]
+    assert msg["type"] == "Email" and msg["contactId"] == "c_9"
+    assert msg["emailFrom"] == "TrueFans DISPATCH <dispatch@truefansdispatch.com>"

@@ -259,8 +259,12 @@ async def push():
 
 
 @router.post("/test-send", response_class=HTMLResponse)
-async def test_send():
-    """Send a test email to the configured from_address."""
+async def test_send(test_to: str = Form("")):
+    """Send the assembled issue to one address only. Nothing is marked published.
+
+    With GHL sending on (GHL_SEND_EMAIL=true), it goes through GoHighLevel to the
+    address typed on the page; otherwise through SMTP, to that address or, when
+    blank, to the SMTP from address."""
     cfg = get_config()
     repo = get_repo()
     issue = repo.get_current_issue()
@@ -268,8 +272,6 @@ async def test_send():
 
     if not assembled:
         return render("partials/alert.html", message="Not assembled yet.", level="error")
-    if not cfg.email.enabled or not cfg.email.from_address:
-        return render("partials/alert.html", message="Email not configured.", level="error")
 
     edition_slug = issue.get("edition_slug", "") if issue else ""
     if edition_slug:
@@ -279,16 +281,41 @@ async def test_send():
     else:
         subject = f"[TEST] {cfg.newsletter.name} #{issue['issue_number']}"
 
+    to = (test_to or "").strip()
+    if to and ("@" not in to or " " in to or len(to) > 254):
+        return render("partials/alert.html", message="That doesn't look like an email address.", level="error")
+
+    if cfg.ghl.send_email:
+        from weeklyamp.delivery import safety
+        missing = safety._ghl_ready_for_email(cfg)
+        if missing:
+            return render("partials/alert.html",
+                message="GHL sending is on but not configured. Set " + ", ".join(missing)
+                        + " in the server environment.", level="error")
+        if not to:
+            return render("partials/alert.html",
+                message="Type the address to send the test to.", level="error")
+        try:
+            safety._ghl_message(cfg, email=to, subject=subject, html=assembled["html_content"])
+        except Exception as exc:
+            return render("partials/alert.html", message=f"GHL test send failed: {exc}", level="error")
+        return render("partials/alert.html",
+            message=f"Test email sent to {to} through GoHighLevel. Nothing was marked published.",
+            level="success")
+
+    if not cfg.email.enabled or not cfg.email.from_address:
+        return render("partials/alert.html", message="Email not configured.", level="error")
+    to = to or cfg.email.from_address
     sender = SMTPSender(cfg.email)
     success = sender.send_single(
-        to_email=cfg.email.from_address,
+        to_email=to,
         subject=subject,
         html_body=assembled["html_content"],
         plain_text=assembled.get("plain_text", ""),
     )
     if success:
         return render("partials/alert.html",
-            message=f"Test email sent to {cfg.email.from_address}", level="success")
+            message=f"Test email sent to {to}", level="success")
     return render("partials/alert.html", message="Test send failed — check SMTP settings", level="error")
 
 
