@@ -79,3 +79,17 @@ def test_no_referral_links_when_referrals_are_off(site):
     flip("referrals", True)
     page = client.post("/subscribe", data={"email": "b@x.com", "editions": "fan"}).text
     assert "Referral Rewards" in page
+
+
+def test_advertise_page_sells_the_new_editions_only_while_the_network_is_on(site):
+    client, flip = site
+    flip("advertisers", True)
+    old = client.get("/advertise").text
+    assert "3x per week" in old and "This Weekend" not in old          # switched off: exactly as before
+    flip("new_schedule", True)
+    flip("daily_action", True)
+    new = client.get("/advertise").text
+    for name in ("DISPATCH Magazine", "This Weekend", "The Setlist", "Industry Brief", "Venue Edition", "Wednesdays, 7am"):
+        assert name in new
+    assert "3x per week" not in new and "Fan Edition" not in new and "Monday, Wednesday and Saturday" not in new
+    assert "Add-on: Single Daily Action" in new and 'value="magazine"' in new

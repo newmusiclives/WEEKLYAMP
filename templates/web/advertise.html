@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Advertise with TrueFans DISPATCH</title>
-    <meta name="description" content="Reach the music industry's most engaged audience. Sponsor TrueFans DISPATCH — 5 editions, 3x weekly, premium placements.">
+    {% if network %}<meta name="description" content="Sponsor TrueFans DISPATCH: free weekly newsletters for fans, artists, venues and bookers, with three sponsor spots in every issue.">{% else %}<meta name="description" content="Reach the music industry's most engaged audience. Sponsor TrueFans DISPATCH — 5 editions, 3x weekly, premium placements.">{% endif %}
 {% include "partials/site_head.html" %}
     <style>
         .kit { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0; width: 100%; border-block: 1px solid var(--line); }
@@ -71,8 +71,13 @@
 
             <div class="hero-content">
                 <p class="eyebrow">Advertise &middot; Media kit</p>
+                {% if network %}
+                <h1>Put Your Name in Front of <em>People Who Love Music</em></h1>
+                <p class="lede">TrueFans DISPATCH is {{ network|length }} free weekly newsletters, each for its own readers: fans, artists, venues and the people who book them. Every issue is checked claim by claim and has three sponsor spots.</p>
+                {% else %}
                 <h1>Reach the Music Industry's <em>Most</em> Engaged Audience</h1>
                 <p class="lede">TrueFans DISPATCH delivers curated intelligence to fans, artists, and industry professionals 3x per week. Put your brand in front of readers who care.</p>
+                {% endif %}
                 <div class="actions">
                     <a href="#inquiry" class="btn primary lg">Get Started</a>
                     <a href="#pricing" class="btn lg">Transparent Pricing</a>
@@ -110,8 +115,13 @@
                     </div>
                     {% endif %}
                     <div class="stat-card">
+                        {% if network %}
+                        <div class="number">{{ network|length }}</div>
+                        <div class="label">Weekly Editions</div>
+                        {% else %}
                         <div class="number">{{ media_kit.issues_per_week }}</div>
                         <div class="label">Issues Per Week</div>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -121,6 +131,25 @@
     <!-- Edition Breakdown -->
     <section class="section band">
         <div class="wrap">
+{% if network %}
+            <div class="section-head">
+                <p class="eyebrow">The editions</p>
+                <h2>{{ network|length }} Editions, Each for <em>Its Own Readers</em></h2>
+                <p class="lede">Each edition goes out once a week on its own day, at a set hour in the reader's own time zone. Sponsor one, or several at once.</p>
+            </div>
+            <div class="grid-2">
+                {% for ed in network %}
+                <div class="card edition" style="--ed: {{ ed.color }};">
+                    <span class="who">{% if ed.flagship %}The flagship &middot; {% endif %}{{ ed.readers }}</span>
+                    <h3>{{ ed.name }}</h3>
+                    <p>{{ ed.job }}</p>
+                    <div class="sub-count">{{ ed.when }}{% if ed.per_city %} &middot; one per city{% endif %}</div>
+                    {% if ed.count %}<div class="sub-count">{{ "{:,}".format(ed.count) }} readers</div>{% endif %}
+                    {% if ed.daily %}<p style="margin-top:10px;"><strong>Add-on: Single Daily Action.</strong> Setlist readers can add one short action each weekday, arriving by 9am their time. Sponsorship isn't on the CPM card; ask us.</p>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+{% else %}
             <div class="section-head">
                 <p class="eyebrow">The editions</p>
                 <h2>Five Editions, Five <em>Audiences</em></h2>
@@ -156,6 +185,7 @@
             </div>
             {% endif %}
         </div>
+{% endif %}
     </section>
 
     <!-- Pricing -->
@@ -320,7 +350,7 @@
                 </div>
                 <div class="gold">
                     <h3>Targeted Placement</h3>
-                    <p>Choose your edition (Fan, Artist, Venue, Industry, or Single Daily Action) and position (Top, Mid, or Bottom) for maximum relevance.</p>
+                    <p>{% if network %}Choose your edition ({% for ed in network %}{{ ed.name }}{{ ', ' if not loop.last }}{% endfor %}) and position (Top, Mid, or Bottom) for maximum relevance.{% else %}Choose your edition (Fan, Artist, Venue, Industry, or Single Daily Action) and position (Top, Mid, or Bottom) for maximum relevance.{% endif %}</p>
                 </div>
                 <div>
                     <h3>Performance Reports</h3>
@@ -336,8 +366,25 @@
             <div class="section-head">
                 <p class="eyebrow">Next 4 weeks</p>
                 <h2>Available <em>Slots</em></h2>
-                <p class="lede">{{ media_kit.available_slot_count }} open placements in the next 4 weeks.</p>
+                <p class="lede">{{ network_slots|length if network else media_kit.available_slot_count }} open placements in the next 4 weeks.</p>
             </div>
+            {% if network %}
+            {% if network_slots %}
+            <div class="card flat" style="padding:8px 14px">
+                <div class="table-scroll">
+                    <table class="data slots-table">
+                        <thead><tr><th>Date</th><th>Edition</th><th>Position</th><th>Status</th></tr></thead>
+                        <tbody>
+                            {% for slot in network_slots[:20] %}
+                            <tr><td>{{ slot.date }}</td><td>{{ slot.edition }}</td><td>{{ slot.position }}</td><td class="slot-available">Available</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% if network_slots|length > 20 %}<p class="muted small" style="text-align:center;margin-top:16px">...and {{ network_slots|length - 20 }} more slots available.</p>{% endif %}
+            {% endif %}
+            {% else %}
             {% if media_kit.available_slots %}
             <div class="card flat" style="padding:8px 14px">
                 <div class="table-scroll">
@@ -372,6 +419,7 @@
             {% endif %}
             {% else %}
             <p class="note">All slots are currently booked. Contact us for waitlist options.</p>
+            {% endif %}
             {% endif %}
         </div>
     </section>
@@ -417,7 +465,7 @@
                 <div class="form-row">
                     <label>Editions Interested In</label>
                     <div class="checkbox-group">
-                        {% for ed in media_kit.editions %}
+                        {% for ed in (network or media_kit.editions) %}
                         <label>
                             <input type="checkbox" name="editions" value="{{ ed.slug }}">
                             {{ ed.name }}
