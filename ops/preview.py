@@ -42,7 +42,7 @@ TODAY = date.today()
 NOW = datetime.now(timezone.utc)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row",
-         "paid_industry_pro", "daily_action", "general_dispatch",
+         "paid_industry_pro", "daily_action", "general_dispatch", "advertisers",
          "network_reports", "reuse_outputs", "backstory_podcast", "free_guides", "welcome_words", "welcome_sequence")
 
 CONTENT = ROOT / "ops" / "preview_content"

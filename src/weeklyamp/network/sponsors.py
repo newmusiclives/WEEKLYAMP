@@ -99,9 +99,10 @@ def for_date(repo, on: str) -> list[dict]:
                                   "AND starts_on <= ? AND ends_on >= ?", (on, on)) if is_ready(p)]
 
 
-def choose(placements: list[dict], *, edition: str, city: str, paid: bool, lead: Optional[dict]) -> dict:
+def choose(placements: list[dict], *, edition: str, city: str, paid: bool, lead: Optional[dict], asking: bool = True) -> dict:
     """The sponsor for each slot in one send: {'top': ..., 'mid': ..., 'bottom': ...}.
-    Paying readers see none. Unsold slots get a TrueFans house ad."""
+    Paying readers see none. Unsold slots get a TrueFans house ad. With `asking` off (the public
+    /advertise page is switched off) a music edition's unsold bottom slot stays empty rather than link to it."""
     if paid:
         return {}
     out: dict = {}
@@ -117,7 +118,10 @@ def choose(placements: list[dict], *, edition: str, city: str, paid: bool, lead:
             continue                                         # never beside a rival venue's lead story
         out[p["position"]] = p
         used.add(p["category"])
+    general = bool(EDITIONS.get(edition)) and EDITIONS[edition].brand == "general"
     for position in ("mid", "bottom"):
+        if position == "bottom" and not asking and not general:
+            continue
         out.setdefault(position, house(position, edition))
     return out
 

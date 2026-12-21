@@ -181,7 +181,7 @@ def build_message(repo, config, send, reader: dict, *, issues: dict, placements:
     lead = send.picks()[0].item if send.picks() else None
     ads = {} if letter else sponsors.choose(
         [p for p in placements if p["tier"] == "local" or on[F.NETWORK_SPONSORS]],
-        edition=send.slot.edition, city=reader["city"], paid=reader["paid"], lead=lead)
+        edition=send.slot.edition, city=reader["city"], paid=reader["paid"], lead=lead, asking=enabled(F.ADVERTISERS, repo=repo))
     corrections = [pool.hydrate(r) for r in rows(
         repo, "SELECT p.* FROM reader_seen s JOIN pool_items p ON p.id = s.item_id WHERE s.subscriber_id = ? "
               "AND s.corrected = 0 AND p.type = 'show' AND p.status = 'cancelled' AND p.event_start > ?",
@@ -322,6 +322,12 @@ def candidates(repo, issue: dict, now: Optional[datetime] = None) -> list[dict]:
         i["type"] == "action" if ed.slug == "artist" else ed.audience & set(i["audience_list"]) and i["type"] != "action")]
 
 
+def in_frame(html: str) -> str:
+    """The web copy of an issue sits in a frame on its page: every link should open the whole page, not load inside the frame."""
+    import re
+    return re.sub(r"(<head[^>]*>)", r'\1<base target="_top">', html, count=1, flags=re.I)
+
+
 def web_issue(repo, config, issue: dict, city: str = "", now: Optional[datetime] = None) -> Optional[dict]:
     """The issue as a reader with no history gets it: the archive and previews."""
     ed, settings, on = EDITIONS[issue["edition"]], get_settings(repo), flags(repo)
@@ -337,7 +343,7 @@ def web_issue(repo, config, issue: dict, city: str = "", now: Optional[datetime]
     if not sends:
         return None
     ads = sponsors.choose(sponsors.for_date(repo, issue["issue_date"]), edition=ed.slug, city=city, paid=False,
-                          lead=sends[0].picks()[0].item)
+                          lead=sends[0].picks()[0].item, asking=enabled(F.ADVERTISERS, repo=repo))
     msg = render_send(repo, config, sends[0], reader, issues={(ed.slug, issue["issue_date"]): issue}, ads=ads,
                       settings=settings, flags={**on, F.REFERRALS: False})
     return {**msg, "picks": sends[0].picks()}

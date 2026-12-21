@@ -229,7 +229,7 @@ async def issue_email(request: Request, edition: str, day: str, city: str = ""):
     made = sending.web_issue(repo, get_config(), _issue(repo, edition, day, request), city)
     if not made:
         raise HTTPException(404)
-    return HTMLResponse(made["html"])
+    return HTMLResponse(sending.in_frame(made["html"]))
 
 
 @router.get("/read/story/{item_id}", response_class=HTMLResponse, dependencies=[_NEW])

@@ -162,3 +162,14 @@ def test_an_issue_page_may_frame_its_own_email(net, client):
     assert r.headers.get("x-frame-options") == "SAMEORIGIN"
     assert "frame-ancestors 'self'" in r.headers.get("content-security-policy", "")
     assert client.get("/general").headers.get("x-frame-options") == "DENY"
+
+
+def test_links_in_a_framed_issue_open_the_whole_page_and_never_point_at_a_closed_page(net, client):
+    from weeklyamp.network import sending, sponsors
+    assert '<head><base target="_top">' in sending.in_frame("<html><head><title>x</title></head></html>")
+    asking = sponsors.choose([], edition="magazine", city="", paid=False, lead=None)
+    assert asking["bottom"]["link"] == "/advertise"
+    closed = sponsors.choose([], edition="magazine", city="", paid=False, lead=None, asking=False)
+    assert "bottom" not in closed and closed["mid"]["link"] == "https://truefansconnect.com"
+    general = sponsors.choose([], edition="gd-town", city="", paid=False, lead=None, asking=False)
+    assert general["bottom"]["link"] == "/general#advertise"

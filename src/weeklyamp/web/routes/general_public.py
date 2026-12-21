@@ -136,7 +136,7 @@ async def issue_email(request: Request, edition: str, day: str, city: str = ""):
     made = sending.web_issue(repo, get_config(), issue, city)
     if not made:
         raise HTTPException(404)
-    return HTMLResponse(made["html"])
+    return HTMLResponse(sending.in_frame(made["html"]))
 
 
 # ---- cross-promotion: a business offers something to readers and to other businesses ----
