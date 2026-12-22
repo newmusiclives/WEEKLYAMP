@@ -272,7 +272,28 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
     breaks += [{"kind": "question", "q": q} for q in questions if q not in quiz]
     if ads:
         breaks.append({"kind": "ad", "ad": {**(FROM_TRUEFANS_GENERAL if general else FROM_TRUEFANS), "id": 0, "sponsor_name": "", "image_url": "", "label": "From TrueFans"}})
+    # Music editions open with the editor's note and an "In this issue" list, and
+    # close with the editor's P.S. Letters and the General DISPATCH keep their own shape.
+    music = bool(edition and edition.brand == "music" and not letter)
+    toc: list[dict] = []
+    if music:
+        issue_parts = [x for x in parts if x.get("edition")]
+        for part in issue_parts:
+            for sec in part["sections"]:
+                if not sec["picks"]:
+                    continue
+                title = sec["title"] or ("Lead story" if sec["style"] == "lead" else part["name"])
+                if len(issue_parts) > 1 and part is not issue_parts[0]:
+                    title = f"{part['name']}: {title}"
+                toc.append({"title": title, "line": sec["style"] == "line", "count": len(sec["picks"]),
+                            "items": [{"id": p.item["id"], "title": p.item["title"]} for p in sec["picks"]]})
+    ps = (issue.get("ps") or "").strip() if music else ""
+    # The P.S. is always the editor's, whoever approved the issue. The drawn signature is Paul's, so it only goes under his name.
+    ps_by = (settings.get("editor_name") or "").strip() if ps else ""
+    ps_sig = config.amp.signature_url if ps_by == "Paul Saunders" else ""
+    note_title = f"A note from {((settings.get('editor_name') or '').split() or ['the editor'])[0]}" if music else ""
     ctx = dict(
+        note_title=note_title, toc=toc, ps=ps, ps_by=ps_by, ps_sig=ps_sig,
         breaks=breaks, brand_name="General DISPATCH" if general else "TrueFans DISPATCH",
         subject=subject, parts=parts, letter=letter, edition=edition, issue=issue, lead=lead, reader=reader,
         when=long_date(send.when), minutes=max(1, round(words / 176)), ads=ads, questions=questions, results=results,

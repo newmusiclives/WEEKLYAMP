@@ -2597,6 +2597,15 @@ CREATE INDEX IF NOT EXISTS idx_artist_reuse_okays ON artist_reuse_okays(artist_r
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (66);
 """,
+    67: """
+-- v67: a title for the opening note, and the editor's closing P.S., on each network
+-- issue. Two new columns with defaults, so existing issues keep working. To reverse (SQLite 3.35+ / Postgres):
+--   ALTER TABLE network_issues DROP COLUMN ps; ALTER TABLE network_issues DROP COLUMN intro_title; DELETE FROM schema_version WHERE version = 67;
+ALTER TABLE network_issues ADD COLUMN ps TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN intro_title TEXT NOT NULL DEFAULT '';
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (67);
+""",
 }
 
 
@@ -2784,6 +2793,14 @@ INSERT INTO schema_version (version) VALUES (49) ON CONFLICT DO NOTHING;
 
 # v65: voice notes hold their audio as BYTEA on Postgres.
 PG_MIGRATIONS[65] = PG_MIGRATIONS[65].replace("audio BLOB,", "audio BYTEA,")
+
+PG_MIGRATIONS[67] = """
+-- v67: the opening note's title and the closing P.S. (see the SQLite migration)
+ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS ps TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS intro_title TEXT NOT NULL DEFAULT '';
+
+INSERT INTO schema_version (version) VALUES (67) ON CONFLICT DO NOTHING;
+"""
 
 PG_MIGRATIONS[58] = """
 -- v58: AMP issue kinds (see the SQLite migration)

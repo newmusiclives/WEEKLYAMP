@@ -146,12 +146,41 @@ def test_an_unsigned_issue_never_sends_and_signing_needs_the_essentials(repo, cf
     assert box.sent == []
     item(repo, title="Feature", featured=1, artist_names="Feat", links={"support": "https://example.com/s"})
     run(repo, "UPDATE network_issues SET subject = 'S' WHERE id = 1")
+    assert sending.approve_issue(repo, 1, "Paul", MON) == [
+        "It needs a short opening note from the editor.", "It needs a P.S. to close the issue."]
+    run(repo, "UPDATE network_issues SET intro = 'A note to open.', ps = 'One more thing.' WHERE id = 1")
     over = item(repo, type="show", title="Monday show", artist_names="M", venue_name="V", event_start="2027-03-01T20:00", expiry="")
     assert over not in [i["id"] for i in sending.candidates(repo, one(repo, "SELECT * FROM network_issues"), MON)]
     assert sending.approve_issue(repo, 1, "", MON) == ["A person has to sign it."]
     assert sending.approve_issue(repo, 1, "Paul", MON) == []
     week(repo, cfg, box)
     assert len(box.sent) == 1 and "Support Feat" in box.sent[0][1]["html"]
+    html, text = box.sent[0][1]["html"], box.sent[0][1]["text"]
+    # Opening note, then "In this issue" linking each story, and the editor's P.S. last, signed.
+    assert html.index("A note from Paul") < html.index("A note to open.") < html.index("In this issue") < html.index("One more thing.")
+    assert 'href="#ps"' in html and 'id="ps"' in html and "P.S. from Paul" in html
+    assert all(f'id="s{i}"' in html for i in [int(x) for x in one(repo, "SELECT item_ids FROM network_issues")["item_ids"].split(",")][:3])
+    assert html.index("One more thing.") < html.index("Unsubscribe")
+    assert "IN THIS ISSUE" in text and "One more thing." in text
+    # Signed "Paul Saunders" with his drawn signature, even though "Paul" typed the approval.
+    assert html.index("One more thing.") < html.index("PKS_Sig.jpeg") < html.index("Paul Saunders</p>") < html.index("Unsubscribe")
+    assert "Paul Saunders" in text
+
+
+def test_pauls_drawn_signature_never_goes_under_another_editors_name(repo, cfg):
+    from weeklyamp.network.editions import save_settings
+    on(repo, "new_schedule", "mixer")
+    save_settings(repo, {"editor_name": "Sam Editor"})
+    rd.sign_up(repo, email="a@x.com")
+    stock(repo, 4)
+    item(repo, title="Feature", featured=1, artist_names="Feat", links={"support": "https://example.com/s"})
+    run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro_title, intro, ps) VALUES ('magazine', ?, 'S', 'My own title', 'Hi.', 'Bye now.')", (DAYS["magazine"],))
+    assert sending.approve_issue(repo, 1, "Paul Saunders", MON) == []
+    box = Outbox()
+    week(repo, cfg, box)
+    html = box.sent[0][1]["html"]
+    assert "Sam Editor</p>" in html and "PKS_Sig" not in html
+    assert html.index("My own title") < html.index("Hi.</p>") and "A note from" not in html
 
 
 def test_every_sign_up_is_credited_and_private(repo):
@@ -225,7 +254,7 @@ def test_archive_pages_and_email_view(repo, cfg):
     item(repo, title="Feature <b>x</b>", featured=1, artist_names="Feat", links={"support": "https://example.com/s"}, body="Para one.\n\nPara two.")
     paid = item(repo, title="Secret", paid_only=1)
     day = "2026-01-07"
-    run(repo, "INSERT INTO network_issues (edition, issue_date, subject, lead_item_id) VALUES ('magazine', ?, 'Big news', ?)", (day, ids[0]))
+    run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, ps, lead_item_id) VALUES ('magazine', ?, 'Big news', 'Note', 'P.S.', ?)", (day, ids[0]))
     assert sending.approve_issue(repo, 1, "Paul") == []
     c = TestClient(create_app(), follow_redirects=False)
     for path in ("/", "/read", "/read?q=feature", f"/read/issue/magazine/{day}", f"/read/issue/magazine/{day}/email", f"/read/story/{ids[0]}", "/read/artist/feat", "/subscribe"):
@@ -632,9 +661,10 @@ def test_admin_can_run_an_issue_from_start_to_signed(repo, admin):
     thursday = (datetime.fromisoformat(wed) + timedelta(days=1)).date().isoformat()
     assert "err=" in post("/admin/network/issues", edition="magazine", issue_date=thursday).headers["location"]
     post("/admin/network/issues", edition="magazine", issue_date=wed)
-    r = post("/admin/network/issues/1", do="approve", subject="Hello", intro="Hi", signed_by="Paul Saunders", lead_item_id="2")
+    r = post("/admin/network/issues/1", do="approve", subject="Hello", intro_title="My title", intro="Hi", ps="Bye for now.", signed_by="Paul Saunders", lead_item_id="2")
     assert "Signed" in r.headers["location"], r.headers["location"]
     assert one(repo, "SELECT status, signed_by, number FROM network_issues") == {"status": "approved", "signed_by": "Paul Saunders", "number": 1}
+    assert one(repo, "SELECT intro_title FROM network_issues")["intro_title"] == "My title"
     post("/admin/network/sponsors", do="book", sponsor_name="Shop", headline="H", edition="magazine", position="top", tier="local", cities="tucson",
          starts_on=wed, ends_on=wed, price="125.50", link="https://example.com")
     assert one(repo, "SELECT price_cents FROM sponsor_placements")["price_cents"] == 12550

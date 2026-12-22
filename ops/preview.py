@@ -11,6 +11,7 @@ anything marked "sample" are invented, and every page says so. The show dates
 run out in late January 2027; after that, put new ones in SHOWS.
 """
 
+import json
 import os
 import pathlib
 import random
@@ -74,6 +75,8 @@ SHOWS = [
     ("2027-01-16T20:00", "The Mountain Goats, solo", "The Mountain Goats", "Rialto Theatre", "Indie", "", RIALTO + "the-mountain-goats-rialto-theatre/", "John Darnielle on his own. Standing. Doors at seven."),
     ("2027-01-23T20:00", "Trombone Shorty & Orleans Avenue", "Trombone Shorty", "Fox Tucson Theatre", "Funk", "$70 to $174", FOX + "trombone-shorty-2027/", "The big night of the Tucson Jazz Festival."),
 ]
+# The opening note and closing P.S. for each music issue, drafted in Paul's voice for Paul to approve.
+NOTES = json.loads((CONTENT / "editor_notes.json").read_text(encoding="utf-8"))
 BAND, HALL = "The Paper Lanterns (sample)", "Half Moon Hall (sample)"
 GENRES = ("Folk", "Americana", "Soul", "Indie", "Country", "Blues", "Rock", "Pop", "Latin", "Jazz", "Electronic")
 
@@ -96,7 +99,6 @@ class Nowhere:
 def general(repo, first: str, last: str, far: str, add, people: list) -> tuple[dict, dict]:
     """The General DISPATCH sample: Corrales, its real sourced stories and shows, sample offers and readers.
     Returns ({edition: (subject, intro)}, {edition: lead item id})."""
-    import json
     folder = CONTENT / "general"
     if not (folder / "extras.json").exists():
         return {}, {}
@@ -271,12 +273,7 @@ def build(repo, config):
             assert i, why
             run(repo, "UPDATE sponsor_placements SET staff_ok = 1, sponsor_ok = 1, operator_ok = 1 WHERE id = ?", (i,))
 
-    words = {
-        "magazine": ("Hello, I'm Johnny Cash", "Streams prove a song was played. They don't prove anyone will think of you tomorrow.\n\nSo this week is about being remembered. We start with the man who told every room his name, long after every room knew it. Then we get practical: a seven-day plan, a test you can run with ten friends, and one book worth your pencil.\n\nIf you only do one thing this week: at your next show, talk to one person you don't know. Ask their name. Tell them yours. Write it down before you pack up."),
-        "fan": ("Ryanhood come home, and a Christmas mariachi", "It's the last weekend before Christmas, and downtown Tucson has a show for everybody you're related to. Here's who's playing, one band you may not know yet, and a few things to read while the oven's on."),
-        "artist": ("Five things, about an hour and a half", "This week is for being found. Start by looking yourself up, finish by giving people somewhere to leave their name. In between, thank three of the ones who already did. None of it costs anything."),
-        "industry": ("$10 billion at the top, 258 tickets at the bottom", "Pollstar's year-end numbers are the biggest ever. They also show how little of that reached the smallest rooms. This week we read them alongside two lawsuits, a monopoly verdict still waiting for its remedy, and two sets of results.\n\nThere's also something to fix before January 1: the rate you pay songwriters on records goes up. Every figure has its source underneath."),
-        "venue": ("The Sandia Bar, and 55 decibels at the fence", "This week starts in Corrales. The Sandia Bar has free live music every Saturday and Sunday afternoon, and the village council is deciding how loud that can be. We look at whether the slot pays, then at what the draft says and how to measure your own patio before anybody else does.\n\nAfter that: one show worked out under three deals, the price on your poster, the license letter, and what to do when people buy their tickets later than they used to.")}
+    words = {ed: (n["subject"], n["intro"]) for ed, n in NOTES.items()}
     gwords, gleads = general(repo, first, (MONDAY + timedelta(days=13)).isoformat(), far, add, people)
     words.update(gwords)
     later = {"gd-town": "Next week's Town Edition (draft)", "gd-business": "Next week's Business Edition (draft)", "magazine": "Next week's Magazine (draft)", "fan": "Christmas weekend in Tucson", "artist": "Next week's five (draft)", "industry": "Next week's Brief (draft)", "venue": "Next week's Venue Edition (draft)"}
@@ -285,7 +282,8 @@ def build(repo, config):
             continue
         for week in (0, 7):
             day = MONDAY + timedelta(days=e.weekday + week)
-            run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, lead_item_id) VALUES (?, ?, ?, ?, ?)", (e.slug, day.isoformat(), *(words[e.slug] if not week else (later[e.slug], "")), lead if e.slug == "magazine" else gleads.get(e.slug, 0) if not week else 0))
+            note = NOTES.get(e.slug, {}) if not week else {}
+            run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, intro_title, ps, lead_item_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (e.slug, day.isoformat(), *(words[e.slug] if not week else (later[e.slug], "")), note.get("title", ""), note.get("ps", ""), lead if e.slug == "magazine" else gleads.get(e.slug, 0) if not week else 0))
             i = one(repo, "SELECT id FROM network_issues ORDER BY id DESC LIMIT 1")["id"]
             if week == 0 and day <= TODAY:
                 bad = sending.approve_issue(repo, i, "Sample Editor", datetime.combine(day - timedelta(days=1), datetime.min.time(), timezone.utc))

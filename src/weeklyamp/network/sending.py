@@ -475,4 +475,9 @@ def issue_problems(repo, issue: dict, now: Optional[datetime] = None) -> list[st
             out.append("The featured artist needs a support link.")
     if not issue["subject"]:
         out.append("It needs a subject line.")
+    if ed.brand == "music":
+        if not (issue.get("intro") or "").strip():
+            out.append("It needs a short opening note from the editor.")
+        if not (issue.get("ps") or "").strip():
+            out.append("It needs a P.S. to close the issue.")
     return out

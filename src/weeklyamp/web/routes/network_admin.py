@@ -281,8 +281,9 @@ async def issue_save(request: Request, issue_id: int):
     if i["status"] == "approved":
         return go(here, err="This issue is signed. Take it back to draft to change it.")
     lead = str(form.get("lead_item_id") or "0")
-    run(repo, "UPDATE network_issues SET subject = ?, intro = ?, lead_item_id = ? WHERE id = ?",
-        (str(form.get("subject") or "").strip()[:150], str(form.get("intro") or "").strip()[:3000], int(lead) if lead.isdigit() else 0, issue_id))
+    run(repo, "UPDATE network_issues SET subject = ?, intro_title = ?, intro = ?, ps = ?, lead_item_id = ? WHERE id = ?",
+        (str(form.get("subject") or "").strip()[:150], str(form.get("intro_title") or "").strip()[:100], str(form.get("intro") or "").strip()[:3000],
+         str(form.get("ps") or "").strip()[:3000], int(lead) if lead.isdigit() else 0, issue_id))
     if do == "approve":
         bad = sending.approve_issue(repo, issue_id, str(form.get("signed_by") or ""))
         if not bad and enabled(F.SEND_CHECKS, repo=repo):
