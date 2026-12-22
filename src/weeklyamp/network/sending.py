@@ -97,7 +97,7 @@ def get_adapter(repo, config) -> Adapter:
 def flags(repo) -> dict:
     return {n: enabled(n, repo=repo) for n in (
         F.INTERACTIVE_BLOCKS, F.REFERRALS, F.ARTIST_LETTERS, F.VENUE_WHATS_ON, F.PAID_FRONT_ROW, F.NETWORK_SPONSORS,
-        F.PAID_INDUSTRY_PRO)}
+        F.PAID_INDUSTRY_PRO, F.NETWORK_PLAYERS)}
 
 
 # ---- which sends a reader has coming ----
@@ -376,6 +376,12 @@ def daily(repo, config, now: Optional[datetime] = None) -> dict:
                                      "content", "/admin/network/cities")
     if not enabled(F.NEW_SCHEDULE, repo=repo):
         return out
+    if enabled(F.NETWORK_PLAYERS, repo=repo):
+        from weeklyamp.network import players
+        out["player_problems"] = players.sync_all(repo)
+        if out["player_problems"]:
+            repo.create_notification("A music feed didn't load", " ".join(out["player_problems"])[:900], "warning",
+                                     "content", "/admin/network/players")
     pool.expire_old(repo, now)
     out["readers"] = rd.refresh_engagement(repo, now)
     tomorrow = (now + timedelta(days=1)).date()
@@ -480,4 +486,7 @@ def issue_problems(repo, issue: dict, now: Optional[datetime] = None) -> list[st
             out.append("It needs a short opening note from the editor.")
         if not (issue.get("ps") or "").strip():
             out.append("It needs a P.S. to close the issue.")
+    if enabled(F.NETWORK_PLAYERS, repo=repo):
+        from weeklyamp.network import players
+        out += players.issue_problems(repo, issue)
     return out

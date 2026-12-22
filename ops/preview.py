@@ -44,7 +44,7 @@ NOW = datetime.now(timezone.utc)
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 FLAGS = ("new_schedule", "mixer", "interactive_blocks", "local_pool", "artist_letters", "venue_whats_on", "network_sponsors", "referrals", "paid_front_row",
          "paid_industry_pro", "daily_action", "general_dispatch", "advertisers",
-         "network_reports", "reuse_outputs", "backstory_podcast", "free_guides", "welcome_words", "welcome_sequence")
+         "network_reports", "reuse_outputs", "backstory_podcast", "free_guides", "welcome_words", "welcome_sequence", "network_players")
 
 CONTENT = ROOT / "ops" / "preview_content"
 # The newest core pick wins a tie, so each line runs from first choice to last.
@@ -273,6 +273,7 @@ def build(repo, config):
             assert i, why
             run(repo, "UPDATE sponsor_placements SET staff_ok = 1, sponsor_ok = 1, operator_ok = 1 WHERE id = ?", (i,))
 
+    tracks = sample_players(repo)
     words = {ed: (n["subject"], n["intro"]) for ed, n in NOTES.items()}
     gwords, gleads = general(repo, first, (MONDAY + timedelta(days=13)).isoformat(), far, add, people)
     words.update(gwords)
@@ -285,6 +286,8 @@ def build(repo, config):
             note = NOTES.get(e.slug, {}) if not week else {}
             run(repo, "INSERT INTO network_issues (edition, issue_date, subject, intro, intro_title, ps, lead_item_id) VALUES (?, ?, ?, ?, ?, ?, ?)", (e.slug, day.isoformat(), *(words[e.slug] if not week else (later[e.slug], "")), note.get("title", ""), note.get("ps", ""), lead if e.slug == "magazine" else gleads.get(e.slug, 0) if not week else 0))
             i = one(repo, "SELECT id FROM network_issues ORDER BY id DESC LIMIT 1")["id"]
+            if week == 0 and e.brand == "music":
+                run(repo, "UPDATE network_issues SET track_ids = ? WHERE id = ?", (tracks, i))
             if week == 0 and day <= TODAY:
                 bad = sending.approve_issue(repo, i, "Sample Editor", datetime.combine(day - timedelta(days=1), datetime.min.time(), timezone.utc))
                 print(e.name, day, "signed" if not bad else bad)
@@ -326,6 +329,48 @@ def extras(repo, config):
             [("owner", str(x["id"])) for x in rows(repo, "SELECT id FROM owner_letters")]:
         report_mail.send_one(repo, config, kind, ref, sent_by="Preview")
     print(f"{len(GUIDES)} free guides, {len(made)} reuse drafts, welcome words loaded")
+
+
+def sample_players(repo) -> str:
+    """Pretend feeds from TrueFans RADIO and TrueFans LABEL. The artists and stations are invented and
+    the audio is a soft test tone made below. Returns the track ids for this week's issues."""
+    from weeklyamp.network import players
+    here = f"http://127.0.0.1:{PORT}/preview-sample"
+    station = lambda ref, name, slogan, **f: {"id": ref, "name": name, "slogan": slogan, "url": f"{here}/{ref}", "playable": True, **f}      # noqa: E731
+    players.save_stations(repo, [
+        station("tucson", "Tucson Radio (sample)", "A sample town station.", madeFor="place", city="Tucson"),
+        station("corrales", "Corrales Radio (sample)", "A sample town station.", madeFor="place", city="Corrales"),
+        station("folk", "Folk Radio (sample)", "A sample genre station.", madeFor="genre"),
+        station("americana", "Americana Radio (sample)", "A sample genre station.", madeFor="genre"),
+        station("hotel", "Hotel Radio (sample)", "A sample business station. Never chosen automatically.", madeFor="other"),
+        {**station("lanterns", "The Paper Lanterns (sample) Radio", "A sample artist station, not open yet.", madeFor="artist", artist=BAND), "playable": False}])
+    label = {"signed": True, "consent": True, "artistUrl": "https://example.com/artist", "audioUrl": f"{here}/tone.wav"}
+    players.save_label_tracks(repo, [
+        {**label, "id": "s1", "title": "Half Moon Hall (sample)", "artist": BAND, "origin": "human", "genre": "Folk", "bio": "A sample bio. The Paper Lanterns are an invented band, here to show how a featured artist looks."},
+        {**label, "id": "s2", "title": "Glass Weather (sample)", "artist": "Vela Marsh (sample)", "origin": "ai", "genre": "Electronic", "bio": "A sample bio for an invented AI artist. Every AI artist is labelled."},
+        {**label, "id": "s3", "title": "Waiting for review (sample)", "artist": "Night Bus Home (sample)", "origin": "human", "genre": "Indie", "bio": "A sample track nobody has cleared yet."}])
+    ready = []
+    for t in rows(repo, "SELECT * FROM featured_tracks WHERE source_ref IN ('s1', 's2') ORDER BY id"):
+        i, bad = players.save_track(repo, t["id"], {**t, "permission_by": "Sample data", "permission_how": "Invented for the preview"}, ready=True)
+        assert not bad, bad
+        ready.append(str(i))
+    return ",".join(ready)
+
+
+def sample_media(path: str) -> tuple[bytes, bytes]:
+    """The pretend stations' widget, and the test tone."""
+    if path.endswith("/tone.wav"):
+        import io
+        import math
+        import struct
+        import wave
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(8000)
+            w.writeframes(b"".join(struct.pack("<h", int(2500 * math.sin(k * 2 * math.pi * 220 / 8000))) for k in range(8000 * 4)))
+        return b"audio/wav", buf.getvalue()
+    return b"text/html; charset=utf-8", (b'<!doctype html><title>Sample station</title><body style="margin:0;font:600 16px/1.4 sans-serif;color:#15140F"><div style="border:1px solid #ccc;'
+                                         b'border-radius:16px;padding:16px;background:#fff">Sample station<br><span style="font-weight:400">The live TrueFans RADIO player sits here.</span></div>')
 
 
 def paid_perks(repo, people, band):
@@ -381,6 +426,10 @@ def serve(config):
             b'<a href="/" style="color:#fff">Site</a> &nbsp; <a href="/admin/network" style="color:#fff">Admin</a></div>')
 
     async def labelled(scope, receive, send):
+        if scope["type"] == "http" and scope["path"].startswith("/preview-sample/"):
+            kind, data = sample_media(scope["path"])
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", kind), (b"content-length", str(len(data)).encode())]})
+            return await send({"type": "http.response.body", "body": data})
         if scope["type"] != "http" or scope["path"].endswith("/email"):
             return await app(scope, receive, send)
         scope = {**scope, "headers": [h for h in scope["headers"] if h[0] != b"accept-encoding"]}     # the note can't go into a zipped page

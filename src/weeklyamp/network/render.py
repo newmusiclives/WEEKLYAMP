@@ -272,6 +272,17 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
     breaks += [{"kind": "question", "q": q} for q in questions if q not in quiz]
     if ads:
         breaks.append({"kind": "ad", "ad": {**(FROM_TRUEFANS_GENERAL if general else FROM_TRUEFANS), "id": 0, "sponsor_name": "", "image_url": "", "label": "From TrueFans"}})
+    # The players: a card here, the real thing on the web page. A letter belongs to its owner, so it has none.
+    play = {}
+    if flags.get("network_players") and issue.get("id") and not letter:
+        from weeklyamp.network import players
+        play = players.for_issue(repo, issue, [p.item for p in send.picks()], reader["city"])
+        base = "general/issue" if general else "read/issue"
+        play["url"] = f"{site}/{base}/{first.edition}/{issue['issue_date']}" + (f"?city={reader['city']}" if reader["city"] else "") + "#listen"
+        if play["tracks"]:
+            breaks.insert(0, {"kind": "tracks"})
+        if play["station"]:
+            breaks.insert(min(len(breaks), 3), {"kind": "station"})
     # Music editions open with the editor's note and an "In this issue" list, and
     # close with the editor's P.S. Letters and the General DISPATCH keep their own shape.
     music = bool(edition and edition.brand == "music" and not letter)
@@ -287,13 +298,18 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
                     title = f"{part['name']}: {title}"
                 toc.append({"title": title, "line": sec["style"] == "line", "count": len(sec["picks"]),
                             "items": [{"id": p.item["id"], "title": p.item["title"]} for p in sec["picks"]]})
+        heard = [{"id": "tracks", "title": f"{t['artist_name']}: {t['title']}"} for t in play.get("tracks", [])]
+        if play.get("station"):
+            heard.append({"id": "station", "title": f"{play['station']['name']}, on TrueFans RADIO"})
+        if heard:
+            toc.append({"title": "Listen", "line": False, "count": len(heard), "items": heard})
     ps = (issue.get("ps") or "").strip() if music else ""
     # The P.S. is always the editor's, whoever approved the issue. The drawn signature is Paul's, so it only goes under his name.
     ps_by = (settings.get("editor_name") or "").strip() if ps else ""
     ps_sig = config.amp.signature_url if ps_by == "Paul Saunders" else ""
     note_title = f"A note from {((settings.get('editor_name') or '').split() or ['the editor'])[0]}" if music else ""
     ctx = dict(
-        note_title=note_title, toc=toc, ps=ps, ps_by=ps_by, ps_sig=ps_sig,
+        play=play, note_title=note_title, toc=toc, ps=ps, ps_by=ps_by, ps_sig=ps_sig,
         breaks=breaks, brand_name="General DISPATCH" if general else "TrueFans DISPATCH",
         subject=subject, parts=parts, letter=letter, edition=edition, issue=issue, lead=lead, reader=reader,
         when=long_date(send.when), minutes=max(1, round(words / 176)), ads=ads, questions=questions, results=results,
@@ -315,4 +331,4 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
     text = env.get_template("network_email.txt.j2").render(**ctx)
     return {"subject": subject, "html": html, "text": re.sub(r"\n{3,}", "\n\n", text).strip(),
             "from_name": f"{letter['name']} via DISPATCH" if letter else ("General DISPATCH" if general else "TrueFans DISPATCH"),
-            "reply_to": letter["reply_to"] if letter else ""}
+            "reply_to": letter["reply_to"] if letter else "", "players": play}

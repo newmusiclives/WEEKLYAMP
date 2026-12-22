@@ -19,6 +19,7 @@
 <section class="hero net-tight"><div class="wrap">
     <p class="muted">{{ ed.name }}{% if issue.number %}, No. {{ issue.number }}{% endif %}. {{ long_date(issue.issue_date) }}{% if issue.signed_by %}. Approved by {{ issue.signed_by }}{% endif %}</p>
     {% if issue.correction %}<p class="note err" style="margin-top:14px"><b>Correction:</b> {{ issue.correction }}</p>{% endif %}
+{% include "partials/net_players.html" %}
     <div class="net-read"><iframe src="{{ src }}" title="{{ subject }}" data-fit></iframe>
     <aside><div class="panel"><h2 class="net-h">Get {{ ed.name }} every {{ ed.day_name }}</h2>{% include "partials/net_signup.html" %}</div>
     <h2 class="net-h">In this issue</h2><ul class="net-list">{% for p in picks %}<li><a href="/read/story/{{ p.item.id }}">{{ p.item.title }}</a></li>{% endfor %}</ul></aside></div>

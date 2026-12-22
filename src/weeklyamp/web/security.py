@@ -988,6 +988,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             response.headers["Content-Security-Policy"] = (
                 _DOCS_CSP if request.url.path in _DOCS_PATHS else _CSP
             )
+        # A page with a player names the sites it may play from (network/players.py).
+        if extra := getattr(request.state, "csp_extra", ""):
+            response.headers["Content-Security-Policy"] += "; " + extra
         # HSTS only over HTTPS
         if request.headers.get("X-Forwarded-Proto") == "https":
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"

@@ -1,0 +1,25 @@
+{#- The two players as an email can show them: a card and a button to the web page that plays. -#}
+{%- macro go(url, label, bg, fg, t) -%}
+<a href="{{ url }}" style="display:inline-block;background:{{ bg }};color:{{ fg }};font:700 15px/1 {{ t }};text-decoration:none;padding:13px 20px;border-radius:999px;margin:0 8px 8px 0;">{{ label }}</a>
+{%- endmacro -%}
+{%- macro tracks(play, d, t, bg, fg, hi, soft) -%}
+<tr><td id="stracks" style="padding:30px 44px;background:{{ bg }};" class="pad">
+<div style="font:700 13px/1.3 {{ t }};color:{{ hi }};margin:0 0 14px;">{{ 'Featured track' if play.tracks|length == 1 else 'Featured tracks' }}</div>
+{% for x in play.tracks %}{% set again = not loop.first and x.artist_name == play.tracks[loop.index0 - 1].artist_name %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:{{ '0' if loop.first else '24px' }};"><tr>
+{% if x.art_url %}<td width="136" valign="top" style="padding-right:20px;"><a href="{{ play.url }}"><img src="{{ x.art_url }}" alt="{{ x.artist_name }}" width="116" style="display:block;width:116px;height:auto;"></a></td>{% endif %}
+<td valign="top"><div style="font:800 28px/1.06 {{ d }};color:{{ fg }};">{{ x.title }}</div>
+<div style="font:700 16px/1.4 {{ t }};color:{{ fg }};margin-top:5px;">{{ x.artist_name }}{% if x.origin == 'ai' %} <span style="font-weight:400;color:{{ soft }};">(AI artist)</span>{% endif %}</div>
+{% if x.bio and not again %}<p style="font:400 16px/1.55 {{ t }};color:{{ soft }};margin:10px 0 0;">{{ x.bio }}</p>{% endif %}
+<div style="margin-top:14px;">{{ go(play.url, 'Play', hi, bg, t) }}{% if not again %}<a href="{{ x.artist_url }}" style="font:700 15px/2.6 {{ t }};color:{{ fg }};">More from {{ x.artist_name }}</a>{% endif %}</div></td>
+</tr></table>{% endfor %}
+</td></tr>
+{%- endmacro -%}
+{%- macro station(play, d, t, ink, bg, mute, btn) -%}
+{%- set s = play.station -%}
+<tr><td id="sstation" style="padding:28px 44px;background:{{ bg }};" class="pad">
+<div style="font:700 13px/1.3 {{ t }};color:{{ mute }};margin:0 0 8px;">On TrueFans RADIO</div>
+<div style="font:800 28px/1.06 {{ d }};color:{{ ink }};">{{ s.name }}</div>
+{% if s.slogan %}<p style="font:400 16px/1.5 {{ t }};color:{{ ink }};margin:8px 0 0;">{{ s.slogan }}</p>{% endif %}
+<div style="margin-top:14px;">{{ go(play.url, 'Listen live', btn, '#FFFFFF', t) }}</div>
+</td></tr>
+{%- endmacro -%}

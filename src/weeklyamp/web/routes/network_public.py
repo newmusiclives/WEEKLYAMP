@@ -22,7 +22,7 @@ from starlette.routing import Match
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FeatureFlag as F, enabled, require_feature
-from weeklyamp.network import billing, cities, perks, pool, readers as rd, render as layout, reports, sending
+from weeklyamp.network import billing, cities, perks, players, pool, readers as rd, render as layout, reports, sending
 from weeklyamp.network.editions import EDITIONS, GENRES, MUSIC, get_settings, one, rows, run, visible
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import is_authenticated, is_city_path, rate_limit
@@ -218,7 +218,8 @@ async def issue_page(request: Request, edition: str, day: str, city: str = ""):
     made = sending.web_issue(repo, get_config(), issue, city)
     if not made:
         raise HTTPException(404)
-    return page("net_issue.html", request, issue=issue, ed=EDITIONS[edition], city=city, form=_form(request, home=edition), cities=open_cities(repo),
+    play = players.on_page(request, made)
+    return page("net_issue.html", request, issue=issue, ed=EDITIONS[edition], city=city, play=play, form=_form(request, home=edition), cities=open_cities(repo),
                 src=f"/read/issue/{edition}/{day}/email" + (f"?city={pool.slugify(city)}" if city else ""), subject=made["subject"], picks=made["picks"])
 
 

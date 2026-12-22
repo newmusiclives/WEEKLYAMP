@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FLAG_METADATA, FeatureFlag as F, enabled
-from weeklyamp.network import billing, cities, perks, pool, readers as rd, reports, sending, sponsors
+from weeklyamp.network import billing, cities, perks, players, pool, readers as rd, reports, sending, sponsors
 from weeklyamp.network.editions import DEFAULTS, EDITIONS, GENRES, SCOPES, TYPES, get_settings, one, rows, run, save_settings, visible
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import get_actor
@@ -24,7 +24,7 @@ router = APIRouter()
 city_router = APIRouter()
 
 FLAGS = (F.NEW_SCHEDULE, F.MIXER, F.INTERACTIVE_BLOCKS, F.GHL_SENDING, F.LOCAL_POOL, F.ARTIST_LETTERS, F.VENUE_WHATS_ON,
-         F.NETWORK_SPONSORS, F.REFERRALS, F.PAID_FRONT_ROW, F.PAID_INDUSTRY_PRO, F.VENUE_BILLING)
+         F.NETWORK_SPONSORS, F.REFERRALS, F.PAID_FRONT_ROW, F.PAID_INDUSTRY_PRO, F.VENUE_BILLING, F.NETWORK_PLAYERS)
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
@@ -243,7 +243,15 @@ async def issue_page(request: Request, issue_id: int):
     checks_on = enabled(F.SEND_CHECKS, repo=repo)
     if checks_on:
         from weeklyamp.delivery import safety
-    return page(request, "issue", issue=i, ed=EDITIONS[i["edition"]], picks=picks, problems=sending.issue_problems(repo, i) if i["status"] != "approved" else [],
+    play = {"players_on": enabled(F.NETWORK_PLAYERS, repo=repo)}
+    if play["players_on"]:
+        live = [c for c in cities.all_cities(repo) if c["state"] == "live"]
+        picks_for = [(name, players.for_issue(repo, i, picks, slug)) for name, slug in [("most readers", ""), *((c["name"], c["slug"]) for c in live)]]
+        chosen = players.track_ids(i)
+        play |= {"stations": [s for s in players.stations(repo) if players.can_play(s) or s["ref"] == i["station_ref"]], "chosen_tracks": chosen,
+                 "tracks": [t for t in rows(repo, "SELECT * FROM featured_tracks ORDER BY artist_name, id") if t["status"] == "ready" or t["id"] in chosen],
+                 "station_picks": [(name, p["station"], p["why"]) for name, p in picks_for]}
+    return page(request, "issue", **play, issue=i, ed=EDITIONS[i["edition"]], picks=picks, problems=sending.issue_problems(repo, i) if i["status"] != "approved" else [],
                 checks_on=checks_on, checks=safety.latest(repo, "network", issue_id) if checks_on else None,
                 settings=get_settings(repo), has_preview=bool(sending.web_issue(repo, config, i)), cities=cities.all_cities(repo), clip=clip)
 
@@ -284,6 +292,14 @@ async def issue_save(request: Request, issue_id: int):
     run(repo, "UPDATE network_issues SET subject = ?, intro_title = ?, intro = ?, ps = ?, lead_item_id = ? WHERE id = ?",
         (str(form.get("subject") or "").strip()[:150], str(form.get("intro_title") or "").strip()[:100], str(form.get("intro") or "").strip()[:3000],
          str(form.get("ps") or "").strip()[:3000], int(lead) if lead.isdigit() else 0, issue_id))
+    if enabled(F.NETWORK_PLAYERS, repo=repo):
+        station = str(form.get("station_ref") or "")
+        if station not in ("", players.NONE) and not one(repo, "SELECT id FROM radio_stations WHERE ref = ?", (station,)):
+            station = ""
+        ids = [x for x in form.getlist("track_ids") if str(x).isdigit()]
+        if len(ids) > players.MAX_TRACKS:
+            return go(here, err=f"The words are saved, but choose up to {players.MAX_TRACKS} tracks for one issue.")
+        run(repo, "UPDATE network_issues SET station_ref = ?, track_ids = ? WHERE id = ?", (station, ",".join(ids), issue_id))
     if do == "approve":
         bad = sending.approve_issue(repo, issue_id, str(form.get("signed_by") or ""))
         if not bad and enabled(F.SEND_CHECKS, repo=repo):
@@ -597,6 +613,51 @@ async def payouts_run(request: Request):
         return go("/admin/network/reports", err="Work out a month's shares once it's over.")
     r = billing.allocate_front_row(get_repo(), month)
     return go(f"/admin/network/reports?month={month}", f"{r['members']} members, ${r['artist_cents'] / 100:.2f} to artists.")
+
+
+# ---- the players ----
+
+@router.get("/players", response_class=HTMLResponse)
+async def players_page(request: Request):
+    repo = get_repo()
+    tracks = rows(repo, "SELECT * FROM featured_tracks ORDER BY CASE status WHEN 'review' THEN 0 WHEN 'ready' THEN 1 ELSE 2 END, id DESC LIMIT 200")
+    players.allow(request, tracks)
+    return page(request, "players", on=enabled(F.NETWORK_PLAYERS, repo=repo), stations=players.stations(repo), tracks=tracks, genres=GENRES,
+                made_for=players.MADE_FOR, feeds=[(w, players.feed_ready(w)) for w in ("RADIO", "LABEL")])
+
+
+@router.post("/players")
+async def players_sync(request: Request):
+    from starlette.concurrency import run_in_threadpool
+    which = str((await request.form()).get("sync") or "")
+    if which not in ("RADIO", "LABEL"):
+        raise HTTPException(400)
+    try:
+        return go("/admin/network/players", await run_in_threadpool(players.sync, get_repo(), which))
+    except players.FeedError as exc:
+        return go("/admin/network/players", err=str(exc))
+
+
+@router.post("/players/station/{ref}")
+async def players_station(request: Request, ref: str):
+    form = await request.form()
+    players.edit_station(get_repo(), ref, made_for=str(form.get("made_for") or ""), artist_names=str(form.get("artist_names") or ""),
+                         city=str(form.get("city") or ""), genres=form.getlist("genres"), hidden=bool(form.get("hidden")))
+    return go("/admin/network/players", "Station saved.")
+
+
+@router.post("/players/track/{track_id}")
+async def players_track(request: Request, track_id: int):
+    form, repo = await request.form(), get_repo()
+    if track_id and not one(repo, "SELECT id FROM featured_tracks WHERE id = ?", (track_id,)):
+        raise HTTPException(404)
+    given = {**{k: form.get(k) for k in players.TRACK_FIELDS}, "genres": form.getlist("genres")}
+    if not str(given["title"] or "").strip() and not str(given["artist_name"] or "").strip():
+        return go("/admin/network/players", err="Give the artist's name or a title.")
+    _, bad = players.save_track(repo, track_id, given, ready=bool(form.get("ready")))
+    if bad:
+        return go("/admin/network/players", err="Saved, but not cleared to run. " + " ".join(bad))
+    return go("/admin/network/players", "Cleared to run. Choose it on an issue's page." if form.get("ready") else "Saved.")
 
 
 @router.get("/settings", response_class=HTMLResponse)

@@ -41,6 +41,16 @@ Who's Booking: {{ perks.pro.booking }}
 
 {% endfor %}{% endif %}{% if perks and perks.streak and perks.streak.count %}Every quiz in {{ perks.streak.month }}: {{ perks.streak.names|join(', ') or (perks.streak.count ~ ' readers') }}{% if perks.streak.names and perks.streak.others %} and {{ perks.streak.others }} more{% endif %}.
 
+{% endif %}{% if play and play.tracks %}== Listen ==
+
+{% for x in play.tracks %}{{ x.artist_name }}: {{ x.title }}{% if x.origin == 'ai' %} (AI artist){% endif %}
+{{ x.bio }}
+{{ x.artist_url }}
+
+{% endfor %}Play it: {{ play.url }}
+
+{% endif %}{% if play and play.station %}{{ play.station.name }}, on TrueFans RADIO: {{ play.url }}
+
 {% endif %}{% if ps %}P.S.
 
 {{ ps }}

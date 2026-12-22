@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FeatureFlag as F, enabled, require_feature
-from weeklyamp.network import cities, pool, readers as rd, sending
+from weeklyamp.network import cities, players, pool, readers as rd, sending
 from weeklyamp.network.editions import EDITIONS, GENERAL, one, rows
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import is_authenticated, rate_limit
@@ -119,7 +119,8 @@ async def issue_page(request: Request, edition: str, day: str, city: str = ""):
     made = sending.web_issue(repo, get_config(), issue, city)
     if not made:
         raise HTTPException(404)
-    return page("gen_issue.html", request, issue=issue, ed=EDITIONS[edition], subject=made["subject"], picks=made["picks"],
+    play = players.on_page(request, made)
+    return page("gen_issue.html", request, issue=issue, play=play, ed=EDITIONS[edition], subject=made["subject"], picks=made["picks"],
                 src=f"/general/issue/{edition}/{day}/email" + (f"?city={pool.slugify(city)}" if city else ""),
                 form=_form(request, business_ed=edition == "gd-business", town_ed=edition == "gd-town"), towns=towns(repo))
 

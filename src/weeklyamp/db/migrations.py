@@ -2606,6 +2606,50 @@ ALTER TABLE network_issues ADD COLUMN intro_title TEXT NOT NULL DEFAULT '';
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (67);
 """,
+    68: """
+-- v68: the two players (network/players.py): TrueFans RADIO's stations, featured tracks, and
+-- what each issue plays. New tables and columns with defaults only. To reverse:
+--   DROP TABLE radio_stations; DROP TABLE featured_tracks;
+--   ALTER TABLE network_issues DROP COLUMN station_ref; ALTER TABLE network_issues DROP COLUMN track_ids; DELETE FROM schema_version WHERE version = 68;
+CREATE TABLE IF NOT EXISTS radio_stations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ref TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    slogan TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    made_for TEXT NOT NULL DEFAULT 'other',
+    artist_names TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    genres TEXT NOT NULL DEFAULT '',
+    playable INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    edited INTEGER NOT NULL DEFAULT 0,
+    synced_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS featured_tracks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    artist_name TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    artist_url TEXT NOT NULL DEFAULT '',
+    art_url TEXT NOT NULL DEFAULT '',
+    audio_url TEXT NOT NULL DEFAULT '',
+    genres TEXT NOT NULL DEFAULT '',
+    origin TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'staff',
+    source_ref TEXT NOT NULL DEFAULT '',
+    permission_by TEXT NOT NULL DEFAULT '',
+    permission_how TEXT NOT NULL DEFAULT '',
+    permission_at TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'review',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_featured_tracks_source ON featured_tracks(source, source_ref);
+ALTER TABLE network_issues ADD COLUMN station_ref TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN track_ids TEXT NOT NULL DEFAULT '';
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (68);
+""",
 }
 
 
@@ -2800,6 +2844,48 @@ ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS ps TEXT NOT NULL DEFAULT '';
 ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS intro_title TEXT NOT NULL DEFAULT '';
 
 INSERT INTO schema_version (version) VALUES (67) ON CONFLICT DO NOTHING;
+"""
+
+PG_MIGRATIONS[68] = """
+-- v68: the two players (see the SQLite migration)
+CREATE TABLE IF NOT EXISTS radio_stations (
+    id SERIAL PRIMARY KEY,
+    ref TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    slogan TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    made_for TEXT NOT NULL DEFAULT 'other',
+    artist_names TEXT NOT NULL DEFAULT '',
+    city TEXT NOT NULL DEFAULT '',
+    genres TEXT NOT NULL DEFAULT '',
+    playable INTEGER NOT NULL DEFAULT 0,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    edited INTEGER NOT NULL DEFAULT 0,
+    synced_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS featured_tracks (
+    id SERIAL PRIMARY KEY,
+    artist_name TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    artist_url TEXT NOT NULL DEFAULT '',
+    art_url TEXT NOT NULL DEFAULT '',
+    audio_url TEXT NOT NULL DEFAULT '',
+    genres TEXT NOT NULL DEFAULT '',
+    origin TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'staff',
+    source_ref TEXT NOT NULL DEFAULT '',
+    permission_by TEXT NOT NULL DEFAULT '',
+    permission_how TEXT NOT NULL DEFAULT '',
+    permission_at TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'review',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_featured_tracks_source ON featured_tracks(source, source_ref);
+ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS station_ref TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS track_ids TEXT NOT NULL DEFAULT '';
+
+INSERT INTO schema_version (version) VALUES (68) ON CONFLICT DO NOTHING;
 """
 
 PG_MIGRATIONS[58] = """

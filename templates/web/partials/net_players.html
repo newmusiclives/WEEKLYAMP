@@ -1,0 +1,8 @@
+{% if play and (play.tracks or play.station) %}<div id="listen" class="net-listen">
+{% if play.tracks %}<section aria-label="Featured tracks"><h2>{{ 'Featured track' if play.tracks|length == 1 else 'Featured tracks' }}</h2>
+{% for x in play.tracks %}<div class="net-track">{% if x.art_url %}<img src="{{ x.art_url }}" alt="" width="120" height="120">{% endif %}<div><h3>{{ x.title }}</h3><p><b>{{ x.artist_name }}</b>{% if x.origin == 'ai' %} (AI artist){% endif %}</p>
+<audio controls preload="none" src="{{ x.audio_url }}" aria-label="{{ x.title }} by {{ x.artist_name }}"></audio>
+{% if loop.first or x.artist_name != play.tracks[loop.index0 - 1].artist_name %}{% if x.bio %}<p>{{ x.bio }}</p>{% endif %}<p><a href="{{ x.artist_url }}" target="_blank" rel="noopener">More from {{ x.artist_name }}</a></p>{% endif %}</div></div>{% endfor %}</section>{% endif %}
+{% if play.station %}<section aria-label="TrueFans RADIO"><h2>{{ play.station.name }}, on TrueFans RADIO</h2>{% if play.station.slogan %}<p>{{ play.station.slogan }}</p>{% endif %}
+<iframe src="{{ play.station.url }}/widget?type=bar&amp;theme=light" title="{{ play.station.name }}, live player" loading="lazy" allow="autoplay"></iframe></section>{% endif %}
+</div>{% endif %}

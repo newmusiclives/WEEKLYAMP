@@ -200,3 +200,14 @@ Every side-menu page, and the pages and tabs reached from them, was opened in Ch
 - The old samples (/sample/fan, artist, industry, corrales, tucson) had poll buttons the security policy blocked and invented vote counts. The buttons now work and say a sample doesn't count answers; the counts are gone.
 
 Not pressed, because they send email, call an outside service or change the login: AI writing and research, scraping, GoHighLevel and Spotify, test sends, win-back and resend campaigns, file import, password, two-factor. `tests/test_side_menu.py` checks every menu link opens with flags on and off, and that switched-off features are hidden.
+
+## Issue players (December 22, 2026)
+
+Behind `network_players`, off. Two players per issue, set on the issue's page and managed at `/admin/network/players`.
+
+- An email can't play audio. It gets a card and a button; the web page of the issue has the players. That page alone is allowed to load audio and a frame, and only from the sites its own tracks and station are on.
+- Station: automatic, by artist, then the reader's town, then genre. A business station is never automatic. Staff can choose another, or none, per issue. Nothing shows when nothing fits.
+- Tracks: from TrueFans LABEL or typed in. Each needs a person to record who gave permission and how. AI artists are labelled, and a LABEL track can't be relabelled.
+- Songs aren't uploaded here (the site takes 1 MB at most). A track needs the web address of its audio file.
+- Server settings: `DISPATCH_RADIO_URL` (RADIO's `/api/public/stations.json`), `DISPATCH_RADIO_TOKEN` (its newsletter feed token), `DISPATCH_LABEL_URL`, `DISPATCH_LABEL_TOKEN`. Read once a day by the workers, or with the button on the Players page.
+- What LABEL must send, with the token as a Bearer header: `{"tracks": [{"id", "title", "artist", "origin": "ai" | "human", "signed": true, "consent": true, "bio", "genre", "artistUrl", "artUrl", "audioUrl"}]}`. A human artist is left out unless `signed` and `consent` are both true. A track missing from the list is withdrawn. `audioUrl` must not expire.

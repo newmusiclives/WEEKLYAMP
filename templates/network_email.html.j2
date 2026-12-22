@@ -1,6 +1,7 @@
 {%- set ink = '#15140F' -%}{%- set bone = '#F1F0EC' -%}{%- set mute = '#5E5B52' -%}
 {%- set d = "'Big Shoulders Display','Arial Narrow',Impact,sans-serif" -%}
 {%- set t = "'Schibsted Grotesk',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" -%}
+{%- import 'network_players.html.j2' as pl -%}
 {%- macro btn(url, label, bg=ink, fg='#FFFFFF') -%}
 <a href="{{ url }}" style="display:inline-block;background:{{ bg }};color:{{ fg }};font:700 15px/1 {{ t }};text-decoration:none;padding:13px 20px;border-radius:999px;margin:0 8px 8px 0;">{{ label }}</a>
 {%- endmacro -%}
@@ -67,7 +68,7 @@
 {% if r.explanation %}{{ para(r.explanation, size=15) }}{% endif %}</td></tr>
 {%- endmacro -%}
 {%- macro one(b) -%}
-{%- if b.kind == 'question' %}{{ qblock(b.q) }}{% elif b.kind == 'result' %}{{ rblock(b.r) }}{% else %}{{ adcard(b.ad) }}{% endif -%}
+{%- if b.kind == 'tracks' %}{{ pl.tracks(play, d, t, ink, bone, '#E3B23C', '#D8D5CA') }}{% elif b.kind == 'station' %}{{ pl.station(play, d, t, ink, bone, mute, '#17624A') }}{% elif b.kind == 'question' %}{{ qblock(b.q) }}{% elif b.kind == 'result' %}{{ rblock(b.r) }}{% else %}{{ adcard(b.ad) }}{% endif -%}
 {%- endmacro -%}
 {%- macro tocrow() -%}
 <tr><td style="padding:26px 44px 24px;background:{{ bone }};" class="pad">{{ label('In this issue') }}
