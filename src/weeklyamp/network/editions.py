@@ -94,6 +94,8 @@ DEFAULTS: dict = {
     "sample_town": "",              # the town (city slug) web copies of the General DISPATCH are written for
     "paused_all": False, "paused_editions": [], "paused_cities": [],
     "limits": {},                   # edition slug -> item limit override
+    "cadence": {},                  # edition slug -> "three" (network/cadence.py); anything else is one issue a week
+    "campaigns": [],                # promotion weeks
 }
 
 
@@ -102,12 +104,18 @@ def get_settings(repo) -> dict:
         saved = json.loads(repo.get_admin_setting(SETTINGS_KEY) or "{}")
     except (ValueError, TypeError):
         saved = {}
-    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+    try:
+        from weeklyamp.core.feature_flags import enabled
+        cadence_on = enabled("network_cadence", repo=repo)
+    except Exception:          # no database yet
+        cadence_on = False
+    # cadence_on is the flag, not a setting: it is never saved (it isn't in DEFAULTS).
+    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}, "cadence_on": cadence_on}
 
 
 def save_settings(repo, changes: dict) -> dict:
     merged = {**get_settings(repo), **{k: v for k, v in changes.items() if k in DEFAULTS}}
-    repo.set_admin_setting(SETTINGS_KEY, json.dumps(merged))
+    repo.set_admin_setting(SETTINGS_KEY, json.dumps({k: v for k, v in merged.items() if k in DEFAULTS}))
     return merged
 
 

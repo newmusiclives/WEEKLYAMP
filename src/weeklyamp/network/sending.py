@@ -13,9 +13,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Protocol
 
 from weeklyamp.core.feature_flags import FeatureFlag as F, enabled
-from weeklyamp.network import pool, readers as rd, sponsors
+from weeklyamp.network import cadence, pool, readers as rd, sponsors
 from weeklyamp.network.editions import EDITIONS, get_settings, item_limit, one, repo_conn, rows, run
-from weeklyamp.network.mixer import ADDED, ARTIST_LETTER, HOME, VENUE_LETTER, Plan, Slot, plan
+from weeklyamp.network.mixer import ADDED, ARTIST_LETTER, EXTRA, HOME, VENUE_LETTER, Plan, Slot, plan
 from weeklyamp.network.render import render_send
 
 logger = logging.getLogger(__name__)
@@ -127,7 +127,7 @@ def slots_for(reader: dict, now: datetime, issues: dict, letters: list[dict], se
     gap = timedelta(hours=int(settings["min_gap_hours"]))
     out = []
 
-    def add(key, edition, day, hour, limit, priority, letter=None, lead=0):
+    def add(key, edition, day, hour, limit, priority, letter=None, lead=0, beat=""):
         at = (monday + timedelta(days=day)).replace(hour=hour)
         if len(reader["quiet_days"]) < 7:
             while at.weekday() in reader["quiet_days"]:
@@ -135,15 +135,18 @@ def slots_for(reader: dict, now: datetime, issues: dict, letters: list[dict], se
         if reader["last_sent"]:
             at = max(at, reader["last_sent"] + gap)
         if key not in reader["sent_slots"] and earliest <= at < monday + timedelta(days=7):
-            out.append(Slot(key, edition, at, limit, priority, letter, lead))
+            out.append(Slot(key, edition, at, limit, priority, letter, lead, beat))
 
     for day in range(-3, 7):
         date_ = (monday + timedelta(days=day)).date()
         for slug in reader["editions"]:
             ed = EDITIONS[slug]
-            if ed.weekday == date_.weekday() and (slug, date_.isoformat()) in issues and slug not in settings["paused_editions"]:
-                add(f"{slug}:{date_}", slug, day, ed.hour, item_limit(ed, settings), HOME if slug == reader["home_edition"] else ADDED,
-                    lead=issues[(slug, date_.isoformat())]["lead_item_id"] or 0)
+            beat = cadence.beat_on(ed, date_.weekday(), settings)
+            if beat is not None and (slug, date_.isoformat()) in issues and slug not in settings["paused_editions"]:
+                short = cadence.is_short(beat)
+                add(f"{slug}:{date_}", slug, day, ed.hour, cadence.BEATS[beat].limit if short else item_limit(ed, settings),
+                    EXTRA if short else HOME if slug == reader["home_edition"] else ADDED,
+                    lead=issues[(slug, date_.isoformat())]["lead_item_id"] or 0, beat=beat)
         for x in letters:
             if x["send_day"] == date_.weekday() and letter_list(x) in reader["consents"]:
                 add(f"letter-{x['id']}:{date_}", "letter", day, x["send_hour"], 8,
@@ -179,7 +182,7 @@ def build_message(repo, config, send, reader: dict, *, issues: dict, placements:
     now = now or datetime.now(timezone.utc)
     letter = send.slot.letter
     lead = send.picks()[0].item if send.picks() else None
-    ads = {} if letter else sponsors.choose(
+    ads = {} if letter or cadence.is_short(send.slot.beat) else sponsors.choose(
         [p for p in placements if p["tier"] == "local" or on[F.NETWORK_SPONSORS]],
         edition=send.slot.edition, city=reader["city"], paid=reader["paid"], lead=lead, asking=enabled(F.ADVERTISERS, repo=repo))
     corrections = [pool.hydrate(r) for r in rows(
@@ -288,7 +291,7 @@ def _deliver(repo, config, adapter, send, reader, issues, settings, on, now) -> 
         for p in send.picks():
             for i in p.ids:
                 conn.execute("INSERT INTO reader_seen (subscriber_id, item_id, kind, seen_at) VALUES (?, ?, ?, ?) "
-                             "ON CONFLICT(subscriber_id, item_id, kind) DO NOTHING",
+                             "ON CONFLICT(subscriber_id, item_id, kind) DO UPDATE SET seen_at = excluded.seen_at",
                              (reader["id"], i, "teaser" if p.teaser else "full", rd.stamp(now)))
         for i in msg["_after"]["corrections"]:
             conn.execute("UPDATE reader_seen SET corrected = 1 WHERE subscriber_id = ? AND item_id = ?", (reader["id"], i))
@@ -307,6 +310,11 @@ def _deliver(repo, config, adapter, send, reader, issues, settings, on, now) -> 
 
 def candidates(repo, issue: dict, now: Optional[datetime] = None) -> list[dict]:
     """Approved core picks this issue can draw on."""
+    beat = cadence.beat_of(issue, get_settings(repo))
+    return [i for i in _candidates(repo, issue, now) if not beat or cadence.fits(i, beat)]
+
+
+def _candidates(repo, issue: dict, now: Optional[datetime] = None) -> list[dict]:
     ed = EDITIONS[issue["edition"]]
     if issue["item_ids"]:
         ids = [int(i) for i in issue["item_ids"].split(",")]
@@ -338,11 +346,14 @@ def web_issue(repo, config, issue: dict, city: str = "", now: Optional[datetime]
     reader = rd.blank_reader(city=city, city_live=live, home_edition=ed.slug, editions=[ed.slug], venue_name=settings["sample_venue"],
                              pro_hold_days=hold_days(repo))      # web copies wait as free readers do
     at = datetime.fromisoformat(issue["issue_date"]).replace(hour=ed.hour, tzinfo=reader["tz"])
-    slot = Slot(f"{ed.slug}:{issue['issue_date']}", ed.slug, at, item_limit(ed, settings), HOME, lead=issue["lead_item_id"] or 0)
+    beat = cadence.beat_of(issue, settings)
+    short = cadence.is_short(beat)
+    slot = Slot(f"{ed.slug}:{issue['issue_date']}", ed.slug, at, cadence.BEATS[beat].limit if short else item_limit(ed, settings), HOME,
+                lead=issue["lead_item_id"] or 0, beat=beat)
     sends = plan(reader, candidates(repo, issue, now), [slot], {**settings, "paid_on": False}).sends
     if not sends:
         return None
-    ads = sponsors.choose(sponsors.for_date(repo, issue["issue_date"]), edition=ed.slug, city=city, paid=False,
+    ads = {} if short else sponsors.choose(sponsors.for_date(repo, issue["issue_date"]), edition=ed.slug, city=city, paid=False,
                           lead=sends[0].picks()[0].item, asking=enabled(F.ADVERTISERS, repo=repo))
     msg = render_send(repo, config, sends[0], reader, issues={(ed.slug, issue["issue_date"]): issue}, ads=ads,
                       settings=settings, flags={**on, F.REFERRALS: False})
@@ -358,7 +369,8 @@ def approve_issue(repo, issue_id: int, signed_by: str, now: Optional[datetime] =
     if problems:
         return problems
     ids = ",".join(str(i["id"]) for i in candidates(repo, {**issue, "item_ids": ""}, now) if not i["paid_only"])
-    number = issue["number"] or (one(repo, "SELECT COUNT(*) AS n FROM network_issues WHERE edition = ? AND number > 0",
+    # Only the weekly issue is numbered: a Replay or a Story sits between two of them.
+    number = 0 if cadence.is_short(cadence.beat_of(issue, get_settings(repo))) else issue["number"] or (one(repo, "SELECT COUNT(*) AS n FROM network_issues WHERE edition = ? AND number > 0",
                                      (issue["edition"],))["n"] + 1)
     run(repo, "UPDATE network_issues SET status = 'approved', signed_by = ?, approved_at = ?, item_ids = ?, number = ? WHERE id = ?",
         (signed_by.strip()[:80], rd.stamp(now), ids, number, issue_id))
@@ -386,8 +398,9 @@ def daily(repo, config, now: Optional[datetime] = None) -> dict:
     out["readers"] = rd.refresh_engagement(repo, now)
     tomorrow = (now + timedelta(days=1)).date()
     from weeklyamp.network.editions import visible
+    settings = get_settings(repo)
     for ed in visible(repo).values():
-        if ed.weekday == tomorrow.weekday() and not one(
+        if cadence.beat_on(ed, tomorrow.weekday(), settings) is not None and not one(
                 repo, "SELECT id FROM network_issues WHERE edition = ? AND issue_date = ? AND status = 'approved'", (ed.slug, tomorrow.isoformat())):
             repo.create_notification(f"{ed.name} isn't signed", f"It goes out {tomorrow:%A} and won't send until someone approves it.",
                                      "warning", "system", "/admin/network/issues")
@@ -469,6 +482,11 @@ def issue_problems(repo, issue: dict, now: Optional[datetime] = None) -> list[st
     ed = EDITIONS[issue["edition"]]
     items = candidates(repo, {**issue, "item_ids": ""}, now)
     out = []
+    beat = cadence.beat_of(issue, get_settings(repo))
+    if cadence.is_short(beat):
+        name = cadence.BEATS[beat].name
+        return ([] if items else [f"It needs an approved core pick marked as {name}."]) + (
+            [] if issue["subject"] else ["It needs a subject line."])
     need = 5 if ed.slug == "artist" else int(get_settings(repo)["min_items"])
     if len(items) < need:
         out.append(f"It has {len(items)} core picks and needs {need}. Mark approved pool items as core picks.")

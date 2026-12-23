@@ -44,6 +44,16 @@ def _ff(name: str) -> bool:
 _env.globals["ff"] = _ff
 
 
+def _send_days(edition, plural: bool = True) -> str:
+    """'Wednesdays', or every day it goes out when its cadence is three a week."""
+    from weeklyamp.network.cadence import days_text
+    from weeklyamp.network.editions import get_settings
+    return days_text(edition, get_settings(get_repo()), plural)
+
+
+_env.globals["send_days"] = _send_days
+
+
 # The signed-in owner or team member (set by AuthMiddleware), so the
 # sidebar can show a member only their own areas.
 def _actor():

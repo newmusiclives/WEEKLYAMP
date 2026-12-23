@@ -211,3 +211,21 @@ Behind `network_players`, off. Two players per issue, set on the issue's page an
 - Songs aren't uploaded here (the site takes 1 MB at most). A track needs the web address of its audio file.
 - Server settings: `DISPATCH_RADIO_URL` (RADIO's `/api/public/stations.json`), `DISPATCH_RADIO_TOKEN` (its newsletter feed token), `DISPATCH_LABEL_URL`, `DISPATCH_LABEL_TOKEN`. Read once a day by the workers, or with the button on the Players page.
 - What LABEL must send, with the token as a Bearer header: `{"tracks": [{"id", "title", "artist", "origin": "ai" | "human", "signed": true, "consent": true, "bio", "genre", "artistUrl", "artUrl", "audioUrl"}]}`. A human artist is left out unless `signed` and `consent` are both true. A track missing from the list is withdrawn. `audioUrl` must not expire.
+
+## The weekly cadence (Paul, December 23, 2026)
+
+Paul asked for the pattern in Daniel Bustamante's "The 6-Figure Newsletter Cadence" to be built in. The guide: three emails a week in the same three formats (curation, deep dive, story), far more giving than asking, and one promotion a month or a launch every two to three months.
+
+Behind `network_cadence`, off. With it off nothing changes. Code: `network/cadence.py`. Screen: Network, Cadence. Migration v69 adds four columns (`pool_items.beat`; `network_issues.next_text`, `next_url`, `next_label`) and says how to reverse it.
+
+- The formats are The Replay, The Deep Cut and The Story. A person marks a story with one on its page. "Start from the format's outline" fills an empty body with prompts in [[double brackets]], and nothing can be approved while any are left. The AI writer follows the format too, from the card's facts only.
+- Every edition stays at one issue a week until someone changes it on the Cadence page. In one issue, the Deep Cut and the Story come after the lead and the Replay comes last.
+- "Three" keeps the main issue on its day and adds a short Replay two days before and a Story two days after. The short ones have no sponsors, quiz, poll or issue number, and need one marked piece, a subject and a signature.
+- This Weekend and The Setlist can't be set to three: Paul decided on December 20 that both stay short. Artist and venue letters keep their owner's day; the page only gives them ideas.
+- The reader's weekly cap still decides. Short sends are the first to go, after letters and other editions, and don't fold into the main issue.
+- A Replay has no closing line. Other issues can carry one next step. A promotion takes its place for one week, never adds an email, and each edition gets one at most every four weeks.
+- A story can reach the same reader again after 90 days, which is what makes a Replay work. Sending one again now restarts that count, for every edition. Before, the first date was kept.
+
+Chosen while building (change any of these): the format names, the word ranges, the four-week gap, and the two-day spacing (Tuesday editions would send Sunday, Tuesday and Thursday).
+
+Before setting an edition to three: tell its readers, and have about four weeks of Replays and Stories approved. Sponsors aren't sold on the short sends.

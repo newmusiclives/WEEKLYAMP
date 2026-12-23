@@ -32,7 +32,7 @@ FIELDS = ("type", "status", "source", "source_ref", "title", "summary_short", "b
           "venue_id", "venue_name", "artist_ids", "artist_names", "genres", "audience", "event_start",
           "expiry", "cluster_id", "links_json", "price", "media_url", "media_credit", "template_link",
           "review_reason", "source_url", "source_name", "source_text", "dedupe_key", "rights_ok",
-          "core_pick", "featured", "paid_only", "evergreen", "effort_minutes", "raw_content_id", "trust")
+          "core_pick", "featured", "paid_only", "evergreen", "effort_minutes", "raw_content_id", "trust", "beat")
 _INTS = {"rights_ok", "core_pick", "featured", "paid_only", "evergreen", "effort_minutes", "raw_content_id", "trust"}
 
 
@@ -105,6 +105,9 @@ def normalize(raw: dict, source: str) -> dict:
             item["expiry"] = (datetime.fromisoformat(item["event_start"]) + timedelta(hours=4)).isoformat()
         elif item["type"] != "action":
             item["expiry"] = (datetime.now() + timedelta(days=14)).replace(microsecond=0).isoformat()
+    item["beat"] = item["beat"] if item["beat"] in ("replay", "deep", "story") and item["type"] in ("story", "release", "venue news") else ""
+    if item["beat"] == "replay":
+        item["expiry"] = ""                       # a Replay is there to come back, so it never goes stale by itself
     if item["type"] == "show":
         key = "|".join(("show", (item["artist_ids"] or slugify(item["title"])).split(",")[0],
                         item["venue_id"], item["event_start"][:10]))
@@ -210,6 +213,8 @@ def approve(repo, item_id: int) -> str:
     bad = problem(item)
     if not bad and item["review_reason"].startswith("Unverified:"):
         bad = "It still has claims that don't trace to its source. Edit or clear them first."
+    if not bad and "[[" in item["body"]:
+        bad = "The body still has outline prompts in [[double brackets]]. Replace or delete them first."
     if bad:
         return bad
     update_item(repo, item_id, {"status": "approved", "review_reason": ""})
@@ -343,9 +348,13 @@ def write_copy(repo, config, item_id: int) -> dict:
     card = "\n".join(f"{k}: {item[k]}" for k in (
         "type", "title", "artist_names", "venue_name", "city", "event_start", "price",
         "source_name", "source_url", "source_text") if item[k])
+    from weeklyamp.network.cadence import BEATS
+    beat = BEATS.get(item["beat"])
+    shape = f"FORMAT: {beat.name}\n{beat.writer}\n\n" if beat else ""
+    length = "as long as the format above asks, in short paragraphs" if beat else "150 to 400 words in short paragraphs"
     text, _model = generate_draft(
-        f"CARD\n{card}\n\nReturn JSON only: {{\"title\": \"...\", \"summary\": \"25 words at most\", "
-        "\"body\": \"150 to 400 words in short paragraphs, only as long as the facts allow\"}",
+        f"CARD\n{card}\n\n{shape}Return JSON only: {{\"title\": \"...\", \"summary\": \"25 words at most\", "
+        f"\"body\": \"{length}, only as long as the facts allow\"}}",
         config, max_tokens_override=2500, system_prompt=WRITER_SYSTEM)
     data = fc._parse_json(text)
     if not data or not data.get("title") or not data.get("summary"):

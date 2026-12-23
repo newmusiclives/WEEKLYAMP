@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from weeklyamp.core.feature_flags import FLAG_METADATA, FeatureFlag as F, enabled
-from weeklyamp.network import billing, cities, perks, players, pool, readers as rd, reports, sending, sponsors
+from weeklyamp.network import billing, cadence, cities, perks, players, pool, readers as rd, reports, sending, sponsors
 from weeklyamp.network.editions import DEFAULTS, EDITIONS, GENRES, SCOPES, TYPES, get_settings, one, rows, run, save_settings, visible
 from weeklyamp.web.deps import get_config, get_repo, render
 from weeklyamp.web.security import get_actor
@@ -24,7 +24,7 @@ router = APIRouter()
 city_router = APIRouter()
 
 FLAGS = (F.NEW_SCHEDULE, F.MIXER, F.INTERACTIVE_BLOCKS, F.GHL_SENDING, F.LOCAL_POOL, F.ARTIST_LETTERS, F.VENUE_WHATS_ON,
-         F.NETWORK_SPONSORS, F.REFERRALS, F.PAID_FRONT_ROW, F.PAID_INDUSTRY_PRO, F.VENUE_BILLING, F.NETWORK_PLAYERS)
+         F.NETWORK_SPONSORS, F.REFERRALS, F.PAID_FRONT_ROW, F.PAID_INDUSTRY_PRO, F.VENUE_BILLING, F.NETWORK_PLAYERS, F.NETWORK_CADENCE)
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 
@@ -50,7 +50,7 @@ def _cents(text: str) -> int:
 
 def _item_from(form) -> dict:
     get = lambda k, n=300: str(form.get(k) or "").strip()[:n]          # noqa: E731
-    return {**{k: get(k) for k in ("type", "title", "summary_short", "city", "scope", "venue_name", "artist_names", "event_start", "expiry",
+    return {**{k: get(k) for k in ("type", "beat", "title", "summary_short", "city", "scope", "venue_name", "artist_names", "event_start", "expiry",
                                     "price", "media_credit", "source_name")},
             **{k: get(k, 900) for k in ("media_url", "source_url", "template_link")}, "body": get("body", 12000), "source_text": get("source_text", 12000),
             "genres": form.getlist("genres"), "audience": form.getlist("audience"),
@@ -67,14 +67,15 @@ async def overview(request: Request):
     repo, config = get_repo(), get_config()
     today = date.today()
     n = lambda sql, *p: one(repo, sql, p)["n"]      # noqa: E731
-    week = []
+    week, settings = [], get_settings(repo)
     for d in (today + timedelta(days=i) for i in range(7)):
         for e in visible(repo).values():
-            if e.weekday == d.weekday():
-                week.append({"ed": e, "date": d.isoformat(),
+            beat = cadence.beat_on(e, d.weekday(), settings)
+            if beat is not None:
+                week.append({"ed": e, "date": d.isoformat(), "beat": cadence.BEATS.get(beat),
                              "issue": one(repo, "SELECT * FROM network_issues WHERE edition = ? AND issue_date = ?", (e.slug, d.isoformat()))})
     from weeklyamp.delivery.safety import active_pauses
-    return page(request, "overview", settings=get_settings(repo), week=week, cities=cities.all_cities(repo),
+    return page(request, "overview", settings=settings, week=week, cities=cities.all_cities(repo),
                 growth_pauses=active_pauses(repo) if enabled(F.COMPLAINT_PAUSE, repo=repo) else [],
                 waiting=n("SELECT COUNT(*) AS n FROM pool_items WHERE status = 'review'"),
                 ready=n("SELECT COUNT(*) AS n FROM pool_items WHERE status IN ('approved', 'live')"),
@@ -122,7 +123,7 @@ async def pool_page(request: Request):
 
 
 def _edit_page(request: Request, item: dict, **ctx) -> HTMLResponse:
-    return page(request, "item", item=pool.hydrate(item), types=TYPES, scopes=SCOPES, genres=(*GENRES, "Closer"),
+    return page(request, "item", beats=cadence.BEATS if enabled(F.NETWORK_CADENCE, repo=get_repo()) else {}, item=pool.hydrate(item), types=TYPES, scopes=SCOPES, genres=(*GENRES, "Closer"),
                 cities=cities.all_cities(get_repo()), **ctx)
 
 
@@ -147,7 +148,8 @@ def _save_item(repo, item_id: int, form, *, city: str = "") -> tuple[int, str]:
                         "unchanged": "That one is already in the pool."}[what]
     old = one(repo, "SELECT * FROM pool_items WHERE id = ?", (item_id,))
     new = pool.normalize({**raw, "source_ref": old["source_ref"]}, old["source"])
-    keep = ("status", "review_reason", "source", "trust", "raw_content_id", "dedupe_key", "cluster_id") + (("core_pick", "featured", "paid_only") if city else ())
+    keep = ("status", "review_reason", "source", "trust", "raw_content_id", "dedupe_key", "cluster_id") + (("core_pick", "featured", "paid_only") if city else ()) \
+        + (() if "beat" in form else ("beat",))
     changes = {k: v for k, v in new.items() if k not in keep}
     # A person rewriting flagged copy has to say they checked it; saving alone doesn't clear the flag.
     if old["review_reason"].startswith("Unverified:") and form.get("checked"):
@@ -166,6 +168,15 @@ async def item_save(request: Request, item_id: int):
             bad = pool.approve(repo, item_id)
             return go(f"/admin/network/item/{item_id}", "" if bad else "Approved.", bad)
         return go(f"/admin/network/item/{item_id}", msg)
+    if do == "outline":
+        item_id, _ = _save_item(repo, item_id, form)
+        card = one(repo, "SELECT beat, body FROM pool_items WHERE id = ?", (item_id,))
+        if not card["beat"]:
+            return go(f"/admin/network/item/{item_id}", err="Pick a format first: The Replay, The Deep Cut or The Story.")
+        if card["body"].strip():
+            return go(f"/admin/network/item/{item_id}", err="The body already has words in it. Clear it to start from the outline.")
+        pool.update_item(repo, item_id, {"body": cadence.BEATS[card["beat"]].outline})
+        return go(f"/admin/network/item/{item_id}", "The outline is in the body. Replace everything in [[double brackets]].")
     if do == "write":
         from starlette.concurrency import run_in_threadpool
         try:
@@ -207,9 +218,11 @@ async def promote(raw_id: int):
 @router.get("/issues", response_class=HTMLResponse)
 async def issues_page(request: Request):
     repo = get_repo()
+    settings = get_settings(repo)
     return page(request, "issues", issues=rows(repo, "SELECT * FROM network_issues ORDER BY issue_date DESC, id DESC LIMIT 100"),
                 next_dates={e.slug: next((date.today() + timedelta(days=i)).isoformat() for i in range(7)
-                                         if (date.today() + timedelta(days=i)).weekday() == e.weekday) for e in visible(repo).values()})
+                                         if (date.today() + timedelta(days=i)).weekday() == e.weekday) for e in visible(repo).values()},
+                beat_of=lambda i: cadence.BEATS.get(cadence.beat_of(i, settings)))
 
 
 @router.post("/issues")
@@ -217,11 +230,11 @@ async def issue_create(request: Request):
     repo, form = get_repo(), await request.form()
     ed, day = EDITIONS.get(str(form.get("edition"))), str(form.get("issue_date") or "")
     try:
-        right = ed and date.fromisoformat(day).weekday() == ed.weekday
+        right = ed and cadence.beat_on(ed, date.fromisoformat(day).weekday(), get_settings(repo)) is not None
     except ValueError:
         right = False
     if not right:
-        return go("/admin/network/issues", err=f"{ed.name} goes out on {ed.day_name}s. Pick one." if ed else "Pick an edition.")
+        return go("/admin/network/issues", err=f"{ed.name} goes out on {cadence.days_text(ed, get_settings(repo))}. Pick one." if ed else "Pick an edition.")
     run(repo, "INSERT INTO network_issues (edition, issue_date) VALUES (?, ?) ON CONFLICT(edition, issue_date) DO NOTHING", (ed.slug, day))
     return go(f"/admin/network/issues/{one(repo, 'SELECT id FROM network_issues WHERE edition = ? AND issue_date = ?', (ed.slug, day))['id']}")
 
@@ -251,7 +264,11 @@ async def issue_page(request: Request, issue_id: int):
         play |= {"stations": [s for s in players.stations(repo) if players.can_play(s) or s["ref"] == i["station_ref"]], "chosen_tracks": chosen,
                  "tracks": [t for t in rows(repo, "SELECT * FROM featured_tracks ORDER BY artist_name, id") if t["status"] == "ready" or t["id"] in chosen],
                  "station_picks": [(name, p["station"], p["why"]) for name, p in picks_for]}
-    return page(request, "issue", **play, issue=i, ed=EDITIONS[i["edition"]], picks=picks, problems=sending.issue_problems(repo, i) if i["status"] != "approved" else [],
+    s = get_settings(repo)
+    beat = cadence.beat_of(i, s)
+    return page(request, "issue", **play, cadence_on=cadence.on(s), beat=cadence.BEATS.get(beat), short=cadence.is_short(beat),
+                advice=cadence.advice(i, picks, s) if i["status"] != "approved" else [],
+                promo=cadence.campaign_for(i["edition"], i["issue_date"], s) if beat != cadence.REPLAY else None, issue=i, ed=EDITIONS[i["edition"]], picks=picks, problems=sending.issue_problems(repo, i) if i["status"] != "approved" else [],
                 checks_on=checks_on, checks=safety.latest(repo, "network", issue_id) if checks_on else None,
                 settings=get_settings(repo), has_preview=bool(sending.web_issue(repo, config, i)), cities=cities.all_cities(repo), clip=clip)
 
@@ -292,6 +309,12 @@ async def issue_save(request: Request, issue_id: int):
     run(repo, "UPDATE network_issues SET subject = ?, intro_title = ?, intro = ?, ps = ?, lead_item_id = ? WHERE id = ?",
         (str(form.get("subject") or "").strip()[:150], str(form.get("intro_title") or "").strip()[:100], str(form.get("intro") or "").strip()[:3000],
          str(form.get("ps") or "").strip()[:3000], int(lead) if lead.isdigit() else 0, issue_id))
+    if "next_text" in form:
+        url = str(form.get("next_url") or "").strip()[:900]
+        run(repo, "UPDATE network_issues SET next_text = ?, next_url = ?, next_label = ? WHERE id = ?",
+            (str(form.get("next_text") or "").strip()[:300], pool.safe_url(url), str(form.get("next_label") or "").strip()[:40], issue_id))
+        if url and not pool.safe_url(url):
+            return go(here, err="The rest is saved, but the next step's link has to start with https://.")
     if enabled(F.NETWORK_PLAYERS, repo=repo):
         station = str(form.get("station_ref") or "")
         if station not in ("", players.NONE) and not one(repo, "SELECT id FROM radio_stations WHERE ref = ?", (station,)):
@@ -658,6 +681,40 @@ async def players_track(request: Request, track_id: int):
     if bad:
         return go("/admin/network/players", err="Saved, but not cleared to run. " + " ".join(bad))
     return go("/admin/network/players", "Cleared to run. Choose it on an issue's page." if form.get("ready") else "Saved.")
+
+
+# ---- the weekly cadence ----
+
+@router.get("/cadence", response_class=HTMLResponse)
+async def cadence_page(request: Request):
+    repo = get_repo()
+    s, eds, today = get_settings(repo), visible(repo), date.today()
+    monday = today - timedelta(days=today.weekday())
+    ready = {(r["beat"], a) for r in rows(repo, "SELECT beat, audience FROM pool_items WHERE beat != '' AND status IN ('approved', 'live') AND core_pick = 1")
+             for a in r["audience"].split(",")}
+    return page(request, "cadence", on=cadence.on(s), s=s, beats=cadence.BEATS, ideas=cadence.IDEAS, splittable=cadence.SPLITTABLE,
+                three=lambda e: (s["cadence"] or {}).get(e.slug) == cadence.THREE, has=lambda e, b: any((b, a) in ready for a in e.audience),
+                grid=[(e, [cadence.beat_on(e, d, s) for d in range(7)]) for e in eds.values()],
+                campaigns=[{**c, "names": [EDITIONS[x].name for x in c["editions"] if x in EDITIONS],
+                            "state": "over" if date.fromisoformat(c["start"]) + timedelta(days=7) <= today else "running" if date.fromisoformat(c["start"]) <= today else "booked"}
+                           for c in s["campaigns"]], next_monday=(monday + timedelta(days=7)).isoformat())
+
+
+@router.post("/cadence")
+async def cadence_save(request: Request):
+    repo, form = get_repo(), await request.form()
+    here, do = "/admin/network/cadence", form.get("do")
+    if do == "modes":
+        cadence.set_modes(repo, {e: str(form.get(f"mode_{e}") or "") for e in cadence.SPLITTABLE})
+        return go(here, "Saved. Sign-up and preference pages show the new days too.")
+    if do == "promo":
+        get = lambda k: str(form.get(k) or "")          # noqa: E731
+        bad = cadence.add_campaign(repo, name=get("name"), start=get("start"), editions=form.getlist("editions"), text=get("text"), url=get("url"), label=get("label"))
+        return go(here, "" if bad else "Booked. It replaces the closing line in those issues that week.", bad)
+    if do == "drop" and str(form.get("id") or "").isdigit():
+        cadence.remove_campaign(repo, int(form["id"]))
+        return go(here, "Removed.")
+    raise HTTPException(400)
 
 
 @router.get("/settings", response_class=HTMLResponse)

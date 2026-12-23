@@ -21,7 +21,7 @@
     {% if issue.correction %}<p class="note err" style="margin-top:14px"><b>Correction:</b> {{ issue.correction }}</p>{% endif %}
 {% include "partials/net_players.html" %}
     <div class="net-read"><iframe src="{{ src }}" title="{{ subject }}" data-fit></iframe>
-    <aside><div class="panel"><h2 class="net-h">Get {{ ed.name }} every {{ ed.day_name }}</h2>{% include "partials/net_signup.html" %}</div>
+    <aside><div class="panel"><h2 class="net-h">Get {{ ed.name }} every {{ send_days(ed, false) }}</h2>{% include "partials/net_signup.html" %}</div>
     <h2 class="net-h">In this issue</h2><ul class="net-list">{% for p in picks %}<li><a href="/read/story/{{ p.item.id }}">{{ p.item.title }}</a></li>{% endfor %}</ul></aside></div>
 </div></section>
 </main>

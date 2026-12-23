@@ -15,7 +15,7 @@
     <div class="gen-cards">
     {% for e in editions.values() %}
         <article class="gen-card" style="--c:{{ e.color }}">
-            <p class="gen-kicker">{{ e.day_name }}s, {{ e.readers|lower }}</p>
+            <p class="gen-kicker">{{ send_days(e) }}, {{ e.readers|lower }}</p>
             <h3>{{ e.name }}</h3>
             <p>{{ e.job }}</p>
             {% if e.slug == 'gd-town' %}<ul><li>Around town: the council, the roads, the schools</li><li>Local deals from local businesses</li><li>Live music nearby, with the dates</li></ul>

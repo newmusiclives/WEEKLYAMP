@@ -194,6 +194,7 @@
 {{ para("They were all in the draw for a guest-list spot, and we've written to the winner.", mute, 15) }}</td></tr>{% endif %}
 {% for b in breaks[ns.b:] %}{{ one(b) }}{% endfor %}
 {% if ads.bottom %}{{ adcard(ads.bottom) }}{% endif %}
+{% if step %}<tr><td style="padding:28px 44px;background:{{ bone }};" class="pad"><p style="font:500 18px/1.55 {{ t }};color:{{ ink }};margin:0;">{{ step.text }}</p>{% if step.url %}<div style="margin-top:14px;">{{ btn(step.url, step.label, '#17624A') }}</div>{% endif %}</td></tr>{% endif %}
 {% if ps %}<tr><td id="ps" style="padding:32px 44px 36px;background:#FDFDFD;border-top:4px solid {{ accent }};" class="pad">
 <div style="font:900 44px/1 {{ d }};color:#17624A;">P.S.</div>
 {% for x in paragraphs(ps) %}<p style="font:400 18px/1.6 {{ t }};color:#2B2A24;margin:{{ '14px' if loop.first else '12px' }} 0 0;">{{ x }}</p>{% endfor %}

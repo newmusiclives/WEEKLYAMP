@@ -111,6 +111,7 @@ features:
   reuse_outputs: false
   backstory_podcast: false
   network_players: false
+  network_cadence: false
   # Running it safely (docs/BUILD.md): every one starts off
   send_checks: false
   send_alerts: false

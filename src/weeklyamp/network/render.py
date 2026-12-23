@@ -9,6 +9,7 @@ from typing import Optional
 
 from markupsafe import Markup, escape
 
+from weeklyamp.network import cadence
 from weeklyamp.network.editions import EDITIONS, one, rows
 from weeklyamp.network.mixer import Pick, Send, is_local
 
@@ -90,8 +91,23 @@ def _take(left: list[Pick], test, n: int = 99) -> list[Pick]:
     return got
 
 
-def sections(edition: str, picks: list[Pick], reader: dict, lead_id: int = 0, city_name: str = "") -> list[dict]:
-    """Sort a send's items into its edition's fixed sections. Empty ones are dropped."""
+def sections(edition: str, picks: list[Pick], reader: dict, lead_id: int = 0, city_name: str = "", beat: str = "",
+             beats: bool = False) -> list[dict]:
+    """Sort a send's items into its edition's fixed sections. Empty ones are dropped.
+    With the cadence on, the three formats get their own: Deep Cut and Story first, the Replay last."""
+    if cadence.is_short(beat):
+        b = cadence.BEATS[beat]
+        return [{"title": b.name, "picks": list(picks), "style": "card", "full": True}] if picks else []
+    if beats and edition in cadence.SPLITTABLE:
+        if beat == cadence.DEEP and edition in ("magazine", "gd-town", "gd-business") and lead_id not in {p.item["id"] for p in picks}:
+            lead_id = next((p.item["id"] for p in picks if p.item.get("beat") == cadence.DEEP), lead_id)     # three a week: the Deep Cut leads
+        mine = {b: [p for p in picks if p.item.get("beat") == b and p.item["id"] != lead_id] for b in cadence.BEATS}
+        tagged = [p for got in mine.values() for p in got]
+        out = sections(edition, [p for p in picks if p not in tagged], reader, lead_id, city_name)
+        made = {b: [{"title": cadence.BEATS[b].name, "picks": got, "style": "card", "full": b != cadence.REPLAY}] if got else []
+                for b, got in mine.items()}
+        at = 1 if out and out[0]["style"] == "lead" else 0      # after the lead story, which stays on top
+        return [*out[:at], *made["deep"], *made["story"], *out[at:], *made["replay"]]
     left = list(picks)
     out: list[dict] = []
     # This Weekend is a quick look, so only its shows and its one artist print in full.
@@ -224,8 +240,9 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
             continue
         issue = issues.get((slot.edition, slot.key.split(":")[1])) or {}
         parts.append({"edition": EDITIONS[slot.edition], "name": EDITIONS[slot.edition].name, "issue": issue,
-                      "sections": sections(slot.edition, picks, reader, issue.get("lead_item_id", 0), city_name)})
-        if flags.get("interactive_blocks"):
+                      "sections": sections(slot.edition, picks, reader, issue.get("lead_item_id", 0), city_name,
+                                           slot.beat, cadence.on(settings))})
+        if flags.get("interactive_blocks") and not cadence.is_short(slot.beat):
             q, r = blocks_for(repo, slot.edition)
             questions += [x for x in q if x["id"] not in {y["id"] for y in questions}]
             results += r
@@ -274,7 +291,7 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
         breaks.append({"kind": "ad", "ad": {**(FROM_TRUEFANS_GENERAL if general else FROM_TRUEFANS), "id": 0, "sponsor_name": "", "image_url": "", "label": "From TrueFans"}})
     # The players: a card here, the real thing on the web page. A letter belongs to its owner, so it has none.
     play = {}
-    if flags.get("network_players") and issue.get("id") and not letter:
+    if flags.get("network_players") and issue.get("id") and not letter and not cadence.is_short(first.beat):
         from weeklyamp.network import players
         play = players.for_issue(repo, issue, [p.item for p in send.picks()], reader["city"])
         base = "general/issue" if general else "read/issue"
@@ -287,7 +304,7 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
     # close with the editor's P.S. Letters and the General DISPATCH keep their own shape.
     music = bool(edition and edition.brand == "music" and not letter)
     toc: list[dict] = []
-    if music:
+    if music and not (cadence.is_short(first.beat) and len(parts) == 1):      # one short piece needs no contents list
         issue_parts = [x for x in parts if x.get("edition")]
         for part in issue_parts:
             for sec in part["sections"]:
@@ -309,6 +326,7 @@ def render_send(repo, config, send: Send, reader: dict, *, issues: dict, ads: di
     ps_sig = config.amp.signature_url if ps_by == "Paul Saunders" else ""
     note_title = f"A note from {((settings.get('editor_name') or '').split() or ['the editor'])[0]}" if music else ""
     ctx = dict(
+        step=cadence.next_step(issue, settings) if not letter else None,
         play=play, note_title=note_title, toc=toc, ps=ps, ps_by=ps_by, ps_sig=ps_sig,
         breaks=breaks, brand_name="General DISPATCH" if general else "TrueFans DISPATCH",
         subject=subject, parts=parts, letter=letter, edition=edition, issue=issue, lead=lead, reader=reader,

@@ -7,7 +7,7 @@
 {% if not settings.sample_town %}<div class="alert alert-warning">Web copies of the Town Edition need a town. Set one under <a href="/admin/network/settings">Settings</a>.</div>{% endif %}
 
 <div class="card nw-card"><h3>Editions</h3><div class="nw-scroll"><table><thead><tr><th>Edition</th><th>Goes out</th><th>For</th><th>Stories in it</th></tr></thead><tbody>
-{% for e in general.values() %}<tr><td><b>{{ e.name }}</b></td><td>{{ e.day_name }}s, {{ e.hour }}am reader's time</td><td>{{ e.readers }}</td><td>Up to {{ e.limit }}, plus a quiz, a poll and three sponsor spots{% if e.per_city %}. Written town by town{% endif %}</td></tr>{% endfor %}
+{% for e in general.values() %}<tr><td><b>{{ e.name }}</b></td><td>{{ send_days(e) }}, {{ e.hour }}am reader's time</td><td>{{ e.readers }}</td><td>Up to {{ e.limit }}, plus a quiz, a poll and three sponsor spots{% if e.per_city %}. Written town by town{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 <p class="text-muted" style="margin-top:10px">Pool items marked <b>Town readers</b> or <b>Business owners</b> go here and never in the music editions. Shows near a reader's town go in its music section. <a href="/general" target="_blank" rel="noopener">The public page</a></p></div>
 

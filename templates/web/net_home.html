@@ -39,7 +39,7 @@
     <div class="net-editions">
     {% for e in editions.values() %}
         <article class="net-edition" style="--c:{{ e.color }}">
-            <p class="net-day">{{ e.day_name }}s</p>
+            <p class="net-day">{{ send_days(e) }}</p>
             <h3>{{ e.name }}</h3>
             <p>{{ e.job }}</p>
             <p class="muted">For: {{ e.readers[0]|lower }}{{ e.readers[1:] }}{% if e.per_city %}, city by city{% endif %}</p>

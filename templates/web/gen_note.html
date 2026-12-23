@@ -2,7 +2,7 @@
 <main id="main"><section class="gen-hero"><div class="gen-wrap gen-narrow">
     <h1>{{ title }}</h1>
     <p class="gen-lede">{{ text }}</p>
-    {% if editions_chosen %}<ul class="gen-list">{% for e in editions_chosen %}<li><b>{{ e.name }}</b>, {{ e.day_name }}s. {{ e.job }}</li>{% endfor %}</ul>{% endif %}
+    {% if editions_chosen %}<ul class="gen-list">{% for e in editions_chosen %}<li><b>{{ e.name }}</b>, {{ send_days(e) }}. {{ e.job }}</li>{% endfor %}</ul>{% endif %}
     <p><a class="gen-btn" href="/general/read">Read the latest issues</a></p>
 </div></section></main>
 {% include "partials/gen_bottom.html" %}

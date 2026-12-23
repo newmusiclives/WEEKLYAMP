@@ -166,6 +166,7 @@
 
 {% for b in breaks[ns.b:] %}{{ one(b) }}{% endfor %}
 {% if ads.bottom %}{{ adcard(ads.bottom) }}{% endif %}
+{% if step %}<tr><td style="padding:28px 44px;background:{{ tint }};" class="pad"><p style="font:400 18px/1.6 {{ t }};color:{{ ink }};margin:0;">{{ step.text }}</p>{% if step.url %}<div style="margin-top:14px;">{{ btn(step.url, step.label) }}</div>{% endif %}</td></tr>{% endif %}
 {% if false %}<tr><td style="padding:24px 44px;" class="pad">{{ h('Front Row: $5 a month', 24) }}{{ para('No ads, presale codes and guest-list draws. 92% goes to the artists we feature.', size=16) }}<div style="margin-top:14px;">{{ btn(site ~ '/d/upgrade/' ~ reader.unsubscribe_token ~ '/front_row', 'Join Front Row', '{{ accent }}') }}</div></td></tr>{% endif %}
 
 <tr><td style="background:{{ ink }};padding:30px 44px 36px;font:400 14px/1.65 {{ t }};color:#B8C0CC;" class="pad">

@@ -2650,6 +2650,17 @@ ALTER TABLE network_issues ADD COLUMN track_ids TEXT NOT NULL DEFAULT '';
 
 INSERT OR IGNORE INTO schema_version (version) VALUES (68);
 """,
+    69: """
+-- v69: the weekly cadence (network/cadence.py): which format a story is written in, and an
+-- issue's closing line. Four new columns with defaults, so existing rows keep working. To reverse:
+--   ALTER TABLE pool_items DROP COLUMN beat; ALTER TABLE network_issues DROP COLUMN next_text; ALTER TABLE network_issues DROP COLUMN next_url; ALTER TABLE network_issues DROP COLUMN next_label; DELETE FROM schema_version WHERE version = 69;
+ALTER TABLE pool_items ADD COLUMN beat TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN next_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN next_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN next_label TEXT NOT NULL DEFAULT '';
+
+INSERT OR IGNORE INTO schema_version (version) VALUES (69);
+""",
 }
 
 
@@ -2886,6 +2897,16 @@ ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS station_ref TEXT NOT NULL DE
 ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS track_ids TEXT NOT NULL DEFAULT '';
 
 INSERT INTO schema_version (version) VALUES (68) ON CONFLICT DO NOTHING;
+"""
+
+PG_MIGRATIONS[69] = """
+-- v69: the weekly cadence (see the SQLite migration)
+ALTER TABLE pool_items ADD COLUMN IF NOT EXISTS beat TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS next_text TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS next_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE network_issues ADD COLUMN IF NOT EXISTS next_label TEXT NOT NULL DEFAULT '';
+
+INSERT INTO schema_version (version) VALUES (69) ON CONFLICT DO NOTHING;
 """
 
 PG_MIGRATIONS[58] = """

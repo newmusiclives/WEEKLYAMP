@@ -16,7 +16,7 @@
 <main id="main">
 <section class="hero"><div class="wrap net-hero">
     <div class="hero-content"><h1>Subscribe <em>free</em></h1><p class="lede">Three fields, then you're in.</p>{% include "partials/net_signup.html" %}</div>
-    <ul class="net-week">{% for e in editions.values() %}<li style="--c:{{ e.color }}"><b>{{ e.name }}</b><span>{{ e.day_name }}s. {{ e.job }}</span></li>{% endfor %}</ul>
+    <ul class="net-week">{% for e in editions.values() %}<li style="--c:{{ e.color }}"><b>{{ e.name }}</b><span>{{ send_days(e) }}. {{ e.job }}</span></li>{% endfor %}</ul>
 </div></section>
 </main>
 {% include "partials/site_footer.html" %}

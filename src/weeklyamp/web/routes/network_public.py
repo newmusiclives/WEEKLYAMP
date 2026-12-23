@@ -14,7 +14,7 @@ import json
 import logging
 import os
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.routing import APIRoute
@@ -104,7 +104,9 @@ def upcoming(repo, where: str = "1 = 1", params: tuple = (), limit: int = 12) ->
 
 def home(request: Request) -> HTMLResponse:
     repo = get_repo()
-    latest = {slug: (published(repo, slug, 1) or [None])[0] for slug in MUSIC}
+    # The front page shows each edition's weekly issue, not the short sends between them.
+    latest = {slug: next((i for i in published(repo, slug, 6) if date.fromisoformat(i["issue_date"]).weekday() == e.weekday), None)
+              for slug, e in MUSIC.items()}
     return page("net_home.html", request, latest=latest, stories=stories(repo, limit=6), cities=open_cities(repo),
                 form=_form(request))
 

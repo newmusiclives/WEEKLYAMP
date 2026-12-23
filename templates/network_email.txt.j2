@@ -51,6 +51,9 @@ Who's Booking: {{ perks.pro.booking }}
 
 {% endif %}{% if play and play.station %}{{ play.station.name }}, on TrueFans RADIO: {{ play.url }}
 
+{% endif %}{% if step %}{{ step.text }}
+{% if step.url %}{{ step.label }}: {{ step.url }}
+{% endif %}
 {% endif %}{% if ps %}P.S.
 
 {{ ps }}

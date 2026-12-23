@@ -5,7 +5,7 @@
     {% if issue.correction %}<p class="gen-note err"><b>Correction:</b> {{ issue.correction }}</p>{% endif %}
 {% include "partials/net_players.html" %}
     <div class="gen-read"><iframe src="{{ src }}" title="{{ subject }}" data-fit></iframe>
-    <aside><div class="gen-panel"><h2>Get the {{ ed.name }} every {{ ed.day_name }}</h2>{% include "partials/gen_signup.html" %}</div>
+    <aside><div class="gen-panel"><h2>Get the {{ ed.name }} every {{ send_days(ed, false) }}</h2>{% include "partials/gen_signup.html" %}</div>
     <h2 class="gen-h small">In this issue</h2><ul class="gen-list">{% for p in picks %}<li>{{ p.item.title }}</li>{% endfor %}</ul></aside></div>
 </div></section></main>
 {% include "partials/gen_bottom.html" %}

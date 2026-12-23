@@ -86,6 +86,7 @@ class FeatureFlag:
     REUSE_OUTPUTS = "reuse_outputs"
     BACKSTORY_PODCAST = "backstory_podcast"
     NETWORK_PLAYERS = "network_players"
+    NETWORK_CADENCE = "network_cadence"
 
     # Running it safely (docs/BUILD.md, "Running it safely"). All start off.
     SEND_CHECKS = "send_checks"
@@ -156,6 +157,7 @@ FLAG_METADATA: dict[str, tuple[str, str, str]] = {
     FeatureFlag.REUSE_OUTPUTS: ("Reuse outputs", "Upgrade", "Video scripts, quote cards, RADIO segments, quarterly collections and the yearly book"),
     FeatureFlag.BACKSTORY_PODCAST: ("BACKSTORY podcast notes", "Upgrade", "Weekly episode notes for TrueFans BACKSTORY, from featured artist stories"),
     FeatureFlag.NETWORK_PLAYERS: ("Issue players", "Upgrade", "Featured tracks with a bio and link, and the TrueFans RADIO station that fits each issue"),
+    FeatureFlag.NETWORK_CADENCE: ("Weekly cadence", "Upgrade", "The Replay, Deep Cut and Story formats, three sends a week for the editions you choose, and promotion weeks"),
     FeatureFlag.SEND_CHECKS: ("Pre-send checks", "Safety", "Checks links, images, the unsubscribe link, sponsor copy and claims before a send, and keeps a test list"),
     FeatureFlag.SEND_ALERTS: ("Alerts by email and text", "Safety", "Failed sends, API errors, late sends, and spikes in bounces, complaints or unsubscribes"),
     FeatureFlag.COMPLAINT_PAUSE: ("Complaint pause", "Safety", "A rising spam-complaint rate pauses that edition's sign-up promos, referral prompts and embed widgets"),
@@ -197,6 +199,7 @@ FLAG_DEPENDENCIES: dict[str, tuple[str, ...]] = {
     # Podcast notes are one of the reuse outputs.
     FeatureFlag.BACKSTORY_PODCAST: (FeatureFlag.REUSE_OUTPUTS,),
     FeatureFlag.NETWORK_PLAYERS: (FeatureFlag.NEW_SCHEDULE,),
+    FeatureFlag.NETWORK_CADENCE: (FeatureFlag.NEW_SCHEDULE,),
 }
 
 

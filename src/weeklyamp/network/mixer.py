@@ -10,10 +10,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from weeklyamp.network import cadence
 from weeklyamp.network.editions import EDITIONS, item_limit
 
 # Who keeps their slot first when a reader is over their weekly cap.
-HOME, ARTIST_LETTER, VENUE_LETTER, ADDED = 0, 1, 2, 3
+HOME, ARTIST_LETTER, VENUE_LETTER, ADDED, EXTRA = 0, 1, 2, 3, 4      # EXTRA: a cadence's Replay or Story
 
 
 @dataclass
@@ -25,6 +26,7 @@ class Slot:
     priority: int
     letter: Optional[dict] = None
     lead: int = 0                 # the item the editor chose to lead with
+    beat: str = ""                # set when the edition sends three times a week (network/cadence.py)
 
 
 @dataclass
@@ -101,6 +103,8 @@ def blocked(item: dict, reader: dict, slot: Slot) -> str:
         want = slot.letter["ref"]
         mine = want in item["artists"] if slot.letter["kind"] == "artist" else want == item["venue_id"]
         return "" if mine else "not theirs"
+    if slot.beat and not cadence.fits(item, slot.beat):
+        return "kept for another day"
     edition = EDITIONS[slot.edition]
     if edition.brand == "general":
         # The General DISPATCH: its own readers' stories, actions and offers, plus live music
@@ -307,7 +311,7 @@ def plan(reader: dict, items: list[dict], slots: list[Slot], settings: dict,
         # Too thin to send: drop the thinnest slot and share its items out again.
         thin = []
         for slot in live:
-            need = 1 if slot.letter else (item_limit(EDITIONS["artist"], settings)
+            need = 1 if slot.letter or cadence.is_short(slot.beat) else (item_limit(EDITIONS["artist"], settings)
                                           if slot.edition == "artist" else int(settings["min_items"]))
             if len(filled[slot.key]) < need:
                 thin.append((len(filled[slot.key]), slot, need))
@@ -340,6 +344,8 @@ def plan(reader: dict, items: list[dict], slots: list[Slot], settings: dict,
         if extra in keep:
             continue
         for slot, picks in extra.parts:
+            if cadence.is_short(slot.beat):
+                continue                    # unread, so it keeps for another week
             for p in picks:
                 expires = p.item["expiry"] or p.item["event_start"] if p.item["type"] == "show" else p.item["expiry"]
                 alive = home and (not expires or expires > home.when.replace(tzinfo=None).isoformat())
